@@ -2,9 +2,12 @@ package io.github.derundevu.yaxc.presentation.main
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -82,6 +86,8 @@ import io.github.derundevu.yaxc.presentation.designsystem.YaxcShapeDefaults
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTvTypographyScope
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvHorizontalMargin
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvVerticalMargin
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftOnSurface
@@ -122,8 +128,7 @@ internal fun TvMainShell(
                 .fillMaxSize()
                 .background(YaxcTheme.backgroundBrush)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                // Enforce Android TV 5% overscan-safe margins (~48dp sides, 28dp top); panes own bottom scroll padding.
-                .padding(start = 48.dp, end = 48.dp, top = 28.dp),
+                .padding(horizontal = YaxcTvHorizontalMargin, vertical = YaxcTvVerticalMargin),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             TvTopBar(
@@ -250,13 +255,24 @@ private fun TvTopBar(
                 .testTag("main:adaptive:add")
                 .focusRequester(focus.add)
                 .focusProperties {
-                    down = if (tab == MainRootTab.Connect) focus.profiles else focus.content
+                    down = if (tab == MainRootTab.Connect) focus.connect else focus.content
                 },
         )
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalFoundationApi::class)
+private object TvConnectBringIntoViewSpec : BringIntoViewSpec {
+    // Keep the hero card in view when Compose focuses START on a short display.
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        when {
+            offset < 0f -> offset
+            offset + size > containerSize -> offset + size - containerSize
+            else -> 0f
+        }
+}
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun TvConnectControlPane(
     isRunning: Boolean,
@@ -274,7 +290,7 @@ internal fun TvConnectControlPane(
     onRefresh: () -> Unit,
     onReconnect: () -> Unit,
     modifier: Modifier = Modifier,
-) {
+) = CompositionLocalProvider(LocalBringIntoViewSpec provides TvConnectBringIntoViewSpec) {
     val accent = when {
         isBlocked -> MaterialTheme.colorScheme.error
         isRunning -> YaxcTheme.extendedColors.success
@@ -405,7 +421,7 @@ internal fun TvConnectControlPane(
                         .focusRequester(focus.connect)
                         .focusProperties {
                             up = focus.rail
-                            right = focus.profiles
+                            start = focus.profiles
                         }
                         .yaxcTvFocus(ctaShape)
                         .clip(ctaShape)
@@ -457,6 +473,7 @@ internal fun TvConnectControlPane(
                     onClick = onPingCurrent,
                     modifier = Modifier
                         .weight(1f)
+                        .focusProperties { start = focus.profiles }
                         .testTag("main:connection-ping"),
                 )
                 TvQuickActionTile(
@@ -464,8 +481,7 @@ internal fun TvConnectControlPane(
                     label = stringResource(R.string.mainConnectionInfo),
                     onClick = onOpenConnectionInfo,
                     modifier = Modifier
-                        .weight(1f)
-                        .focusProperties { right = focus.profiles },
+                        .weight(1f),
                 )
             }
             Row(
@@ -478,6 +494,7 @@ internal fun TvConnectControlPane(
                     onClick = onOpenConnectionAnalytics,
                     modifier = Modifier
                         .weight(1f)
+                        .focusProperties { start = focus.profiles }
                         .testTag("main:connection-analytics"),
                 )
                 TvQuickActionTile(
@@ -485,8 +502,7 @@ internal fun TvConnectControlPane(
                     label = stringResource(R.string.refreshLinks),
                     onClick = onRefresh,
                     modifier = Modifier
-                        .weight(1f)
-                        .focusProperties { right = focus.profiles },
+                        .weight(1f),
                 )
             }
         }

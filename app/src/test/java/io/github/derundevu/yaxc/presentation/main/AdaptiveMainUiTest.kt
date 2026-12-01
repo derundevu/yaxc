@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,6 +22,7 @@ import io.github.derundevu.yaxc.dto.SubscriptionMetadata
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcThemeStyle
 import io.github.derundevu.yaxc.testing.RegressionApplication
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -87,7 +89,9 @@ class AdaptiveMainUiTest {
         compose.onNodeWithTag("source:10:menu").assertIsDisplayed().performClick()
         compose.onNodeWithText(app.getString(R.string.mainBatchPingAction)).assertIsDisplayed()
         compose.onNodeWithText(app.getString(R.string.connectionDismiss)).performClick()
-        compose.onNodeWithTag("profile:20:menu").assertIsDisplayed()
+        val profileMenu = compose.onNodeWithTag("profile:20:menu").assertIsDisplayed()
+        val connect = compose.onNodeWithTag("main:adaptive:connect")
+        assertTrue(profileMenu.getUnclippedBoundsInRoot().right < connect.getUnclippedBoundsInRoot().left)
 
         compose.onNodeWithTag("main:adaptive:add").assertIsDisplayed().performClick()
         compose.onNodeWithText(app.getString(R.string.deviceTransferTitle)).assertIsDisplayed()
@@ -98,6 +102,23 @@ class AdaptiveMainUiTest {
         compose.onNodeWithTag("main:rail:settings").performClick()
         compose.onNodeWithTag("main:tv:settings:about").assertIsDisplayed().performClick()
         compose.onNodeWithTag("settings:versions").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w853dp-h480dp-television-mdpi")
+    fun tvStartFocusDoesNotScrollTheConnectionStatusOutOfView() {
+        compose.setContent {
+            YaxcTheme(style = YaxcThemeStyle.Mint) {
+                MainScreenTestContent(state = MainUiState(), onAction = {})
+            }
+        }
+
+        val status = compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.mainStatusStopped))
+            .assertIsDisplayed()
+        val clippedHeight = status.fetchSemanticsNode().boundsInRoot.height
+        val fullBounds = status.getUnclippedBoundsInRoot()
+        val fullHeight = with(compose.density) { (fullBounds.bottom - fullBounds.top).toPx() }
+        assertEquals(fullHeight, clippedHeight, 1f)
     }
 
     @Test

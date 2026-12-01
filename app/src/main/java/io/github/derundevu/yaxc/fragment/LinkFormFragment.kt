@@ -2,6 +2,7 @@ package io.github.derundevu.yaxc.fragment
 
 import android.app.Dialog
 import android.content.DialogInterface
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
@@ -10,14 +11,22 @@ import android.view.Window
 import android.view.WindowManager
 import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,6 +58,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.platform.testTag
@@ -58,6 +69,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -69,7 +81,11 @@ import io.github.derundevu.yaxc.helper.HttpHelper
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcAppTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcProgressDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvHorizontalMargin
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvVerticalMargin
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvMaterialControl
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
 import io.github.derundevu.yaxc.presentation.links.SubscriptionRefreshDialog
 import java.net.URI
@@ -155,10 +171,18 @@ class LinkFormFragment : DialogFragment() {
 
     override fun onStart() {
         super.onStart()
-        dialog?.window?.setLayout(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-        )
+        val television = (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+            Configuration.UI_MODE_TYPE_TELEVISION
+        dialog?.window?.apply {
+            if (television) {
+                WindowCompat.setDecorFitsSystemWindows(this, false)
+                setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            }
+            setLayout(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                if (television) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT,
+            )
+        }
     }
 
     override fun onCancel(dialog: DialogInterface) {
@@ -177,7 +201,14 @@ class LinkFormFragment : DialogFragment() {
     ) {
         val context = requireContext()
         val settings = remember { Settings(context.applicationContext) }
-        val fieldNavigation = if (isYaxcTv()) {
+        val television = isYaxcTv()
+        // Floating TV keyboards report visibility, but no inset for the area they cover.
+        val floatingKeyboardClearance = if (television && WindowInsets.isImeVisible &&
+            WindowInsets.ime.getBottom(LocalDensity.current) == 0
+        ) {
+            LocalConfiguration.current.screenHeightDp.dp / 2
+        } else 0.dp
+        val fieldNavigation = if (television) {
             val focus = LocalFocusManager.current
             Modifier.onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -224,6 +255,14 @@ class LinkFormFragment : DialogFragment() {
         var refreshIntervalError by rememberSaveable { mutableStateOf<String?>(null) }
         var addressError by rememberSaveable { mutableStateOf<String?>(null) }
         var pendingHttpDraft by rememberSaveable { mutableStateOf<UpdatedLinkForm?>(null) }
+        val addressBringIntoView = if (television) remember { BringIntoViewRequester() } else null
+        val intervalBringIntoView = if (television) remember { BringIntoViewRequester() } else null
+        LaunchedEffect(addressError, refreshIntervalError) {
+            when {
+                addressError != null -> addressBringIntoView?.bringIntoView()
+                refreshIntervalError != null -> intervalBringIntoView?.bringIntoView()
+            }
+        }
 
         fun shouldAutofillName(): Boolean {
             val trimmed = name.trim()
@@ -262,16 +301,21 @@ class LinkFormFragment : DialogFragment() {
             }
         }
 
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .then(if (television) Modifier.fillMaxHeight() else Modifier)
+                .padding(
+                    horizontal = if (television) YaxcTvHorizontalMargin else 16.dp,
+                    vertical = if (television) YaxcTvVerticalMargin else 12.dp,
+                )
+                .padding(bottom = floatingKeyboardClearance)
                 .imePadding()
                 .navigationBarsPadding(),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            contentAlignment = Alignment.Center,
         ) {
             Surface(
-                modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth(),
+                modifier = Modifier.widthIn(max = if (television) 560.dp else 760.dp).fillMaxWidth(),
                 shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.985f),
                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -282,13 +326,7 @@ class LinkFormFragment : DialogFragment() {
                     color = YaxcTheme.extendedColors.cardBorder.copy(alpha = 0.88f),
                 ),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 16.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
+                LinkFormLayout(television, fields = {
                     Text(
                         text = if (link.id == 0L) {
                             textResource(R.string.newSource)
@@ -314,34 +352,34 @@ class LinkFormFragment : DialogFragment() {
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                        SingleChoiceSegmentedButtonRow(
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            SourceMode.entries.forEachIndexed { index, mode ->
-                                val shape = SegmentedButtonDefaults.itemShape(index, SourceMode.entries.size)
-                                SegmentedButton(
-                                    selected = sourceMode == mode,
-                                    onClick = {
-                                        sourceMode = mode
-                                        addressError = null
-                                        refreshIntervalError = null
-                                    },
-                                    enabled = !busy,
-                                    shape = shape,
-                                    modifier = Modifier.yaxcTvFocus(shape),
-                                    label = {
-                                        Text(
-                                            text = when (mode) {
-                                                SourceMode.Subscription -> textResource(
-                                                    R.string.sourceKindSubscription
-                                                )
-                                                SourceMode.Manual -> textResource(
-                                                    R.string.sourceKindManual
-                                                )
-                                            }
-                                        )
-                                    },
-                                )
+                        YaxcTvMaterialControl {
+                            SingleChoiceSegmentedButtonRow(
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                SourceMode.entries.forEachIndexed { index, mode ->
+                                    val shape = SegmentedButtonDefaults.itemShape(index, SourceMode.entries.size)
+                                    SegmentedButton(
+                                        selected = sourceMode == mode,
+                                        onClick = {
+                                            sourceMode = mode
+                                            addressError = null
+                                            refreshIntervalError = null
+                                        },
+                                        enabled = !busy,
+                                        shape = shape,
+                                        modifier = Modifier.yaxcTvFocus(shape),
+                                        label = {
+                                            Text(
+                                                text = textResource(
+                                                    when (mode) {
+                                                        SourceMode.Subscription -> R.string.sourceKindSubscription
+                                                        SourceMode.Manual -> R.string.sourceKindManual
+                                                    },
+                                                ),
+                                            )
+                                        },
+                                    )
+                                }
                             }
                         }
                         Text(
@@ -376,7 +414,9 @@ class LinkFormFragment : DialogFragment() {
                             },
                             enabled = !busy,
                             isError = addressError != null,
-                            modifier = Modifier.fillMaxWidth().testTag("source:address").then(fieldNavigation),
+                            modifier = Modifier.fillMaxWidth().testTag("source:address")
+                                .then(addressBringIntoView?.let { Modifier.bringIntoViewRequester(it) } ?: Modifier)
+                                .then(fieldNavigation),
                             label = { Text(text = textResource(R.string.linkAddress)) },
                             supportingText = {
                                 Text(text = addressError ?: textResource(R.string.sourceAddressRemoteLead))
@@ -395,6 +435,7 @@ class LinkFormFragment : DialogFragment() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("source:refresh-interval")
+                                .then(intervalBringIntoView?.let { Modifier.bringIntoViewRequester(it) } ?: Modifier)
                                 .then(fieldNavigation),
                             label = { Text(text = refreshIntervalLabel) },
                             supportingText = {
@@ -456,7 +497,7 @@ class LinkFormFragment : DialogFragment() {
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         )
                     }
-
+                }) {
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
@@ -546,6 +587,7 @@ class LinkFormFragment : DialogFragment() {
                 text = { Text(textResource(R.string.subscriptionHttpWarningMessage)) },
                 confirmButton = {
                     TextButton(
+                        modifier = Modifier.yaxcDialogAction(),
                         onClick = {
                             pendingHttpDraft = null
                             onConfirm(draft)
@@ -555,11 +597,37 @@ class LinkFormFragment : DialogFragment() {
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingHttpDraft = null }) {
+                    TextButton(
+                        onClick = { pendingHttpDraft = null },
+                        modifier = Modifier.yaxcDialogAction(initialFocus = true),
+                    ) {
                         Text(textResource(R.string.cancel))
                     }
                 },
             )
+        }
+    }
+
+    @Composable
+    private fun LinkFormLayout(
+        television: Boolean,
+        fields: @Composable ColumnScope.() -> Unit,
+        actions: @Composable () -> Unit,
+    ) {
+        val scrollState = rememberScrollState()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 16.dp)
+                .then(if (television) Modifier else Modifier.verticalScroll(scrollState)),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Column(
+                modifier = if (television) Modifier.weight(1f, fill = false).verticalScroll(scrollState) else Modifier,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                content = fields,
+            )
+            actions()
         }
     }
 

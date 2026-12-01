@@ -11,23 +11,32 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -36,14 +45,17 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.UnfoldMore
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,18 +66,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.presentation.editor.JsonEditorState
 import io.github.derundevu.yaxc.R
@@ -77,6 +96,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionBubble
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcJsonEditor
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcIconButton
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenu
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenuItem
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
@@ -85,10 +105,11 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSwitchR
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOption
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvMaterialControl
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun CoreRoutingScreen(
     editorMode: CoreRoutingEditorMode,
@@ -118,6 +139,7 @@ fun CoreRoutingScreen(
     onImportFromProfile: () -> Unit,
 ) {
     val spacing = YaxcTheme.spacing
+    val television = isYaxcTv()
     val density = LocalDensity.current
     val navigationBarBottom = WindowInsets.navigationBars.getBottom(density)
     val gestureNavigation = navigationBarBottom <= with(density) { 32.dp.roundToPx() }
@@ -127,7 +149,7 @@ fun CoreRoutingScreen(
     var actionsExpanded by remember { mutableStateOf(false) }
     var helpVisible by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val tvListState = if (isYaxcTv()) listState else null
+    val tvListState = if (television) listState else null
     val scope = rememberCoroutineScope()
     val dragHysteresisPx = with(density) { 16.dp.toPx() }
     val itemSpacingPx = with(density) { spacing.md.toPx() }
@@ -158,16 +180,17 @@ fun CoreRoutingScreen(
                 title = textResource(R.string.coreRouting),
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = { helpVisible = true }, modifier = Modifier.yaxcTvFocus(CircleShape)) {
-                        Icon(
-                            imageVector = Icons.Outlined.HelpOutline,
-                            contentDescription = textResource(R.string.coreRoutingHelp),
-                        )
-                    }
-                    Box {
-                        IconButton(
+                    if (!television) {
+                        YaxcIconButton(onClick = { helpVisible = true }) {
+                            Icon(
+                                imageVector = Icons.Outlined.HelpOutline,
+                                contentDescription = textResource(R.string.coreRoutingHelp),
+                            )
+                        }
+                        Box {
+                        YaxcIconButton(
                             onClick = { actionsExpanded = true },
-                            modifier = Modifier.testTag("core-routing:actions").yaxcTvFocus(CircleShape),
+                            modifier = Modifier.testTag("core-routing:actions"),
                             enabled = !isLoading && !isBusy,
                         ) {
                             Icon(
@@ -209,10 +232,149 @@ fun CoreRoutingScreen(
                             )
                         }
                     }
+                    }
                 },
             )
         },
     ) {
+        if (television) {
+            val rulesFocus = remember { FocusRequester() }
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(spacing.lg),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(min = 360.dp)
+                        .weight(0.42f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .focusGroup()
+                        .focusRestorer()
+                        .padding(vertical = spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(spacing.md),
+                ) {
+                    RoutingModeSection(
+                        routingMode = routingMode,
+                        onRoutingModeChange = onRoutingModeChange,
+                        enabled = !isLoading && !isBusy,
+                    )
+                    CoreRoutingModeTabs(
+                        editorMode = editorMode,
+                        enabled = !isLoading && !isBusy,
+                        onEditorModeChange = onEditorModeChange,
+                    )
+                    DomainStrategySection(
+                        domainStrategy = domainStrategy,
+                        onDomainStrategyChange = onDomainStrategyChange,
+                        enabled = !isLoading && !isBusy,
+                    )
+                    if (unsupportedRuleCount > 0) {
+                        UnsupportedRulesNote(unsupportedRuleCount)
+                    }
+                    AntifilterSection(
+                        enabled = antifilterEnabled,
+                        installed = antifilterInstalled,
+                        routeCount = antifilterRouteCount,
+                        onEnabledChange = onAntifilterEnabledChange,
+                    )
+                    AddRuleControl(
+                        enabled = !isLoading && !isBusy,
+                        onAddRule = onAddRule,
+                        modifier = Modifier.focusProperties { right = rulesFocus },
+                    )
+                    Button(
+                        onClick = onSave,
+                        enabled = !isLoading && !isBusy,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                            .yaxcTvFocus(CircleShape),
+                    ) {
+                        Text(text = textResource(R.string.save))
+                    }
+                    OutlinedButton(
+                        onClick = onImportFromProfile,
+                        enabled = !isLoading && !isBusy,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .yaxcTvFocus(MaterialTheme.shapes.medium),
+                    ) {
+                        Text(text = textResource(R.string.coreImportTitle))
+                    }
+                    OutlinedButton(
+                        onClick = onImportFromClipboard,
+                        enabled = !isLoading && !isBusy,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .yaxcTvFocus(MaterialTheme.shapes.medium),
+                    ) {
+                        Text(text = textResource(R.string.routingImportFromClipboard))
+                    }
+                    OutlinedButton(
+                        onClick = onExportJson,
+                        enabled = !isLoading && !isBusy,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .yaxcTvFocus(MaterialTheme.shapes.medium),
+                    ) {
+                        Text(text = textResource(R.string.routingExportJson))
+                    }
+                    TextButton(
+                        onClick = { helpVisible = true },
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth().yaxcTvFocus(MaterialTheme.shapes.medium),
+                    ) {
+                        Text(text = textResource(R.string.coreRoutingHelp))
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(0.58f)
+                        .fillMaxHeight()
+                        .focusRequester(rulesFocus)
+                        .focusGroup()
+                        .focusRestorer()
+                        .padding(vertical = spacing.sm),
+                ) {
+                    if (editorMode == CoreRoutingEditorMode.Json) {
+                        if (isLoading) {
+                            LoadingCard(label = textResource(R.string.loadingConfig))
+                        } else {
+                            YaxcJsonEditor(
+                                state = editorState,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    } else {
+                        CoreRulesList(
+                            listState = listState,
+                            rules = rules,
+                            orderedRules = orderedRules,
+                            expandedRuleId = expandedRuleId,
+                            television = true,
+                            isLoading = isLoading,
+                            isBusy = isBusy,
+                            reorder = reorder,
+                            ruleKeys = ruleKeys,
+                            bottomInset = reservedBottomInset,
+                            onToggleExpanded = { ruleId ->
+                                expandedRuleId = if (expandedRuleId == ruleId) null else ruleId
+                            },
+                            onRuleChange = onRuleChange,
+                            onMoveRule = onMoveRule,
+                            onDeleteRule = onDeleteRule,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+        } else {
         Column(Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
@@ -221,35 +383,10 @@ fun CoreRoutingScreen(
                     .padding(top = spacing.sm, bottom = spacing.xs),
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
-                YaxcTabRow(
-                    options = Config.Mode.entries.map { mode ->
-                        YaxcTabOption(
-                            value = mode,
-                            label = textResource(
-                                when (mode) {
-                                    Config.Mode.Disable -> R.string.coreModeProfile
-                                    Config.Mode.Replace -> R.string.coreModeReplace
-                                    Config.Mode.Merge -> R.string.coreModeCombine
-                                }
-                            ),
-                            testTag = "core-routing:mode:${mode.name}",
-                        )
-                    },
-                    selected = routingMode,
-                    onSelect = onRoutingModeChange,
+                RoutingModeSection(
+                    routingMode = routingMode,
+                    onRoutingModeChange = onRoutingModeChange,
                     enabled = !isLoading && !isBusy,
-                )
-                Text(
-                    text = textResource(
-                        when (routingMode) {
-                            Config.Mode.Disable -> R.string.coreModeProfileLead
-                            Config.Mode.Replace -> R.string.coreModeReplaceLead
-                            Config.Mode.Merge -> R.string.coreModeCombineLead
-                        }
-                    ),
-                    modifier = Modifier.padding(horizontal = spacing.xs),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = YaxcTheme.extendedColors.textMuted,
                 )
                 CoreRoutingModeTabs(
                     editorMode = editorMode,
@@ -267,19 +404,28 @@ fun CoreRoutingScreen(
                     )
                 }
             } else {
-                LazyColumn(
-                    state = listState,
+                CoreRulesList(
+                    listState = listState,
+                    rules = rules,
+                    orderedRules = orderedRules,
+                    expandedRuleId = expandedRuleId,
+                    television = television,
+                    isLoading = isLoading,
+                    isBusy = isBusy,
+                    reorder = reorder,
+                    ruleKeys = ruleKeys,
+                    bottomInset = reservedBottomInset,
+                    onToggleExpanded = { ruleId ->
+                        expandedRuleId = if (expandedRuleId == ruleId) null else ruleId
+                    },
+                    onRuleChange = onRuleChange,
+                    onMoveRule = onMoveRule,
+                    onDeleteRule = onDeleteRule,
                     modifier = Modifier
-                        .testTag("core-routing:content")
                         .fillMaxWidth()
                         .weight(1f)
                         .padding(horizontal = spacing.md),
-                    verticalArrangement = Arrangement.spacedBy(spacing.md),
-                    contentPadding = PaddingValues(
-                        top = spacing.sm,
-                        bottom = spacing.xl + reservedBottomInset,
-                    ),
-                ) {
+                    header = {
 
             item {
                 YaxcTabRow(
@@ -319,74 +465,35 @@ fun CoreRoutingScreen(
                         checked = antifilterEnabled,
                         onCheckedChange = onAntifilterEnabledChange,
                         icon = Icons.Outlined.Public,
-                        shape = RectangleShape,
+                        shape = if (television) MaterialTheme.shapes.large else RectangleShape,
                         contentPadding = YaxcTheme.paddings.card,
                     )
                 }
             }
 
             item {
-                FilledTonalButton(
-                    onClick = onAddRule,
-                    enabled = !isLoading && !isBusy,
-                    modifier = Modifier.widthIn(min = 160.dp).yaxcTvFocus(),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = null,
-                    )
-                    Text(
-                        text = textResource(R.string.routingAddRule),
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
+                YaxcTvMaterialControl {
+                    FilledTonalButton(
+                        onClick = onAddRule,
+                        enabled = !isLoading && !isBusy,
+                        modifier = Modifier.widthIn(min = 160.dp).yaxcTvFocus(ButtonDefaults.filledTonalShape),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null,
+                        )
+                        Text(
+                            text = textResource(R.string.routingAddRule),
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
                 }
             }
 
-            when {
-                isLoading -> item {
-                    LoadingCard(label = textResource(R.string.loadingConfig))
-                }
-
-                rules.isEmpty() -> item {
-                    EmptyStateCard(
-                        icon = Icons.Outlined.Route,
-                        text = textResource(R.string.coreRoutingNoRules),
-                    )
-                }
-
-                else -> itemsIndexed(
-                    items = orderedRules,
-                    key = { _, item -> item.id },
-                ) { _, rule ->
-                    val modelIndex = rules.indexOfFirst { it.id == rule.id }
-                    CoreRoutingRuleCard(
-                        rule = rule,
-                        isExpanded = expandedRuleId == rule.id,
-                        dragging = reorder.isDragging,
-                        reorderActive = reorder.activeKey != null,
-                        onToggleExpanded = {
-                            expandedRuleId = if (expandedRuleId == rule.id) null else rule.id
-                        },
-                        onRuleChange = onRuleChange,
-                        onToggleEnabled = { enabled ->
-                            onRuleChange(rule.copy(enabled = enabled))
-                        },
-                        enabled = !isLoading && !isBusy,
-                        index = modelIndex,
-                        total = rules.size,
-                        onMove = { to ->
-                            moveRoutingItem(tvListState, rule.id, to - modelIndex) { onMoveRule(modelIndex, to) }
-                        },
-                        dragModifier = reorder.headerModifier(rule.id, ruleKeys, !isLoading && !isBusy, onMove = onMoveRule),
-                        modifier = routingReorderItemModifier(reorder, rule.id)
-                            .fillMaxWidth()
-                            .testTag("core-routing:rule:${rule.id}"),
-                        onDelete = { onDeleteRule(rule.id) },
-                    )
-                }
+                    },
+                )
             }
         }
-            }
         }
 
         if (helpVisible) {
@@ -424,6 +531,205 @@ private fun CoreRoutingModeTabs(
 }
 
 @Composable
+private fun RoutingModeSection(
+    routingMode: Config.Mode,
+    onRoutingModeChange: (Config.Mode) -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = YaxcTheme.spacing
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        YaxcTabRow(
+            options = Config.Mode.entries.map { mode ->
+                YaxcTabOption(
+                    value = mode,
+                    label = textResource(
+                        when (mode) {
+                            Config.Mode.Disable -> R.string.coreModeProfile
+                            Config.Mode.Replace -> R.string.coreModeReplace
+                            Config.Mode.Merge -> R.string.coreModeCombine
+                        }
+                    ),
+                    testTag = "core-routing:mode:${mode.name}",
+                )
+            },
+            selected = routingMode,
+            onSelect = onRoutingModeChange,
+            enabled = enabled,
+        )
+        Text(
+            text = textResource(
+                when (routingMode) {
+                    Config.Mode.Disable -> R.string.coreModeProfileLead
+                    Config.Mode.Replace -> R.string.coreModeReplaceLead
+                    Config.Mode.Merge -> R.string.coreModeCombineLead
+                }
+            ),
+            modifier = Modifier.padding(horizontal = spacing.xs),
+            style = MaterialTheme.typography.bodySmall,
+            color = YaxcTheme.extendedColors.textMuted,
+        )
+    }
+}
+
+@Composable
+private fun DomainStrategySection(
+    domainStrategy: String,
+    onDomainStrategyChange: (String) -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    YaxcTabRow(
+        modifier = modifier,
+        options = domainStrategyOptions.map { strategy ->
+            YaxcTabOption(
+                value = strategy,
+                label = textResource(strategy.titleRes()),
+            )
+        },
+        selected = domainStrategy,
+        onSelect = onDomainStrategyChange,
+        enabled = enabled,
+    )
+}
+
+@Composable
+private fun UnsupportedRulesNote(count: Int) {
+    YaxcCard {
+        Text(
+            text = textResource(R.string.coreRoutingUnsupportedRules, count),
+            style = MaterialTheme.typography.bodyMedium,
+            color = YaxcTheme.extendedColors.textMuted,
+        )
+    }
+}
+
+@Composable
+private fun AntifilterSection(
+    enabled: Boolean,
+    installed: Boolean,
+    routeCount: Int,
+    onEnabledChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    YaxcCard(modifier = modifier, contentPadding = PaddingValues(0.dp)) {
+        YaxcSwitchRow(
+            title = textResource(R.string.routingAntifilterTitle),
+            subtitle = if (installed) {
+                textResource(R.string.routingAntifilterEnabledLead, routeCount)
+            } else {
+                textResource(R.string.routingAntifilterMissingLead)
+            },
+            checked = enabled,
+            onCheckedChange = onEnabledChange,
+            icon = Icons.Outlined.Public,
+            shape = if (isYaxcTv()) MaterialTheme.shapes.large else RectangleShape,
+            contentPadding = YaxcTheme.paddings.card,
+        )
+    }
+}
+
+@Composable
+private fun AddRuleControl(
+    enabled: Boolean,
+    onAddRule: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    YaxcTvMaterialControl {
+        FilledTonalButton(
+            onClick = onAddRule,
+            enabled = enabled,
+            modifier = modifier.widthIn(min = 160.dp).yaxcTvFocus(ButtonDefaults.filledTonalShape),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Add,
+                contentDescription = null,
+            )
+            Text(
+                text = textResource(R.string.routingAddRule),
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CoreRulesList(
+    listState: LazyListState,
+    rules: List<CoreRoutingRule>,
+    orderedRules: List<CoreRoutingRule>,
+    expandedRuleId: String?,
+    television: Boolean,
+    isLoading: Boolean,
+    isBusy: Boolean,
+    reorder: RoutingReorderState,
+    ruleKeys: List<String>,
+    bottomInset: Dp,
+    onToggleExpanded: (String) -> Unit,
+    onRuleChange: (CoreRoutingRule) -> Unit,
+    onMoveRule: (Int, Int) -> Unit,
+    onDeleteRule: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    header: (LazyListScope.() -> Unit)? = null,
+) {
+    val spacing = YaxcTheme.spacing
+    LazyColumn(
+        state = listState,
+        modifier = modifier.testTag("core-routing:content"),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        contentPadding = PaddingValues(
+            top = spacing.sm,
+            bottom = spacing.xl + bottomInset,
+        ),
+    ) {
+        header?.invoke(this)
+        when {
+            isLoading -> item {
+                LoadingCard(label = textResource(R.string.loadingConfig))
+            }
+
+            rules.isEmpty() -> item {
+                EmptyStateCard(
+                    icon = Icons.Outlined.Route,
+                    text = textResource(R.string.coreRoutingNoRules),
+                )
+            }
+
+            else -> itemsIndexed(
+                items = orderedRules,
+                key = { _, item -> item.id },
+            ) { _, rule ->
+                val modelIndex = rules.indexOfFirst { it.id == rule.id }
+                CoreRoutingRuleCard(
+                    rule = rule,
+                    isExpanded = expandedRuleId == rule.id,
+                    dragging = reorder.isDragging,
+                    reorderActive = reorder.activeKey != null,
+                    onToggleExpanded = { onToggleExpanded(rule.id) },
+                    onRuleChange = onRuleChange,
+                    onToggleEnabled = { isEnabled ->
+                        onRuleChange(rule.copy(enabled = isEnabled))
+                    },
+                    enabled = !isLoading && !isBusy,
+                    index = modelIndex,
+                    total = rules.size,
+                    onMove = { to ->
+                        moveRoutingItem(if (television) listState else null, rule.id, to - modelIndex) {
+                            onMoveRule(modelIndex, to)
+                        }
+                    },
+                    dragModifier = reorder.headerModifier(rule.id, ruleKeys, !isLoading && !isBusy, onMove = onMoveRule),
+                    modifier = routingReorderItemModifier(reorder, rule.id)
+                        .fillMaxWidth()
+                        .testTag("core-routing:rule:${rule.id}"),
+                    onDelete = { onDeleteRule(rule.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun CoreRoutingRuleCard(
     rule: CoreRoutingRule,
     isExpanded: Boolean,
@@ -454,10 +760,12 @@ private fun CoreRoutingRuleCard(
         textResource(if (isExpanded) R.string.liveRoutingCollapse else R.string.liveRoutingExpand)
     } else null
     val canReorder = enabled && !reorderActive
+    val headerShape = MaterialTheme.shapes.medium
     val expandHeader = Modifier
-        .yaxcTvFocus()
-        .clip(MaterialTheme.shapes.medium)
+        .yaxcTvFocus(headerShape)
+        .clip(headerShape)
         .clickable(onClickLabel = expansionLabel, onClick = onToggleExpanded)
+        .then(if (television) Modifier.padding(horizontal = 8.dp, vertical = 6.dp) else Modifier)
         .semantics {
             customActions = if (canReorder) buildList {
                 if (index > 0) add(CustomAccessibilityAction(moveUp) { onMove(index - 1); true })
@@ -516,11 +824,23 @@ private fun CoreRoutingRuleCard(
                 if (television) {
                     RoutingMoveButtons(index, total, canReorder, moveUp, moveDown, onMove)
                 }
-                Switch(
-                    checked = rule.enabled,
-                    onCheckedChange = onToggleEnabled,
-                    modifier = Modifier.yaxcTvFocus(CircleShape),
-                )
+                if (television) {
+                    Box(
+                        modifier = Modifier.yaxcTvFocus(CircleShape)
+                            .clip(CircleShape)
+                            .toggleable(
+                                value = rule.enabled,
+                                role = Role.Switch,
+                                onValueChange = onToggleEnabled,
+                            )
+                            .padding(4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Switch(checked = rule.enabled, onCheckedChange = null)
+                    }
+                } else {
+                    Switch(checked = rule.enabled, onCheckedChange = onToggleEnabled)
+                }
                 if (!television) {
                     YaxcActionBubble(
                         icon = Icons.Outlined.UnfoldMore,

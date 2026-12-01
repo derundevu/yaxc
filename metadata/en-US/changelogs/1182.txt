@@ -25,8 +25,11 @@
 
 - Screens share one back header, menus, dividers and navigation cards.
 - **Preferences** uses consistent spacing and no longer lets fields slide under the keyboard or navigation bar. Settings and Routing cards are more compact near the top.
-- Tablets and Android TV put the connection controls in the middle and the profiles on the right when there is room. TV has visible remote focus, explicit menus and reorder controls.
+- On Android TV, profiles are on the left and connection controls are on the right. Internal screens are centered with space at the edges, and focus outlines follow the active controls.
+- On Android TV, Core Routing and Apps Routing put every control on the left and the rules or app list on the right. The selection toggles now share one row, and the Apps Routing search field opens its keyboard only after Select.
+- Subscription update reports focus **Close** when they open and can scroll with the remote. The source form keeps its actions visible above the TV keyboard.
 
 ### Device transfer
 
 - Show a temporary QR on the receiving device. Scan it on the sender and choose which groups, app settings or routing to copy over the local network. Both devices show the result.
+- The shared subscription and transfer scanner supports camera zoom and tap-to-focus within the QR frame.

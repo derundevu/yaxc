@@ -98,7 +98,10 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessage
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogInitialFocus
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvStandaloneFrame
 import io.github.derundevu.yaxc.viewmodel.LiveRoutingAppOption
 import io.github.derundevu.yaxc.viewmodel.LiveRoutingProfileOption
 import io.github.derundevu.yaxc.viewmodel.LiveRoutingViewModel
@@ -1320,6 +1323,7 @@ private fun PickerDialog(
     confirmEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val television = isYaxcTv()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             Modifier.fillMaxSize().systemBarsPadding().imePadding(),
@@ -1327,6 +1331,7 @@ private fun PickerDialog(
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             Scaffold(
+                modifier = if (television) Modifier.yaxcTvStandaloneFrame() else Modifier,
                 containerColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 topBar = {
@@ -1335,8 +1340,9 @@ private fun PickerDialog(
                         titleMaxLines = 1,
                         onBack = onDismiss,
                         backLabel = stringResource(R.string.cancel),
+                        backModifier = Modifier.yaxcDialogInitialFocus(),
                         actions = {
-                            TextButton(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.yaxcTvFocus()) {
+                            TextButton(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.yaxcDialogAction()) {
                                 Text(stringResource(R.string.ok))
                             }
                         },

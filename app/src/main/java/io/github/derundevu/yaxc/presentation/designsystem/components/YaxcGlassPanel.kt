@@ -97,7 +97,9 @@ fun YaxcGlassPanel(
                 .background(
                     brush = Brush.verticalGradient(baseGradient),
                     shape = gradientShape,
-                )
+                ),
+            // The input layer must cover the whole surface, including any minimum height from the caller.
+            propagateMinConstraints = onClick != null,
         ) {
             Box(
                 modifier = Modifier

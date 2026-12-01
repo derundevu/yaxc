@@ -85,6 +85,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidD
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcClickable
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.repository.ConnectionCaptureStatus
 import java.text.DateFormat
 import java.util.Date
@@ -745,7 +746,7 @@ private fun HistoryDialog(
                         TextButton(
                             onClick = onClear,
                             enabled = state.hasClosedHistory || state.counters != io.github.derundevu.yaxc.repository.ConnectionHistoryCounters(),
-                            modifier = Modifier.testTag("analytics:clear"),
+                            modifier = Modifier.testTag("analytics:clear").yaxcDialogAction(),
                         ) { Text(stringResource(R.string.connectionAnalyticsClear)) }
                         Text(
                             stringResource(R.string.ca_clear_hint),
@@ -756,7 +757,11 @@ private fun HistoryDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ca_done)) } },
+        confirmButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.yaxcDialogAction(initialFocus = true)) {
+                Text(stringResource(R.string.ca_done))
+            }
+        },
     )
 }
 

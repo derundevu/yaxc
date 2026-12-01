@@ -33,6 +33,7 @@ import io.github.derundevu.yaxc.helper.CoreRoutingImportPreview
 import io.github.derundevu.yaxc.helper.CoreRoutingImportProfile
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
 
 @Composable
@@ -66,17 +67,30 @@ fun CoreRoutingImportDialog(
                 if (preview == null) {
                     if (profiles.isEmpty() && !busy) Text(stringResource(R.string.coreImportNoProfiles))
                     profiles.forEach { profile ->
-                        TextButton(onClick = { onProfile(profile.id) }, enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("core-import:profile:${profile.id}").yaxcTvFocus()) {
+                        TextButton(
+                            onClick = { onProfile(profile.id) },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth().testTag("core-import:profile:${profile.id}")
+                                .yaxcDialogAction(initialFocus = !busy && profile.id == profiles.first().id),
+                        ) {
                             Text(profile.name.ifBlank { "#${profile.id}" })
                         }
                     }
                 } else {
                     Text(preview.profile.name.ifBlank { "#${preview.profile.id}" }, style = MaterialTheme.typography.titleSmall)
                     Row {
-                        TextButton(onClick = { selected = preview.rules.filter { it.problem == null }.map { it.index }.toSet() }, enabled = !busy) {
+                        TextButton(
+                            onClick = { selected = preview.rules.filter { it.problem == null }.map { it.index }.toSet() },
+                            enabled = !busy,
+                            modifier = Modifier.yaxcDialogAction(),
+                        ) {
                             Text(stringResource(R.string.coreImportSelectAll))
                         }
-                        TextButton(onClick = { selected = emptySet() }, enabled = !busy) {
+                        TextButton(
+                            onClick = { selected = emptySet() },
+                            enabled = !busy,
+                            modifier = Modifier.yaxcDialogAction(),
+                        ) {
                             Text(stringResource(R.string.coreImportSelectNone))
                         }
                     }
@@ -85,7 +99,7 @@ fun CoreRoutingImportDialog(
                         YaxcDivider()
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
-                                modifier = Modifier.testTag("core-import:rule:${rule.index}"),
+                                modifier = Modifier.testTag("core-import:rule:${rule.index}").yaxcTvFocus(),
                                 checked = rule.index in selected,
                                 enabled = !busy && rule.problem == null,
                                 onCheckedChange = { checked -> selected = if (checked) selected + rule.index else selected - rule.index },
@@ -112,6 +126,7 @@ fun CoreRoutingImportDialog(
                     selectedRules.flatMap { it.inbounds }.distinct().forEach { tag ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
+                                modifier = Modifier.yaxcTvFocus(),
                                 checked = inbounds[tag] == runtimeInboundTag,
                                 enabled = !busy,
                                 onCheckedChange = { checked -> inbounds = if (checked) inbounds + (tag to runtimeInboundTag) else inbounds - tag },
@@ -121,7 +136,12 @@ fun CoreRoutingImportDialog(
                     }
                     YaxcDivider()
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = strategy, enabled = !busy && preview.domainStrategy != null, onCheckedChange = { strategy = it })
+                        Checkbox(
+                            modifier = Modifier.yaxcTvFocus(),
+                            checked = strategy,
+                            enabled = !busy && preview.domainStrategy != null,
+                            onCheckedChange = { strategy = it },
+                        )
                         Text(stringResource(R.string.coreImportStrategy, preview.domainStrategy ?: "—"))
                     }
                     ImportChoice(stringResource(R.string.coreImportAppend), !replace, !busy) { replace = false }
@@ -134,13 +154,17 @@ fun CoreRoutingImportDialog(
         },
         confirmButton = {
             TextButton(
-                modifier = Modifier.testTag("core-import:confirm").yaxcTvFocus(),
+                modifier = Modifier.testTag("core-import:confirm").yaxcDialogAction(),
                 enabled = !busy && preview != null && !missingMappings && (selected.isNotEmpty() || strategy),
                 onClick = { onConfirm(selected, outbounds, inbounds, replace, strategy) },
             ) { Text(stringResource(R.string.coreImportIntoDraft)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.yaxcTvFocus()) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !busy,
+                modifier = Modifier.yaxcDialogAction(initialFocus = !busy && (preview != null || profiles.isEmpty())),
+            ) {
                 Text(stringResource(R.string.coreImportCancel))
             }
         },

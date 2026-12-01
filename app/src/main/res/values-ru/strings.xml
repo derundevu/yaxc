@@ -5,7 +5,13 @@
     <string name="drawerClose">Закрыть меню</string>
     <string name="scanQrCode">Сканировать QR-код</string>
     <string name="scannerScreenLead">Импорт подписки или профиля по QR-коду.</string>
-    <string name="scannerFrameHint">Поместите QR-код внутрь рамки.</string>
+    <string name="scannerFrameHint">Поместите QR-код внутрь рамки. Коснитесь области внутри рамки для фокусировки.</string>
+    <string name="scannerZoom">Масштаб</string>
+    <string name="scannerZoomReset">Сбросить</string>
+    <string name="scannerZoomCloser">Ближе</string>
+    <string name="scannerZoomMore">Ещё ближе</string>
+    <string name="scannerZoomHint">Доступное приближение зависит от камеры.</string>
+    <string name="scannerZoomError">Не удалось изменить масштаб камеры.</string>
     <string name="navigateBack">Назад</string>
     <string name="scannerCameraError">Ошибка инициализации камеры: %1$s</string>
     <string name="scannerCameraPermissionDenied">Для сканирования QR-кодов нужен доступ к камере.</string>

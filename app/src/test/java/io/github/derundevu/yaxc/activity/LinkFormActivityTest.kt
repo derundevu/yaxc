@@ -2,14 +2,20 @@ package io.github.derundevu.yaxc.activity
 
 import android.os.Bundle
 
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
 import androidx.lifecycle.ViewModelProvider
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.database.Link
@@ -203,6 +209,43 @@ class LinkFormActivityTest : RoomTestSupport() {
                 assertEquals(1, server.requestCount.get())
                 assertEquals(server.url, runBlocking { database.linkDao().find(source.id) }!!.address)
             } finally {
+                controller.pause().stop().destroy()
+            }
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalTestApi::class)
+    @Config(qualifiers = "en-rUS-w1024dp-h576dp-television-mdpi")
+    fun tvRefreshHandsFocusFromProgressCancelToReportClose() {
+        SubscriptionHttpServer().use { server ->
+            val source = runBlocking {
+                val link = Link(name = "Synthetic refresh", address = server.url, type = Link.Type.Subscription)
+                link.id = database.linkDao().insertAtEnd(link)
+                link
+            }
+            val response = server.enqueue("""{"remarks":"New profile","outbounds":[{"protocol":"freedom"}]}""", held = true)
+            val controller = Robolectric.buildActivity(
+                LinksManagerActivity::class.java,
+                LinksManagerActivity.refreshLink(app, source.id),
+            ).setup().visible()
+            try {
+                compose.onNodeWithText(app.getString(R.string.cancel)).assertIsFocused()
+                response.awaitRequest()
+                response.release()
+
+                val close = compose.onNodeWithText(app.getString(R.string.close))
+                compose.waitForAsyncState(10_000) {
+                    compose.onAllNodes(hasText(app.getString(R.string.close))).fetchSemanticsNodes().isNotEmpty()
+                }
+                compose.onNodeWithText(app.getString(R.string.cancel)).assertDoesNotExist()
+                close.assertIsFocused()
+                assertFalse(controller.get().isFinishing)
+                close.performKeyInput { pressKey(Key.DirectionCenter) }
+                compose.waitForAsyncState(10_000) { controller.get().isFinishing }
+                assertEquals(1, server.requestCount.get())
+            } finally {
+                response.release()
                 controller.pause().stop().destroy()
             }
         }

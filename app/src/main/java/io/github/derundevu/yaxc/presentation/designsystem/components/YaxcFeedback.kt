@@ -176,10 +176,13 @@ fun YaxcMessageDialog(
         onDismissRequest = onDismiss,
         dismissible = true,
     ) {
+        val scroll = rememberScrollState()
+        val exitFocus = rememberYaxcDialogExitFocus()
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState()),
+                .yaxcDialogScroll(scroll, exitFocus)
+                .verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
@@ -208,7 +211,12 @@ fun YaxcMessageDialog(
         Spacer(Modifier.height(16.dp))
         Button(
             onClick = onConfirm,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .yaxcDialogAction(
+                    initialFocus = dismissLabel == null,
+                    shape = YaxcTheme.shapes.small,
+                    focusRequester = exitFocus.takeIf { dismissLabel == null },
+                ),
             shape = YaxcTheme.shapes.small,
         ) {
             Text(text = confirmLabel, textAlign = TextAlign.Center)
@@ -216,7 +224,8 @@ fun YaxcMessageDialog(
         if (dismissLabel != null) {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .yaxcDialogAction(initialFocus = true, shape = YaxcTheme.shapes.small, focusRequester = exitFocus),
                 shape = YaxcTheme.shapes.small,
             ) {
                 Text(text = dismissLabel, textAlign = TextAlign.Center)
@@ -236,10 +245,13 @@ fun YaxcProgressDialog(
         onDismissRequest = {},
         dismissible = false,
     ) {
+        val scroll = rememberScrollState()
+        val exitFocus = if (onCancel != null) rememberYaxcDialogExitFocus() else null
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState()),
+                .yaxcDialogScroll(scroll, exitFocus, initialFocus = onCancel == null)
+                .verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
@@ -271,7 +283,8 @@ fun YaxcProgressDialog(
             Spacer(Modifier.height(16.dp))
             TextButton(
                 onClick = onCancel,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .yaxcDialogAction(initialFocus = true, shape = YaxcTheme.shapes.small, focusRequester = exitFocus),
                 shape = YaxcTheme.shapes.small,
             ) {
                 Text(text = stringResource(R.string.cancel), textAlign = TextAlign.Center)

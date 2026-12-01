@@ -60,6 +60,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSetting
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSwitchRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOption
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import java.util.UUID
 
 private data class PickerChoice(
@@ -1059,6 +1060,8 @@ private fun ProfileOptionPickerDialog(
     val isKnown = options.any { it.value == selectedValue }
     var customExpanded by remember { mutableStateOf(allowCustom && !isKnown) }
     var customValue by remember(selectedValue) { mutableStateOf(if (!isKnown) selectedValue else "") }
+    val initialOption = options.firstOrNull { it.value == selectedValue }
+        ?: options.firstOrNull().takeUnless { allowCustom }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1074,6 +1077,7 @@ private fun ProfileOptionPickerDialog(
                     ProfileDialogOption(
                         title = option.label,
                         selected = !customExpanded && option.value == selectedValue,
+                        initialFocus = option == initialOption,
                         onClick = { onSelect(option.value) },
                     )
                 }
@@ -1081,6 +1085,7 @@ private fun ProfileOptionPickerDialog(
                     ProfileDialogOption(
                         title = stringResource(R.string.profileVisualOptionCustom),
                         selected = customExpanded,
+                        initialFocus = !isKnown,
                         onClick = { customExpanded = true },
                     )
                     if (customExpanded) {
@@ -1097,13 +1102,16 @@ private fun ProfileOptionPickerDialog(
         },
         confirmButton = {
             if (customExpanded) {
-                TextButton(onClick = { onSelect(customValue) }) {
+                TextButton(onClick = { onSelect(customValue) }, modifier = Modifier.yaxcDialogAction()) {
                     Text(text = stringResource(R.string.profileVisualApplyCustom))
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.yaxcDialogAction(initialFocus = options.isEmpty() && !allowCustom),
+            ) {
                 Text(text = stringResource(R.string.close))
             }
         },
@@ -1115,6 +1123,7 @@ internal fun ProfileDialogOption(
     title: String,
     selected: Boolean,
     onClick: () -> Unit,
+    initialFocus: Boolean,
 ) {
     val optionContentColor = if (selected) {
         MaterialTheme.colorScheme.onPrimaryContainer
@@ -1122,7 +1131,7 @@ internal fun ProfileDialogOption(
         MaterialTheme.colorScheme.onSurface
     }
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().yaxcDialogAction(initialFocus = initialFocus, shape = MaterialTheme.shapes.large),
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
         } else {

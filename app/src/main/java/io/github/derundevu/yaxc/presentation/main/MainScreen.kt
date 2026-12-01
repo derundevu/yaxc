@@ -189,6 +189,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSettingsRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.root.AppVersionsPanel
 import io.github.derundevu.yaxc.presentation.root.routingHomeEntries
 import io.github.derundevu.yaxc.presentation.root.settingsHomeEntries
@@ -374,6 +375,16 @@ fun MainScreen(
                             modifier = Modifier.fillMaxSize(),
                             horizontalArrangement = Arrangement.spacedBy(28.dp),
                         ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(0.54f)
+                                    .fillMaxHeight()
+                                    .focusRequester(focus.profiles)
+                                    .focusRestorer()
+                                    .focusGroup(),
+                            ) {
+                                renderTab(MainRootTab.Connect, 16.dp, 40.dp, false, 0f, focus)
+                            }
                             TvConnectControlPane(
                                 isRunning = isRunning,
                                 isBlocked = isBlocked,
@@ -398,16 +409,6 @@ fun MainScreen(
                                 onReconnect = { onAction(MainAction.ReconnectVpnClicked) },
                                 modifier = Modifier.weight(0.46f),
                             )
-                            Column(
-                                modifier = Modifier
-                                    .weight(0.54f)
-                                    .fillMaxHeight()
-                                    .focusGroup()
-                                    .focusRestorer()
-                                    .focusRequester(focus.profiles),
-                            ) {
-                                renderTab(MainRootTab.Connect, 16.dp, 40.dp, false, 0f, focus)
-                            }
                         }
 
                         MainRootTab.Routing -> TvRoutingPane(
@@ -754,7 +755,7 @@ private fun ConnectionFailureDialog(
         confirmButton = {
             Button(
                 onClick = { onAction(MainAction.RetryConnectionFailure(failure)) },
-                modifier = Modifier.yaxcTvFocus(CircleShape).padding(if (isTv) 4.dp else 0.dp),
+                modifier = Modifier.padding(if (isTv) 4.dp else 0.dp).yaxcDialogAction(shape = CircleShape),
             ) {
                 Text(text = stringResource(R.string.connectionRetry))
             }
@@ -762,7 +763,7 @@ private fun ConnectionFailureDialog(
         dismissButton = {
             TextButton(
                 onClick = { onAction(MainAction.DismissConnectionFailure(failure)) },
-                modifier = Modifier.yaxcTvFocus(CircleShape),
+                modifier = Modifier.yaxcDialogAction(initialFocus = true, shape = CircleShape),
             ) {
                 Text(text = stringResource(R.string.connectionDismiss))
             }
@@ -1379,7 +1380,6 @@ private fun LiveRoutingConnectionCard(
             Column(
                 modifier = Modifier.weight(1f).then(
                     if (tvFocus == null) Modifier else Modifier
-                        .focusProperties { start = tvFocus.connect }
                         .yaxcTvFocus(shape)
                         .clip(shape)
                         .then(selectModifier)
@@ -1408,7 +1408,9 @@ private fun LiveRoutingConnectionCard(
             }
             IconButton(
                 onClick = onConfigure,
-                modifier = Modifier.testTag("main:live-routing:settings").yaxcTvFocus(CircleShape),
+                modifier = Modifier.testTag("main:live-routing:settings")
+                    .then(if (tvFocus == null) Modifier else Modifier.focusProperties { end = tvFocus.connect })
+                    .yaxcTvFocus(CircleShape),
             ) {
                 Icon(
                     Icons.Outlined.Settings,
@@ -2369,8 +2371,7 @@ private fun SourceGroupHeader(
                 .then(if (tvFocus == null) {
                     dragModifier.testTag("source:${source.id}:drag")
                 } else {
-                    Modifier.focusProperties { start = tvFocus.connect }
-                        .semantics { selected = isExpanded }
+                    Modifier.semantics { selected = isExpanded }
                         .then(selection)
                         .heightIn(min = 54.dp)
                         .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -2431,7 +2432,9 @@ private fun SourceGroupHeader(
                 emphasizePress = true,
                 containerSize = if (tvFocus != null) 44.dp else 40.dp,
                 iconSize = if (tvFocus != null) 20.dp else 18.dp,
-                modifier = menuTag,
+                modifier = menuTag.then(
+                    if (tvFocus == null) Modifier else Modifier.focusProperties { end = tvFocus.connect },
+                ),
             )
             MainActionMenu(title, tvFocus != null, actionsExpanded, onDismiss = { actionsExpanded = false }) {
                 buildList {
@@ -2526,7 +2529,6 @@ private fun ProfileCard(
             Row(
                 modifier = Modifier.weight(1f).then(
                     if (tvFocus == null) Modifier else Modifier
-                        .focusProperties { start = tvFocus.connect }
                         .yaxcTvFocus(shape).then(selection).heightIn(min = 56.dp)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ),
@@ -2577,7 +2579,9 @@ private fun ProfileCard(
                     emphasizePress = true,
                     containerSize = if (tvFocus != null) 44.dp else 34.dp,
                     iconSize = if (tvFocus != null) 20.dp else 16.dp,
-                    modifier = menuTag,
+                    modifier = menuTag.then(
+                        if (tvFocus == null) Modifier else Modifier.focusProperties { end = tvFocus.connect },
+                    ),
                 )
                 MainActionMenu(title, tvFocus != null, actionsExpanded, onDismiss = { actionsExpanded = false }) {
                     listOf(

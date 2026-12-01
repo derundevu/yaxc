@@ -1,13 +1,30 @@
 package io.github.derundevu.yaxc.presentation.links
 
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
 import io.github.derundevu.yaxc.helper.SubscriptionRefreshHelper
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
 import io.github.derundevu.yaxc.testing.RegressionApplication
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,5 +57,75 @@ class SubscriptionRefreshDialogTest {
         compose.onNodeWithText("Unsupported node · anytls").assertIsDisplayed()
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithText("Unsupported node · anytls").assertDoesNotExist()
+    }
+
+    @Test
+    @OptIn(ExperimentalTestApi::class)
+    @Config(qualifiers = "en-rUS-w1024dp-h576dp-television-mdpi")
+    fun tvReportStartsOnCloseScrollsWithTheRemoteAndReturnsFocusToTheOpener() {
+        val open = mutableStateOf(false)
+        val entries = List(40) { index -> "Added profile ${index + 1}" }
+        val result = SubscriptionRefreshHelper.RefreshResult(
+            attempted = 1,
+            refreshed = 1,
+            failed = 0,
+            changes = listOf(
+                SubscriptionRefreshHelper.SourceChanges(7, "Synthetic source", entries, emptyList(), emptyList()),
+            ),
+        )
+        compose.setContent {
+            YaxcTheme {
+                Button(
+                    onClick = { open.value = true },
+                    modifier = Modifier.focusProperties { canFocus = true },
+                ) { Text("Refresh subscriptions") }
+                if (open.value) SubscriptionRefreshDialog(result, onClose = { open.value = false })
+            }
+        }
+
+        val opener = compose.onNodeWithText("Refresh subscriptions")
+        opener.performSemanticsAction(SemanticsActions.RequestFocus)
+        opener.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        val close = compose.onNodeWithText("Close").assertIsFocused()
+        compose.onNodeWithText(entries.first()).assertIsDisplayed()
+        val lastEntry = compose.onNodeWithText(entries.last()).assertIsNotDisplayed()
+
+        close.performKeyInput { pressKey(Key.DirectionUp) }
+        val report = compose.onNode(hasScrollAction() and isFocused()).assertIsFocused()
+        var remainingSteps = entries.size
+        while (!lastEntry.isDisplayed() && remainingSteps-- > 0) {
+            report.performKeyInput { pressKey(Key.DirectionDown) }
+        }
+        lastEntry.assertIsDisplayed()
+        report.performKeyInput { pressKey(Key.DirectionRight) }
+        close.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        close.assertDoesNotExist()
+        opener.assertIsFocused()
+    }
+
+    @Test
+    @OptIn(ExperimentalTestApi::class)
+    @Config(qualifiers = "en-rUS-w1024dp-h576dp-television-mdpi")
+    fun tvDestructiveMessageStartsOnCancelAndSelectDoesNotConfirm() {
+        val open = mutableStateOf(true)
+        var confirmed = false
+        compose.setContent {
+            YaxcTheme {
+                if (open.value) {
+                    YaxcMessageDialog(
+                        title = "Delete source",
+                        message = "Delete the source and its profiles?",
+                        confirmLabel = "Delete",
+                        onConfirm = { confirmed = true },
+                        onDismiss = { open.value = false },
+                        dismissLabel = "Cancel",
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Cancel").assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.onNodeWithText("Delete source").assertDoesNotExist()
+        assertFalse(confirmed)
     }
 }

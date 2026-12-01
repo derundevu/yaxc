@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.content.Intent
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.compose.setContent
@@ -27,12 +28,16 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKin
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcFeedbackState
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
 import io.github.derundevu.yaxc.presentation.scanner.ScannerScreen
+import io.github.derundevu.yaxc.presentation.scanner.ScannerZoom
+import io.github.derundevu.yaxc.presentation.scanner.onScannerTap
 
 class ScannerActivity : AppCompatActivity() {
 
     private val feedback = YaxcFeedbackState()
     private var cameraError by mutableStateOf<String?>(null)
     private var codeScanner: CodeScanner? = null
+    private var resumePeriodicFocus = false
+    private val restoreFocus = Runnable { restorePeriodicFocus() }
     private val cameraPermission = registerForActivityResult(RequestPermission()) { granted ->
         if (!granted) {
             showCameraError(getString(R.string.scannerCameraPermissionDenied))
@@ -54,6 +59,7 @@ class ScannerActivity : AppCompatActivity() {
                     title = title,
                     lead = if (transferring) R.string.deviceTransferScanHelp else R.string.scannerScreenLead,
                     onBack = ::finish,
+                    onZoomRequested = ::requestZoom,
                     onScannerViewReady = ::setupScanner,
                 )
                 cameraError?.let { message ->
@@ -81,6 +87,7 @@ class ScannerActivity : AppCompatActivity() {
             autoFocusMode = AutoFocusMode.SAFE
             scanMode = ScanMode.SINGLE
             isAutoFocusEnabled = true
+            isTouchFocusEnabled = false
             isFlashEnabled = false
 
             decodeCallback = DecodeCallback {
@@ -103,13 +110,60 @@ class ScannerActivity : AppCompatActivity() {
             }
         }
 
-        scannerView.setOnClickListener { startScannerPreview() }
+        scannerView.onScannerTap { tap -> focusAt(scannerView, tap) }
         startScannerPreview()
+    }
+
+    private fun requestZoom(zoom: ScannerZoom) {
+        if (!canUseCamera()) return
+        try {
+            codeScanner?.zoom = zoom.index
+        } catch (_: RuntimeException) {
+            feedback.show(getString(R.string.scannerZoomError), FeedbackKind.Warning)
+        }
+    }
+
+    private fun focusAt(view: CodeScannerView, tap: MotionEvent) {
+        val scanner = codeScanner ?: return
+        if (!canUseCamera() || !scanner.isPreviewActive) return
+
+        // The library only accepts ACTION_DOWN. Forward one after a tap has been confirmed,
+        // so scrolling and multi-touch don't trigger focus. The view bounds the focus area.
+        val down = MotionEvent.obtain(tap)
+        down.action = MotionEvent.ACTION_DOWN
+        val wasAutoFocusing = scanner.isAutoFocusEnabled
+        scanner.isTouchFocusEnabled = true
+        try {
+            view.onTouchEvent(down)
+        } finally {
+            scanner.isTouchFocusEnabled = false
+            down.recycle()
+        }
+
+        // Focus inside the frame turns SAFE autofocus off. Fixed-focus cameras and taps
+        // outside the frame don't change the autofocus state.
+        if (wasAutoFocusing && !scanner.isAutoFocusEnabled) {
+            resumePeriodicFocus = true
+            window.decorView.postDelayed(restoreFocus, TOUCH_FOCUS_HOLD_MILLIS)
+        }
+    }
+
+    private fun restorePeriodicFocus() {
+        if (!resumePeriodicFocus) return
+        resumePeriodicFocus = false
+        codeScanner?.isAutoFocusEnabled = true
+    }
+
+    private fun releaseScanner() {
+        window.decorView.removeCallbacks(restoreFocus)
+        // Restore before releasing, which lets the library cancel a pending manual focus.
+        restorePeriodicFocus()
+        codeScanner?.releaseResources()
     }
 
     private fun showCameraError(message: String) {
         cameraError = message
-        codeScanner?.releaseResources()
+        releaseScanner()
     }
 
     private fun ensureCameraPermission() {
@@ -126,17 +180,16 @@ class ScannerActivity : AppCompatActivity() {
 
     private fun startScannerPreview() {
         window.decorView.post {
-            if (
-                cameraError == null &&
-                !isFinishing &&
-                !isDestroyed &&
-                hasCameraPermission() &&
-                lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-            ) {
-                codeScanner?.startPreview()
-            }
+            if (canUseCamera()) codeScanner?.startPreview()
         }
     }
+
+    private fun canUseCamera(): Boolean =
+        cameraError == null &&
+            !isFinishing &&
+            !isDestroyed &&
+            hasCameraPermission() &&
+            lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(STATE_CAMERA_ERROR, cameraError)
@@ -144,7 +197,7 @@ class ScannerActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        codeScanner?.releaseResources()
+        releaseScanner()
         super.onPause()
     }
 
@@ -156,6 +209,7 @@ class ScannerActivity : AppCompatActivity() {
     companion object {
         private const val STATE_CAMERA_ERROR = "camera_error"
         private const val EXTRA_DEVICE_TRANSFER = "device_transfer"
+        private const val TOUCH_FOCUS_HOLD_MILLIS = 1_500L
 
         internal fun deviceTransferIntent(context: Context): Intent =
             Intent(context, ScannerActivity::class.java).putExtra(EXTRA_DEVICE_TRANSFER, true)

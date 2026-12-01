@@ -67,6 +67,8 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPa
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenu
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenuItem
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcClickable
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogInitialFocus
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftOnSurface
 
@@ -378,8 +380,8 @@ internal fun MainActionMenu(
 ) {
     if (isTv) {
         if (!expanded) return
-        val initialItem = remember { FocusRequester() }
         Dialog(onDismissRequest = onDismiss) {
+            val menuActions = actions()
             YaxcGlassPanel(
                 modifier = Modifier.widthIn(max = 420.dp),
                 contentPadding = PaddingValues(18.dp),
@@ -397,12 +399,12 @@ internal fun MainActionMenu(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    actions().forEachIndexed { index, action ->
+                    menuActions.forEachIndexed { index, action ->
                         YaxcCard(
                             onClick = { onDismiss(); action.onClick() },
                             shape = MaterialTheme.shapes.medium,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                            modifier = if (index == 0) Modifier.focusRequester(initialItem) else Modifier,
+                            modifier = Modifier.yaxcDialogInitialFocus(index == 0),
                         ) {
                             Text(
                                 text = action.label,
@@ -411,11 +413,11 @@ internal fun MainActionMenu(
                             )
                         }
                     }
-                    LaunchedEffect(Unit) { initialItem.requestFocus() }
                 }
                 TextButton(
                     onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.End).padding(top = 8.dp).yaxcTvFocus(CircleShape),
+                    modifier = Modifier.align(Alignment.End).padding(top = 8.dp)
+                        .yaxcDialogAction(initialFocus = menuActions.isEmpty()),
                 ) {
                     Text(stringResource(R.string.connectionDismiss))
                 }

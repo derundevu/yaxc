@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -18,8 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
@@ -127,19 +130,29 @@ fun YaxcSwitchRow(
     shape: Shape = MaterialTheme.shapes.medium,
     contentPadding: PaddingValues = PaddingValues(vertical = YaxcTheme.spacing.xs),
 ) {
+    val television = isYaxcTv()
     YaxcSettingsRow(
         title = title,
         subtitle = subtitle,
         icon = icon,
-        modifier = modifier,
+        modifier = if (television) {
+            modifier.yaxcTvFocus(shape).clip(shape).toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
+        } else modifier,
         enabled = enabled,
-        onClick = { onCheckedChange(!checked) },
+        onClick = if (television) null else ({ onCheckedChange(!checked) }),
         shape = shape,
         contentPadding = contentPadding,
         trailing = {
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
+                // On TV the whole row is the toggle, not a second focus stop.
+                onCheckedChange = if (television) null else onCheckedChange,
+                modifier = if (television) Modifier.heightIn(min = 48.dp) else Modifier,
                 enabled = enabled,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,

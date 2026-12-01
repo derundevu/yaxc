@@ -30,3 +30,5 @@ local_build.sh
 
 # local test data
 /test_data
+
+.agents

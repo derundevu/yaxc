@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -172,6 +173,27 @@ class AppsRoutingActivityTest : HelperSettingsTest() {
         } finally {
             DelayedApplicationsPackageManager.release.countDown()
         }
+    }
+
+    @Test
+    fun selectionTogglesShareOneRow() {
+        openActivity()
+        val system = compose.onNodeWithTag("apps-routing:show-system").fetchSemanticsNode().boundsInRoot
+        val selectAll = compose.onNodeWithTag("apps-routing:select-visible").fetchSemanticsNode().boundsInRoot
+        assertTrue(kotlin.math.abs(system.center.y - selectAll.center.y) <= 2f)
+        assertTrue(system.right <= selectAll.left + 2f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w1024dp-h576dp-television-mdpi")
+    fun tvKeepsControlsLeftOfTheAppList() {
+        openActivity()
+        val selectAll = compose.onNodeWithTag("apps-routing:select-visible").fetchSemanticsNode().boundsInRoot
+        val appRow = compose.onNodeWithText("Synthetic Launcher")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(selectAll.right <= appRow.left)
+        val system = compose.onNodeWithTag("apps-routing:show-system").fetchSemanticsNode().boundsInRoot
+        assertTrue(kotlin.math.abs(system.center.y - selectAll.center.y) <= 2f)
     }
 
     private fun openActivity() {

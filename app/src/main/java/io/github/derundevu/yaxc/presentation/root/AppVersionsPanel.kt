@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -56,6 +57,10 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKin
 import io.github.derundevu.yaxc.presentation.designsystem.components.LocalYaxcFeedback
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcFeedbackState
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
+import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
+import io.github.derundevu.yaxc.presentation.designsystem.components.rememberYaxcDialogExitFocus
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogScroll
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -199,6 +204,8 @@ private fun InstalledChangelogDialog(appVersion: String, onDismiss: () -> Unit) 
         }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val listState = rememberLazyListState()
+        val closeFocus = rememberYaxcDialogExitFocus()
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
             contentAlignment = Alignment.Center,
@@ -220,7 +227,9 @@ private fun InstalledChangelogDialog(appVersion: String, onDismiss: () -> Unit) 
                         color = MaterialTheme.colorScheme.error,
                     )
                     is ChangelogState.Ready -> LazyColumn(
-                        modifier = Modifier.weight(1f, fill = false).testTag("changelog:content"),
+                        state = listState,
+                        modifier = Modifier.weight(1f, fill = false).testTag("changelog:content")
+                            .yaxcDialogScroll(listState, closeFocus),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(notes.blocks) { block ->
@@ -244,7 +253,11 @@ private fun InstalledChangelogDialog(appVersion: String, onDismiss: () -> Unit) 
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).testTag("changelog:close")) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.End).testTag("changelog:close")
+                        .yaxcDialogAction(initialFocus = true, focusRequester = closeFocus),
+                ) {
                     Text(stringResource(R.string.close))
                 }
             }
@@ -278,6 +291,9 @@ private fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
         }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val listState = rememberLazyListState()
+        val closeFocus = rememberYaxcDialogExitFocus()
+        val television = isYaxcTv()
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
             contentAlignment = Alignment.Center,
@@ -294,7 +310,9 @@ private fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
                         stringResource(R.string.appLicensesUnavailable), color = MaterialTheme.colorScheme.error,
                     )
                     is LicensesState.Ready -> LazyColumn(
-                        modifier = Modifier.weight(1f, fill = false).testTag("licenses:content"),
+                        state = listState,
+                        modifier = Modifier.weight(1f, fill = false).testTag("licenses:content")
+                            .yaxcDialogScroll(listState, closeFocus),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         licenses.documents.forEach { document ->
@@ -303,16 +321,24 @@ private fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
                                     color = MaterialTheme.colorScheme.primary)
                             }
                             items(count = document.paragraphs.size, key = { "${document.name}:$it" }) { index ->
-                                SelectionContainer {
-                                    Text(document.paragraphs[index], style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                val text = document.paragraphs[index]
+                                if (television) {
+                                    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else {
+                                    SelectionContainer {
+                                        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                             }
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).testTag("licenses:close")) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.End).testTag("licenses:close")
+                        .yaxcDialogAction(initialFocus = true, focusRequester = closeFocus),
+                ) {
                     Text(stringResource(R.string.close))
                 }
             }

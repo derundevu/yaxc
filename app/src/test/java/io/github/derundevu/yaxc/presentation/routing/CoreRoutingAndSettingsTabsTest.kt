@@ -26,6 +26,7 @@ import io.github.derundevu.yaxc.presentation.settings.SettingsFormState
 import io.github.derundevu.yaxc.presentation.settings.SettingsScreen
 import io.github.derundevu.yaxc.testing.RegressionApplication
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -108,6 +109,57 @@ class CoreRoutingAndSettingsTabsTest {
 
         compose.onNodeWithText(app.getString(R.string.routingModeJson)).performClick()
         assertEquals(CoreRoutingEditorMode.Json, editorMode)
+    }
+
+    @Test
+    @RobolectricConfig(qualifiers = "w1024dp-h576dp-television-mdpi")
+    fun tvCoreRoutingKeepsControlsLeftOfTheRules() {
+        val rule = CoreRoutingRule(
+            id = "rule-1",
+            name = "Direct LAN",
+            domainsText = "geosite:private",
+            network = CoreRoutingTransport.Any,
+            outboundTag = "proxy",
+            enabled = true,
+        )
+        compose.setContent {
+            YaxcTheme(YaxcThemeStyle.Mint) {
+                CoreRoutingScreen(
+                    editorMode = CoreRoutingEditorMode.Visual,
+                    domainStrategy = "IPIfNonMatch",
+                    rules = listOf(rule),
+                    unsupportedRuleCount = 0,
+                    isLoading = false,
+                    isBusy = false,
+                    savedRevision = 0,
+                    editorState = JsonEditorState(),
+                    antifilterEnabled = false,
+                    antifilterInstalled = false,
+                    antifilterRouteCount = 0,
+                    onBack = {},
+                    onSave = {},
+                    onAntifilterEnabledChange = {},
+                    onImportFromClipboard = {},
+                    onExportJson = {},
+                    onEditorModeChange = {},
+                    onDomainStrategyChange = {},
+                    onRuleChange = {},
+                    onAddRule = {},
+                    onMoveRule = { _, _ -> },
+                    onDeleteRule = {},
+                    routingMode = Config.Mode.Disable,
+                    onRoutingModeChange = {},
+                    onImportFromProfile = {},
+                )
+            }
+        }
+
+        val modeTab = compose.onNodeWithTag("core-routing:mode:Disable").fetchSemanticsNode().boundsInRoot
+        val addRule = compose.onNodeWithText(RuntimeEnvironment.getApplication().getString(R.string.routingAddRule))
+            .fetchSemanticsNode().boundsInRoot
+        val ruleRow = compose.onNodeWithTag("core-routing:rule:rule-1").fetchSemanticsNode().boundsInRoot
+        assertTrue(modeTab.right <= ruleRow.left)
+        assertTrue(addRule.right <= ruleRow.left)
     }
 
     @Test

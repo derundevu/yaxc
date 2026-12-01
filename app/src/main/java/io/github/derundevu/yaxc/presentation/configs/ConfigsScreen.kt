@@ -37,6 +37,10 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidD
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenuItem
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
+import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
+import io.github.derundevu.yaxc.presentation.designsystem.components.rememberYaxcDialogExitFocus
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogScroll
 import io.github.derundevu.yaxc.presentation.editor.JsonEditorState
 import kotlinx.coroutines.CancellationException
 
@@ -161,11 +165,13 @@ private fun EffectiveDnsDialog(loadPreview: suspend () -> DnsPreview?, onDismiss
             DnsPreviewState.Failed
         }
     }
+    val closeFocus = rememberYaxcDialogExitFocus()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(textResource(R.string.configDnsPreview)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            val scroll = rememberScrollState()
+            Column(Modifier.yaxcDialogScroll(scroll, closeFocus).verticalScroll(scroll)) {
                 when (val state = result) {
                     DnsPreviewState.Loading -> Text(textResource(R.string.loadingConfig))
                     DnsPreviewState.Failed -> Text(textResource(R.string.configDnsPreviewFailed))
@@ -182,14 +188,22 @@ private fun EffectiveDnsDialog(loadPreview: suspend () -> DnsPreview?, onDismiss
                             style = MaterialTheme.typography.bodySmall,
                         )
                         if (preview.noUpstreams) Text(textResource(R.string.configDnsPreviewSystemDefault))
-                        SelectionContainer {
+                        if (isYaxcTv()) Text(preview.json, fontFamily = FontFamily.Monospace)
+                        else SelectionContainer {
                             Text(preview.json, fontFamily = FontFamily.Monospace)
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(textResource(R.string.close)) } },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.yaxcDialogAction(initialFocus = true, focusRequester = closeFocus),
+            ) {
+                Text(textResource(R.string.close))
+            }
+        },
     )
 }
 

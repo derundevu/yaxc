@@ -1,12 +1,10 @@
 package io.github.derundevu.yaxc.presentation.routing
 
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -18,8 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcIconButton
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
-import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
 
 /** A tall adjacent editor can push the focused row out of the lazy viewport after a swap. */
 internal inline fun moveRoutingItem(
@@ -71,25 +69,25 @@ internal fun RoutingMoveButtons(
         }
     }
 
-    IconButton(
+    YaxcIconButton(
         onClick = {
             if (focusedDirection?.intValue == -1 && index == 1) edgeDestination?.intValue = 0
             onMove(index - 1)
         },
         enabled = canMoveUp,
         colors = colors,
-        modifier = Modifier.trackArrow(upFocus, -1).yaxcTvFocus(CircleShape),
+        modifier = Modifier.trackArrow(upFocus, -1),
     ) {
         Icon(Icons.Outlined.ArrowUpward, moveUpLabel)
     }
-    IconButton(
+    YaxcIconButton(
         onClick = {
             if (focusedDirection?.intValue == 1 && index == total - 2) edgeDestination?.intValue = total - 1
             onMove(index + 1)
         },
         enabled = canMoveDown,
         colors = colors,
-        modifier = Modifier.trackArrow(downFocus, 1).yaxcTvFocus(CircleShape),
+        modifier = Modifier.trackArrow(downFocus, 1),
     ) {
         Icon(Icons.Outlined.ArrowDownward, moveDownLabel)
     }

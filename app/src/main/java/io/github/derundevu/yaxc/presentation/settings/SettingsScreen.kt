@@ -73,6 +73,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSwitchR
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOption
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 
 @Immutable
 data class SettingsFormState(
@@ -301,6 +302,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(
+                    modifier = Modifier.yaxcDialogAction(),
                     onClick = {
                         val routes = tunRoutesDraft.lines()
                             .map(String::trim)
@@ -313,7 +315,10 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showTunRoutesDialog = false }) {
+                TextButton(
+                    onClick = { showTunRoutesDialog = false },
+                    modifier = Modifier.yaxcDialogAction(initialFocus = true),
+                ) {
                     Text(text = textResource(R.string.close))
                 }
             },
@@ -335,6 +340,7 @@ fun SettingsScreen(
                     SettingsDialogOption(
                         title = textResource(R.string.settingsLanguageSystem),
                         selected = formState.languageTag == "system",
+                        initialFocus = formState.languageTag != "en" && formState.languageTag != "ru",
                         onClick = {
                             onFormStateChange(formState.copy(languageTag = "system"))
                             showLanguageDialog = false
@@ -359,7 +365,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showLanguageDialog = false }) {
+                TextButton(onClick = { showLanguageDialog = false }, modifier = Modifier.yaxcDialogAction()) {
                     Text(text = textResource(R.string.close))
                 }
             },
@@ -378,6 +384,7 @@ fun SettingsScreen(
                     SettingsDialogOption(
                         title = textResource(R.string.settingsThemeSystem),
                         selected = formState.themeStyle == YaxcThemeStyle.System.value,
+                        initialFocus = YaxcThemeStyle.entries.none { it != YaxcThemeStyle.System && it.value == formState.themeStyle },
                         onClick = {
                             onFormStateChange(formState.copy(themeStyle = YaxcThemeStyle.System.value))
                             showThemeDialog = false
@@ -418,7 +425,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showThemeDialog = false }) {
+                TextButton(onClick = { showThemeDialog = false }, modifier = Modifier.yaxcDialogAction()) {
                     Text(text = textResource(R.string.close))
                 }
             },
@@ -531,7 +538,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showDnsPresetDialog = false }) {
+                TextButton(onClick = { showDnsPresetDialog = false }, modifier = Modifier.yaxcDialogAction(initialFocus = true)) {
                     Text(text = textResource(R.string.close))
                 }
             },
@@ -547,6 +554,7 @@ fun SettingsScreen(
                     SettingsDialogOption(
                         title = textResource(R.string.pingTypeHead),
                         selected = formState.pingType == Settings.PingType.Head.value,
+                        initialFocus = formState.pingType != Settings.PingType.Get.value && formState.pingType != Settings.PingType.Tcp.value,
                         onClick = {
                             onFormStateChange(formState.copy(pingType = Settings.PingType.Head.value))
                             showPingTypeDialog = false
@@ -571,7 +579,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showPingTypeDialog = false }) {
+                TextButton(onClick = { showPingTypeDialog = false }, modifier = Modifier.yaxcDialogAction()) {
                     Text(text = textResource(R.string.close))
                 }
             },
@@ -867,6 +875,7 @@ private fun SettingsDialogOption(
     title: String,
     selected: Boolean,
     onClick: () -> Unit,
+    initialFocus: Boolean = selected,
 ) {
     val optionContentColor = if (selected) {
         MaterialTheme.colorScheme.onPrimaryContainer
@@ -874,7 +883,7 @@ private fun SettingsDialogOption(
         MaterialTheme.colorScheme.onSurface
     }
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().yaxcDialogAction(initialFocus = initialFocus, shape = MaterialTheme.shapes.large),
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
         } else {
@@ -911,7 +920,8 @@ private fun DnsPresetOption(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("settings:dns-preset:${preset.id}")
-            .semantics { this.selected = selected },
+            .semantics { this.selected = selected }
+            .yaxcDialogAction(shape = MaterialTheme.shapes.large),
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
         } else {

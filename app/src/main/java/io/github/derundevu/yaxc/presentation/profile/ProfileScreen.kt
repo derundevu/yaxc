@@ -36,6 +36,9 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffol
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOption
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
+import io.github.derundevu.yaxc.presentation.designsystem.components.rememberYaxcDialogExitFocus
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogScroll
 import io.github.derundevu.yaxc.presentation.editor.JsonEditorState
 
 data class ProfileSourceOption(
@@ -183,6 +186,7 @@ fun ProfileScreen(
     }
 
     if (sourcePickerOpen) {
+        val initialSource = availableSources.firstOrNull { it.linkId == selectedSourceId } ?: availableSources.firstOrNull()
         AlertDialog(
             onDismissRequest = { sourcePickerOpen = false },
             title = {
@@ -197,6 +201,7 @@ fun ProfileScreen(
                         ProfileDialogOption(
                             title = source.name,
                             selected = source.linkId == selectedSourceId,
+                            initialFocus = source == initialSource,
                             onClick = {
                                 onSourceChange(source.linkId)
                                 sourcePickerOpen = false
@@ -207,7 +212,10 @@ fun ProfileScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { sourcePickerOpen = false }) {
+                TextButton(
+                    onClick = { sourcePickerOpen = false },
+                    modifier = Modifier.yaxcDialogAction(initialFocus = initialSource == null),
+                ) {
                     Text(text = textResource(R.string.close))
                 }
             },
@@ -215,19 +223,24 @@ fun ProfileScreen(
     }
 
     if (helpOpen) {
+        val closeFocus = rememberYaxcDialogExitFocus()
         AlertDialog(
             onDismissRequest = { helpOpen = false },
             title = {
                 Text(text = textResource(R.string.profileHelpTitle))
             },
             text = {
+                val scroll = rememberScrollState()
                 Text(
                     text = textResource(R.string.profileHelpBody),
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    modifier = Modifier.yaxcDialogScroll(scroll, closeFocus).verticalScroll(scroll),
                 )
             },
             confirmButton = {
-                TextButton(onClick = { helpOpen = false }) {
+                TextButton(
+                    onClick = { helpOpen = false },
+                    modifier = Modifier.yaxcDialogAction(initialFocus = true, focusRequester = closeFocus),
+                ) {
                     Text(text = textResource(R.string.close))
                 }
             },

@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.helper.AppUpdateUiState
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
+import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvStandaloneFrame
 
 @Composable
 fun SettingsHomeScreen(
@@ -50,8 +52,12 @@ fun SettingsHomeScreen(
     val navigationBarBottom = WindowInsets.navigationBars.getBottom(density)
     val gestureNavigation = navigationBarBottom <= with(density) { 32.dp.roundToPx() }
     val reservedBottomInset = if (gestureNavigation) 0.dp else with(density) { navigationBarBottom.toDp() }
+    val television = isYaxcTv()
 
     Scaffold(
+        modifier = if (television) {
+            Modifier.background(YaxcTheme.backgroundBrush).yaxcTvStandaloneFrame()
+        } else Modifier,
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = WindowInsets.safeDrawing.only(
@@ -61,7 +67,7 @@ fun SettingsHomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(YaxcTheme.backgroundBrush),
+                .then(if (television) Modifier else Modifier.background(YaxcTheme.backgroundBrush)),
         ) {
             LazyColumn(
                 modifier = Modifier

@@ -133,6 +133,10 @@ Long profile and detail titles wrap; only screens that previously clamped their 
 Keep system insets separate from visual spacing. `YaxcScaffold` applies the top and horizontal safe area once;
 full-height editors and scrolling forms handle their own bottom navigation and IME insets. Root pager lists
 reserve the same space as the floating top controls rather than duplicating an independent top gap.
+On TV, center standalone screen bars and content in the shared 800 dp frame, with 48 dp horizontal and
+28 dp vertical safe margins. Keep system insets in addition to those margins. For modal actions, focus
+one enabled button on entry, preferring Cancel for destructive confirmations. Keep focus rings on the
+visible control, not on its touch padding; selection and remote focus are separate states.
 Dividers normally do not add padding. A section divider may intentionally use a muted stroke or a gap;
 for example, the Versions panel separates update actions from component and license details.
 
@@ -239,6 +243,18 @@ For adaptive UI smoke, open Connect in both tablet orientations, narrow the wind
 layout, and verify that the selected profile survives. On TV, select a profile, start and stop the isolated VPN,
 and move a Core Routing rule past an expanded neighbor using the D-pad. The moved rule should stay in view
 and keep focus on a usable arrow.
+Check Connect with profiles on the left and connection controls on the right, and move between them using
+the D-pad. Core Routing and Apps Routing follow the same split on TV: every control, including Save and the
+import actions, keeps the left pane, while rules or apps fill the right pane. The two Apps Routing checkboxes
+stay on one row on every layout.
+Refresh a disposable subscription with enough changes to overflow the report: Close must be
+focused on arrival, Up enters the report, Up/Down scroll, Right returns to Close, and Select dismisses
+and restores the opener. Open New Source and verify the footer with the fields scrolled and the TV keyboard open.
+
+For scanner smoke, open the subscription scanner and **Device transfer → Scan to send** with a synthetic
+QR fixture. Check that the first opens the subscription form and the second opens the item selection screen.
+On a physical phone, try both zoom steps and Reset, tap inside the frame to refocus, and confirm periodic
+autofocus resumes. An emulator declaring no camera zoom can only verify that the controls remain safe.
 
 For device transfer smoke, show a pairing QR on the TV, feed its code to the tablet camera, select a synthetic
 group and one options category, and check the matching receipts and the receiver's profile list. If the

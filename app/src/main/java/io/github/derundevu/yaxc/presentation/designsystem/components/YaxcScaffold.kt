@@ -7,15 +7,30 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
+
+internal val YaxcTvHorizontalMargin = 48.dp
+internal val YaxcTvVerticalMargin = 28.dp
+private val TvStandaloneMaxWidth = 800.dp
+
+/** Call only on TV, outside the scaffold so its bars and body share the same frame. */
+internal fun Modifier.yaxcTvStandaloneFrame(): Modifier = fillMaxSize()
+    .padding(horizontal = YaxcTvHorizontalMargin, vertical = YaxcTvVerticalMargin)
+    .wrapContentWidth()
+    .widthIn(max = TvStandaloneMaxWidth)
+    .fillMaxWidth()
 
 @Composable
 fun YaxcScaffold(
@@ -25,8 +40,11 @@ fun YaxcScaffold(
     contentColor: Color = MaterialTheme.colorScheme.onBackground,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val television = isYaxcTv()
     Scaffold(
-        modifier = modifier,
+        modifier = if (television) {
+            modifier.background(YaxcTheme.backgroundBrush).yaxcTvStandaloneFrame()
+        } else modifier,
         containerColor = Color.Transparent,
         contentColor = contentColor,
         contentWindowInsets = WindowInsets.safeDrawing.only(
@@ -38,16 +56,11 @@ fun YaxcScaffold(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(YaxcTheme.backgroundBrush)
+                .then(if (television) Modifier else Modifier.background(YaxcTheme.backgroundBrush))
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding),
-            ) {
-                content(PaddingValues())
-            }
+            content(PaddingValues())
         }
     }
 }

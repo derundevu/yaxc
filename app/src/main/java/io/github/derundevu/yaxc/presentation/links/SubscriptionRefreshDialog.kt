@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +24,11 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.helper.SubscriptionRefreshHelper
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvVerticalMargin
+import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
+import io.github.derundevu.yaxc.presentation.designsystem.components.rememberYaxcDialogExitFocus
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogScroll
 
 @Composable
 fun SubscriptionRefreshDialog(
@@ -54,13 +60,18 @@ fun SubscriptionRefreshDialog(
     val added = stringResource(R.string.subscriptionRefreshAdded)
     val removed = stringResource(R.string.subscriptionRefreshRemoved)
     val modified = stringResource(R.string.subscriptionRefreshModified)
+    val closeFocus = rememberYaxcDialogExitFocus()
 
     AlertDialog(
         onDismissRequest = {},
+        modifier = if (isYaxcTv()) Modifier.padding(vertical = YaxcTvVerticalMargin) else Modifier,
         title = { Text(stringResource(titleRes)) },
         text = {
+            val listState = rememberLazyListState()
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
+                state = listState,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)
+                    .yaxcDialogScroll(listState, closeFocus),
                 verticalArrangement = Arrangement.spacedBy(YaxcTheme.spacing.sm),
             ) {
                 if (summary != null) {
@@ -133,7 +144,10 @@ fun SubscriptionRefreshDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onClose) {
+            TextButton(
+                onClick = onClose,
+                modifier = Modifier.yaxcDialogAction(initialFocus = true, focusRequester = closeFocus),
+            ) {
                 Text(stringResource(R.string.close))
             }
         },

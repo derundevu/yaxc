@@ -49,6 +49,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKind
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcFeedbackState
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.main.MainScreen
 import io.github.derundevu.yaxc.presentation.links.SubscriptionRefreshDialog
 import io.github.derundevu.yaxc.service.TProxyService
@@ -590,6 +591,7 @@ class MainActivity : AppCompatActivity() {
                     },
                     confirmButton = {
                         TextButton(
+                            modifier = Modifier.yaxcDialogAction(),
                             enabled = name.isNotBlank(),
                             onClick = {
                                 pendingDialog = null
@@ -598,7 +600,10 @@ class MainActivity : AppCompatActivity() {
                         ) { Text(getString(R.string.save)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { pendingDialog = null }) { Text(getString(R.string.cancel)) }
+                        TextButton(
+                            onClick = { pendingDialog = null },
+                            modifier = Modifier.yaxcDialogAction(initialFocus = true),
+                        ) { Text(getString(R.string.cancel)) }
                     },
                 )
             }
