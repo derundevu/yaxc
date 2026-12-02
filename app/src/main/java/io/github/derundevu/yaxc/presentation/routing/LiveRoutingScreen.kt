@@ -16,17 +16,23 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -49,7 +55,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -66,8 +71,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -95,7 +102,6 @@ import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKind
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
@@ -114,6 +120,7 @@ fun LiveRoutingScreen(
     connectionFailed: Boolean,
     onBack: () -> Unit,
     onOpenConnection: () -> Unit,
+    embedded: Boolean = false,
 ) {
     val spacing = YaxcTheme.spacing
     val ready = !draft.isLoading && !draft.isBusy
@@ -154,32 +161,29 @@ fun LiveRoutingScreen(
             if (draft.hasChanges) confirmDiscard = true else onBack()
         }
     }
-    BackHandler(enabled = draft.hasChanges || draft.isBusy, onBack = requestBack)
+    BackHandler(enabled = !embedded && (draft.hasChanges || draft.isBusy), onBack = requestBack)
 
-    YaxcScaffold(
+    RoutingEditorFrame(
+        embedded = embedded,
+        title = stringResource(R.string.liveRouting),
+        titleMaxLines = 1,
+        onBack = requestBack,
+        backEnabled = !draft.isBusy,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        topBar = {
-            YaxcTopAppBar(
-                title = stringResource(R.string.liveRouting),
-                titleMaxLines = 1,
-                onBack = requestBack,
-                backEnabled = !draft.isBusy,
-                actions = {
-                    IconButton(
-                        onClick = { showHelp = true },
-                        modifier = Modifier.testTag("live-routing:help").yaxcTvFocus(CircleShape),
-                    ) {
-                        Icon(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.liveRoutingHelp))
-                    }
-                    TextButton(
-                        onClick = draft::save,
-                        enabled = editable && !draft.rootMode && !draft.appSavePending,
-                        modifier = Modifier.yaxcTvFocus(),
-                    ) {
-                        Text(stringResource(R.string.save))
-                    }
-                },
-            )
+        actions = {
+            IconButton(
+                onClick = { showHelp = true },
+                modifier = Modifier.testTag("live-routing:help").yaxcTvFocus(CircleShape),
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.liveRoutingHelp))
+            }
+            TextButton(
+                onClick = draft::save,
+                enabled = editable && !draft.rootMode && !draft.appSavePending,
+                modifier = Modifier.yaxcTvFocus(),
+            ) {
+                Text(stringResource(R.string.save))
+            }
         },
     ) {
         LazyColumn(
@@ -1174,14 +1178,16 @@ private fun AppPicker(
 @Composable
 private fun TargetPicker(rule: AppDomainRule, groups: List<ProxyGroup>, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var selected by rememberSaveable(rule.id) { mutableStateOf(rule.target) }
-    PickerDialog(stringResource(R.string.liveRoutingTargetTitle), onDismiss, { onConfirm(selected) }) {
-        Text(
-            stringResource(R.string.liveRoutingDefaultRouteHint),
-            Modifier.padding(16.dp),
-            color = YaxcTheme.extendedColors.textMuted,
-            style = MaterialTheme.typography.bodySmall,
-        )
-        LazyColumn(Modifier.weight(1f)) {
+    PickerDialog(stringResource(R.string.liveRoutingTargetTitle), onDismiss, { onConfirm(selected) }) { bounded ->
+        LazyColumn(Modifier.weight(1f, fill = !bounded)) {
+            item(key = "hint") {
+                Text(
+                    stringResource(R.string.liveRoutingDefaultRouteHint),
+                    Modifier.padding(16.dp),
+                    color = YaxcTheme.extendedColors.textMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             items(listOf("proxy", "direct", "block") + groups.map { it.id }, key = { it }) { target ->
                 PickerRadioRow(targetLabel(target, groups), selected == target) { selected = target }
             }
@@ -1202,8 +1208,8 @@ private fun DefaultGroupPicker(
         onDismiss = onDismiss,
         onConfirm = { onConfirm(selected) },
         confirmEnabled = selected == null || groups.any { it.id == selected },
-    ) {
-        LazyColumn(Modifier.weight(1f)) {
+    ) { bounded ->
+        LazyColumn(Modifier.weight(1f, fill = !bounded)) {
             items(
                 count = groups.size + 1,
                 key = { index -> if (index == 0) "automatic" else "group:${groups[index - 1].id}" },
@@ -1241,7 +1247,12 @@ private fun LiveRoutingHelp(onDismiss: () -> Unit) {
             R.string.liveRoutingHelpModesTitle to R.string.liveRoutingHelpModes,
         )
     }
-    PickerDialog(title = stringResource(R.string.liveRoutingHelp), onDismiss = onDismiss, onConfirm = onDismiss) {
+    PickerDialog(
+        title = stringResource(R.string.liveRoutingHelp),
+        onDismiss = onDismiss,
+        onConfirm = onDismiss,
+        allowBounded = false,
+    ) {
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth().background(YaxcTheme.backgroundBrush).testTag("live-routing:help-content"),
             contentPadding = PaddingValues(spacing.md),
@@ -1321,20 +1332,35 @@ private fun PickerDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
     confirmEnabled: Boolean = true,
-    content: @Composable ColumnScope.() -> Unit,
+    allowBounded: Boolean = true,
+    content: @Composable ColumnScope.(bounded: Boolean) -> Unit,
 ) {
     val television = isYaxcTv()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            Modifier.fillMaxSize().systemBarsPadding().imePadding(),
-            color = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding().imePadding(),
+            contentAlignment = Alignment.Center,
         ) {
-            Scaffold(
-                modifier = if (television) Modifier.yaxcTvStandaloneFrame() else Modifier,
-                containerColor = Color.Transparent,
+            val bounded = allowBounded && !television && maxWidth >= 720.dp
+            if (bounded) {
+                Box(Modifier.matchParentSize().pointerInput(onDismiss) {
+                    detectTapGestures { onDismiss() }
+                })
+            }
+            val frame = if (bounded) {
+                val margin = minOf(24.dp, maxHeight * 0.05f)
+                Modifier.widthIn(max = 600.dp).fillMaxWidth()
+                    .heightIn(max = minOf(640.dp, maxHeight - margin * 2))
+            } else {
+                Modifier.fillMaxSize()
+            }
+            Surface(
+                modifier = frame,
+                shape = if (bounded) MaterialTheme.shapes.extraLarge else RectangleShape,
+                color = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
-                topBar = {
+            ) {
+                Column(if (television) Modifier.yaxcTvStandaloneFrame() else Modifier) {
                     YaxcTopAppBar(
                         title = title,
                         titleMaxLines = 1,
@@ -1347,9 +1373,8 @@ private fun PickerDialog(
                             }
                         },
                     )
-                },
-            ) { padding ->
-                Column(Modifier.fillMaxSize().padding(padding), content = content)
+                    content(bounded)
+                }
             }
         }
     }

@@ -3,18 +3,25 @@ package io.github.derundevu.yaxc.presentation.profile
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,22 +37,29 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -54,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionBubble
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcAdaptivePanes
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSettingsRow
@@ -62,6 +77,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOpti
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import java.util.UUID
+import kotlinx.coroutines.flow.first
 
 private data class PickerChoice(
     val value: String,
@@ -95,19 +111,146 @@ internal fun ProfileVisualEditor(
     onOpenSourcePicker: () -> Unit,
     onVisualConfigChange: ((ProfileVisualConfig) -> ProfileVisualConfig) -> Unit,
     modifier: Modifier = Modifier,
+    wide: Boolean = false,
 ) {
     val spacing = YaxcTheme.spacing
-    val density = LocalDensity.current
-    val navigationBarBottom = WindowInsets.navigationBars.getBottom(density)
-    val gestureNavigation = navigationBarBottom <= with(density) { 32.dp.roundToPx() }
-    val reservedBottomInset = if (gestureNavigation) 0.dp else with(density) { navigationBarBottom.toDp() }
     val outbound = visualConfig.activeOutbound
+    val outboundId = outbound.id
+    val focusManager = LocalFocusManager.current
+    val contentPadding = PaddingValues(top = if (wide) 0.dp else spacing.sm, bottom = spacing.xl)
+    val editorInsets = Modifier.imePadding().navigationBarsPadding()
+        .padding(horizontal = if (wide) 0.dp else spacing.md)
+    val detailModifier = Modifier.testTag("profile-editor:visual-content").fillMaxWidth()
+    var activePicker by rememberSaveable(outboundId) { mutableStateOf<ActivePicker?>(null) }
+    val onOpenPicker: (ActivePicker) -> Unit = { activePicker = it }
+    val onCurrentOutboundChange: ((ProfileVisualConfig) -> ProfileVisualConfig) -> Unit = { transform ->
+        onVisualConfigChange { config ->
+            // A callback from the previous text input must not edit the new selection.
+            if (config.activeOutbound.id == outboundId) transform(config) else config
+        }
+    }
+    val onUpdate: ((ProfileOutboundDraft) -> ProfileOutboundDraft) -> Unit = { transform ->
+        onCurrentOutboundChange { it.updateActiveOutbound(transform) }
+    }
+    val onAdd: () -> Unit = {
+        if (enabled) {
+            if (wide) focusManager.clearFocus(force = true)
+            onVisualConfigChange { it.addOutbound() }
+        }
+    }
+    val onDelete: (() -> Unit)? = if (visualConfig.outbounds.size > 1) {
+        {
+            if (enabled) {
+                if (wide) focusManager.clearFocus(force = true)
+                onCurrentOutboundChange { it.deleteSelectedOutbound() }
+            }
+        }
+    } else {
+        null
+    }
+    val metadata: @Composable () -> Unit = {
+        VisualProfileMetadata(name, selectedSourceName, enabled, onNameChange, onOpenSourcePicker)
+    }
+
+    if (wide) {
+        YaxcAdaptivePanes(
+            modifier = modifier.then(editorInsets),
+            primaryMinWidth = 300.dp,
+            primaryMaxWidth = 360.dp,
+            secondaryMinWidth = 460.dp,
+            maxContentWidth = ProfileEditorMaxWidth,
+            maxStackedWidth = 680.dp,
+            gap = spacing.lg,
+            primary = {
+                VisualOutboundList(
+                    visualConfig = visualConfig,
+                    enabled = enabled,
+                    contentPadding = contentPadding,
+                    onAdd = onAdd,
+                    onDelete = onDelete,
+                    onSelect = { id ->
+                        focusManager.clearFocus(force = true)
+                        onVisualConfigChange { config ->
+                            val index = config.outbounds.indexOfFirst { it.id == id }
+                            if (index >= 0) config.selectOutbound(index) else config
+                        }
+                    },
+                    metadata = metadata,
+                )
+            },
+            secondary = {
+                key(outbound.id) {
+                    VisualDetailList(outbound, enabled, contentPadding, onUpdate, onOpenPicker, detailModifier) {
+                        item(key = "section_outbound") {
+                            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                SectionLabel(stringResource(R.string.profileVisualSectionOutbound))
+                                YaxcCard(contentPadding = PaddingValues(0.dp)) {
+                                    VisualOutboundFields(outbound, enabled, onOpenPicker)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+        )
+    } else {
+        VisualDetailList(
+            outbound = outbound,
+            enabled = enabled,
+            contentPadding = contentPadding,
+            onUpdate = onUpdate,
+            onOpenPicker = onOpenPicker,
+            modifier = modifier.then(detailModifier).then(editorInsets),
+        ) {
+            item(key = "section_profile") { metadata() }
+            item(key = "section_outbound") {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    VisualOutboundHeader(onAdd, onDelete)
+                    YaxcCard(contentPadding = PaddingValues(0.dp)) {
+                        if (visualConfig.outbounds.size > 1) {
+                            VisualPickerRow(
+                                title = stringResource(R.string.profileVisualActiveOutbound),
+                                value = outboundSummary(visualConfig.selectedOutboundIndex, outbound),
+                                enabled = enabled,
+                                testTag = "profile-visual:active-outbound",
+                                onClick = { onOpenPicker(ActivePicker.OutboundIndex) },
+                            )
+                            YaxcDivider()
+                        }
+                        VisualOutboundFields(outbound, enabled, onOpenPicker)
+                    }
+                }
+            }
+        }
+    }
+
+    activePicker?.let { picker ->
+        PickerDialogHost(
+            picker = picker,
+            visualConfig = visualConfig,
+            outbound = outbound,
+            onDismiss = { activePicker = null },
+            onVisualConfigChange = onCurrentOutboundChange,
+        )
+    }
+}
+
+@Composable
+private fun VisualDetailList(
+    outbound: ProfileOutboundDraft,
+    enabled: Boolean,
+    contentPadding: PaddingValues,
+    onUpdate: ((ProfileOutboundDraft) -> ProfileOutboundDraft) -> Unit,
+    onOpenPicker: (ActivePicker) -> Unit,
+    modifier: Modifier,
+    leadingItems: LazyListScope.() -> Unit,
+) {
+    val spacing = YaxcTheme.spacing
     val normalizedProtocol = outbound.protocol.trim().lowercase()
     val normalizedNetwork = outbound.network.trim().lowercase()
     val normalizedSecurity = outbound.security.trim().lowercase()
     val supportsTransportSecurity = ProfileVisualConfigHelper.supportsTransportAndSecurity(normalizedProtocol)
 
-    var activePicker by rememberSaveable { mutableStateOf<ActivePicker?>(null) }
     var advancedExpanded by rememberSaveable(outbound.id) {
         mutableStateOf(
             outbound.muxEnabled ||
@@ -123,97 +266,11 @@ internal fun ProfileVisualEditor(
     )
 
     LazyColumn(
-        modifier = modifier
-            .testTag("profile-editor:visual-content")
-            .fillMaxWidth()
-            .imePadding()
-            .padding(horizontal = spacing.md),
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(spacing.md),
-        contentPadding = PaddingValues(
-            top = spacing.sm,
-            bottom = spacing.xl + reservedBottomInset,
-        ),
+        contentPadding = contentPadding,
     ) {
-        item(key = "section_profile") {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                SectionLabel(stringResource(R.string.profileVisualSectionProfile))
-                YaxcCard(contentPadding = PaddingValues(0.dp)) {
-                    VisualTextField(
-                        label = stringResource(R.string.profileName),
-                        value = name,
-                        onValueChange = onNameChange,
-                        enabled = enabled,
-                        testTag = "profile-visual:name",
-                    )
-                    YaxcDivider()
-                    VisualPickerRow(
-                        title = stringResource(R.string.profileSource),
-                        value = selectedSourceName.ifBlank { stringResource(R.string.noValue) },
-                        enabled = enabled,
-                        testTag = "profile-visual:source",
-                        onClick = onOpenSourcePicker,
-                    )
-                }
-            }
-        }
-
-        item(key = "section_outbound") {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    SectionLabel(stringResource(R.string.profileVisualSectionOutbound))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        YaxcActionBubble(
-                            icon = Icons.Outlined.Add,
-                            onClick = { if (enabled) onVisualConfigChange { it.addOutbound() } },
-                            contentDescription = stringResource(R.string.profileVisualAddOutbound),
-                            modifier = Modifier.testTag("profile-visual:add-outbound"),
-                        )
-                        if (visualConfig.outbounds.size > 1) {
-                            YaxcActionBubble(
-                                icon = Icons.Outlined.DeleteOutline,
-                                onClick = { if (enabled) onVisualConfigChange { it.deleteSelectedOutbound() } },
-                                contentDescription = stringResource(R.string.profileVisualDeleteOutbound),
-                                modifier = Modifier.testTag("profile-visual:delete-outbound"),
-                            )
-                        }
-                    }
-                }
-                YaxcCard(contentPadding = PaddingValues(0.dp)) {
-                    if (visualConfig.outbounds.size > 1) {
-                        VisualPickerRow(
-                            title = stringResource(R.string.profileVisualActiveOutbound),
-                            value = outboundSummary(
-                                index = visualConfig.selectedOutboundIndex,
-                                outbound = outbound,
-                            ),
-                            enabled = enabled,
-                            testTag = "profile-visual:active-outbound",
-                            onClick = { activePicker = ActivePicker.OutboundIndex },
-                        )
-                        YaxcDivider()
-                    }
-                    VisualPickerRow(
-                        title = stringResource(R.string.profileVisualProtocol),
-                        value = displayProtocol(outbound.protocol),
-                        enabled = enabled,
-                        testTag = "profile-visual:protocol",
-                        onClick = { activePicker = ActivePicker.Protocol },
-                    )
-                    YaxcDivider()
-                    VisualPickerRow(
-                        title = stringResource(R.string.profileVisualOutboundTag),
-                        value = outbound.tag.ifBlank { stringResource(R.string.profileVisualOptionNone) },
-                        enabled = enabled,
-                        testTag = "profile-visual:tag",
-                        onClick = { activePicker = ActivePicker.OutboundTag },
-                    )
-                }
-            }
-        }
+        leadingItems()
 
         item(key = "section_connection") {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
@@ -223,8 +280,8 @@ internal fun ProfileVisualEditor(
                         outbound = outbound,
                         normalizedProtocol = normalizedProtocol,
                         enabled = enabled,
-                        onUpdate = { transform -> onVisualConfigChange { it.updateActiveOutbound(transform) } },
-                        onOpenPicker = { activePicker = it },
+                        onUpdate = onUpdate,
+                        onOpenPicker = onOpenPicker,
                     )
                 }
             }
@@ -240,14 +297,14 @@ internal fun ProfileVisualEditor(
                             value = outbound.network.uppercase(),
                             enabled = enabled,
                             testTag = "profile-visual:network",
-                            onClick = { activePicker = ActivePicker.Network },
+                            onClick = { onOpenPicker(ActivePicker.Network) },
                         )
                         TransportSpecificFields(
                             outbound = outbound,
                             normalizedNetwork = normalizedNetwork,
                             enabled = enabled,
-                            onUpdate = { transform -> onVisualConfigChange { it.updateActiveOutbound(transform) } },
-                            onOpenPicker = { activePicker = it },
+                            onUpdate = onUpdate,
+                            onOpenPicker = onOpenPicker,
                         )
                     }
                 }
@@ -276,9 +333,7 @@ internal fun ProfileVisualEditor(
                                 ),
                                 selected = normalizedSecurity,
                                 onSelect = { selected ->
-                                    onVisualConfigChange { config ->
-                                        config.updateActiveOutbound { it.copy(security = selected) }
-                                    }
+                                    onUpdate { it.copy(security = selected) }
                                 },
                                 enabled = enabled,
                                 nested = true,
@@ -298,7 +353,7 @@ internal fun ProfileVisualEditor(
                                 label = stringResource(R.string.profileVisualSni),
                                 value = outbound.sni,
                                 onValueChange = { value ->
-                                    onVisualConfigChange { it.updateActiveOutbound { cur -> cur.copy(sni = value) } }
+                                    onUpdate { it.copy(sni = value) }
                                 },
                                 enabled = enabled,
                                 testTag = "profile-visual:sni",
@@ -309,7 +364,7 @@ internal fun ProfileVisualEditor(
                                 value = outbound.fingerprint.ifBlank { stringResource(R.string.profileVisualOptionNone) },
                                 enabled = enabled,
                                 testTag = "profile-visual:fingerprint",
-                                onClick = { activePicker = ActivePicker.Fingerprint },
+                                onClick = { onOpenPicker(ActivePicker.Fingerprint) },
                             )
                         }
                         if (normalizedSecurity == "tls") {
@@ -319,14 +374,14 @@ internal fun ProfileVisualEditor(
                                 value = outbound.alpn.ifBlank { stringResource(R.string.profileVisualOptionDefault) },
                                 enabled = enabled,
                                 testTag = "profile-visual:alpn",
-                                onClick = { activePicker = ActivePicker.Alpn },
+                                onClick = { onOpenPicker(ActivePicker.Alpn) },
                             )
                             YaxcDivider()
                             VisualSwitchRow(
                                 title = stringResource(R.string.profileVisualAllowInsecure),
                                 checked = outbound.allowInsecure,
                                 onCheckedChange = { checked ->
-                                    onVisualConfigChange { it.updateActiveOutbound { cur -> cur.copy(allowInsecure = checked) } }
+                                    onUpdate { it.copy(allowInsecure = checked) }
                                 },
                                 enabled = enabled,
                             )
@@ -337,7 +392,7 @@ internal fun ProfileVisualEditor(
                                 label = stringResource(R.string.profileVisualRealityPublicKey),
                                 value = outbound.realityPublicKey,
                                 onValueChange = { value ->
-                                    onVisualConfigChange { it.updateActiveOutbound { cur -> cur.copy(realityPublicKey = value) } }
+                                    onUpdate { it.copy(realityPublicKey = value) }
                                 },
                                 enabled = enabled,
                                 testTag = "profile-visual:reality-pbk",
@@ -347,7 +402,7 @@ internal fun ProfileVisualEditor(
                                 label = stringResource(R.string.profileVisualRealityShortId),
                                 value = outbound.realityShortId,
                                 onValueChange = { value ->
-                                    onVisualConfigChange { it.updateActiveOutbound { cur -> cur.copy(realityShortId = value) } }
+                                    onUpdate { it.copy(realityShortId = value) }
                                 },
                                 enabled = enabled,
                                 testTag = "profile-visual:reality-sid",
@@ -357,7 +412,7 @@ internal fun ProfileVisualEditor(
                                 label = stringResource(R.string.profileVisualRealitySpiderX),
                                 value = outbound.realitySpiderX,
                                 onValueChange = { value ->
-                                    onVisualConfigChange { it.updateActiveOutbound { cur -> cur.copy(realitySpiderX = value) } }
+                                    onUpdate { it.copy(realitySpiderX = value) }
                                 },
                                 enabled = enabled,
                             )
@@ -367,7 +422,7 @@ internal fun ProfileVisualEditor(
                                     label = stringResource(R.string.profileVisualRealityMldsa),
                                     value = outbound.realityMldsa65Verify,
                                     onValueChange = { value ->
-                                        onVisualConfigChange { it.updateActiveOutbound { cur -> cur.copy(realityMldsa65Verify = value) } }
+                                        onUpdate { it.copy(realityMldsa65Verify = value) }
                                     },
                                     enabled = enabled,
                                 )
@@ -402,7 +457,7 @@ internal fun ProfileVisualEditor(
                             title = stringResource(R.string.profileVisualMuxEnabled),
                             checked = outbound.muxEnabled,
                             onCheckedChange = { checked ->
-                                onVisualConfigChange { it.updateActiveOutbound { cur -> cur.copy(muxEnabled = checked) } }
+                                onUpdate { it.copy(muxEnabled = checked) }
                             },
                             enabled = enabled,
                         )
@@ -412,9 +467,7 @@ internal fun ProfileVisualEditor(
                                 label = stringResource(R.string.profileVisualMuxConcurrency),
                                 value = outbound.muxConcurrency,
                                 onValueChange = { value ->
-                                    onVisualConfigChange {
-                                        it.updateActiveOutbound { cur -> cur.copy(muxConcurrency = value.filter { ch -> ch.isDigit() || ch == '-' }) }
-                                    }
+                                    onUpdate { it.copy(muxConcurrency = value.filter { ch -> ch.isDigit() || ch == '-' }) }
                                 },
                                 keyboardType = KeyboardType.Number,
                                 enabled = enabled,
@@ -424,9 +477,7 @@ internal fun ProfileVisualEditor(
                                 label = stringResource(R.string.profileVisualMuxXudpConcurrency),
                                 value = outbound.muxXudpConcurrency,
                                 onValueChange = { value ->
-                                    onVisualConfigChange {
-                                        it.updateActiveOutbound { cur -> cur.copy(muxXudpConcurrency = value.filter { ch -> ch.isDigit() || ch == '-' }) }
-                                    }
+                                    onUpdate { it.copy(muxXudpConcurrency = value.filter { ch -> ch.isDigit() || ch == '-' }) }
                                 },
                                 keyboardType = KeyboardType.Number,
                                 enabled = enabled,
@@ -452,7 +503,7 @@ internal fun ProfileVisualEditor(
                                 ),
                                 selected = outbound.tcpFastOpen,
                                 onSelect = { value ->
-                                    onVisualConfigChange { it.updateActiveOutbound { cur -> cur.copy(tcpFastOpen = value) } }
+                                    onUpdate { it.copy(tcpFastOpen = value) }
                                 },
                                 enabled = enabled,
                                 nested = true,
@@ -463,7 +514,7 @@ internal fun ProfileVisualEditor(
                             label = stringResource(R.string.profileVisualDialerProxy),
                             value = outbound.dialerProxy,
                             onValueChange = { value ->
-                                onVisualConfigChange { it.updateActiveOutbound { cur -> cur.copy(dialerProxy = value) } }
+                                onUpdate { it.copy(dialerProxy = value) }
                             },
                             enabled = enabled,
                         )
@@ -472,16 +523,166 @@ internal fun ProfileVisualEditor(
             }
         }
     }
+}
 
-    activePicker?.let { picker ->
-        PickerDialogHost(
-            picker = picker,
-            visualConfig = visualConfig,
-            outbound = outbound,
-            onDismiss = { activePicker = null },
-            onVisualConfigChange = onVisualConfigChange,
-        )
+private const val OUTBOUND_LIST_HEADER_COUNT = 2
+private const val OUTBOUND_LIST_HEADER_KEY = "section_outbound"
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun VisualOutboundList(
+    visualConfig: ProfileVisualConfig,
+    enabled: Boolean,
+    contentPadding: PaddingValues,
+    onAdd: () -> Unit,
+    onDelete: (() -> Unit)?,
+    onSelect: (String) -> Unit,
+    metadata: @Composable () -> Unit,
+) {
+    val spacing = YaxcTheme.spacing
+    val count = visualConfig.outbounds.size
+    val selectedIndex = visualConfig.selectedOutboundIndex
+    val listState = rememberLazyListState()
+    var previousCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(count) {
+        val revealSelection = count > previousCount
+        previousCount = count
+        if (!revealSelection) return@LaunchedEffect
+
+        val layout = snapshotFlow { listState.layoutInfo }.first {
+            it.totalItemsCount == count + OUTBOUND_LIST_HEADER_COUNT && it.visibleItemsInfo.isNotEmpty()
+        }
+        val index = selectedIndex + OUTBOUND_LIST_HEADER_COUNT
+        val header = layout.visibleItemsInfo.firstOrNull { it.key == OUTBOUND_LIST_HEADER_KEY }
+        val selected = layout.visibleItemsInfo.firstOrNull { it.index == index }
+        val headerBottom = header?.let { it.offset + it.size } ?: layout.viewportStartOffset
+        val visibleStart = maxOf(layout.viewportStartOffset, headerBottom)
+        val fullyVisible = selected != null &&
+            selected.offset >= visibleStart &&
+            selected.offset + selected.size <= layout.viewportEndOffset
+        if (!fullyVisible) {
+            if (header != null) {
+                listState.scrollToItem(index, scrollOffset = -header.size)
+            } else {
+                // The header has not been measured yet; scroll with a preceding item as clearance.
+                listState.scrollToItem(index - 1)
+            }
+        }
     }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().testTag("profile-editor:outbound-list").selectableGroup(),
+        state = listState,
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+        contentPadding = contentPadding,
+    ) {
+        item(key = "section_profile") { metadata() }
+        stickyHeader(key = OUTBOUND_LIST_HEADER_KEY) {
+            Surface(shape = MaterialTheme.shapes.medium) {
+                VisualOutboundHeader(onAdd, onDelete)
+            }
+        }
+        itemsIndexed(visualConfig.outbounds, key = { _, outbound -> outbound.id }) { index, outbound ->
+            val selected = index == selectedIndex
+            val shape = MaterialTheme.shapes.medium
+            val colors = MaterialTheme.colorScheme
+            YaxcSettingsRow(
+                title = outboundSummary(index, outbound),
+                enabled = enabled,
+                modifier = Modifier
+                    .testTag("profile-visual:outbound:${outbound.id}")
+                    .clip(shape)
+                    .background(if (selected) colors.primaryContainer else colors.surfaceContainer)
+                    .selectable(selected = selected, enabled = enabled, role = Role.RadioButton) {
+                        if (!selected) onSelect(outbound.id)
+                    },
+                contentPadding = PaddingValues(horizontal = spacing.sm),
+                trailing = {
+                    RadioButton(selected = selected, enabled = enabled, onClick = null)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun VisualProfileMetadata(
+    name: String,
+    selectedSourceName: String,
+    enabled: Boolean,
+    onNameChange: (String) -> Unit,
+    onOpenSourcePicker: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(YaxcTheme.spacing.xs)) {
+        SectionLabel(stringResource(R.string.profileVisualSectionProfile))
+        YaxcCard(contentPadding = PaddingValues(0.dp)) {
+            VisualTextField(
+                label = stringResource(R.string.profileName),
+                value = name,
+                onValueChange = onNameChange,
+                enabled = enabled,
+                testTag = "profile-visual:name",
+            )
+            YaxcDivider()
+            VisualPickerRow(
+                title = stringResource(R.string.profileSource),
+                value = selectedSourceName.ifBlank { stringResource(R.string.noValue) },
+                enabled = enabled,
+                testTag = "profile-visual:source",
+                onClick = onOpenSourcePicker,
+            )
+        }
+    }
+}
+
+@Composable
+private fun VisualOutboundHeader(onAdd: () -> Unit, onDelete: (() -> Unit)?) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        SectionLabel(stringResource(R.string.profileVisualSectionOutbound))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            YaxcActionBubble(
+                icon = Icons.Outlined.Add,
+                onClick = onAdd,
+                contentDescription = stringResource(R.string.profileVisualAddOutbound),
+                modifier = Modifier.testTag("profile-visual:add-outbound"),
+            )
+            if (onDelete != null) {
+                YaxcActionBubble(
+                    icon = Icons.Outlined.DeleteOutline,
+                    onClick = onDelete,
+                    contentDescription = stringResource(R.string.profileVisualDeleteOutbound),
+                    modifier = Modifier.testTag("profile-visual:delete-outbound"),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VisualOutboundFields(
+    outbound: ProfileOutboundDraft,
+    enabled: Boolean,
+    onOpenPicker: (ActivePicker) -> Unit,
+) {
+    VisualPickerRow(
+        title = stringResource(R.string.profileVisualProtocol),
+        value = displayProtocol(outbound.protocol),
+        enabled = enabled,
+        testTag = "profile-visual:protocol",
+        onClick = { onOpenPicker(ActivePicker.Protocol) },
+    )
+    YaxcDivider()
+    VisualPickerRow(
+        title = stringResource(R.string.profileVisualOutboundTag),
+        value = outbound.tag.ifBlank { stringResource(R.string.profileVisualOptionNone) },
+        enabled = enabled,
+        testTag = "profile-visual:tag",
+        onClick = { onOpenPicker(ActivePicker.OutboundTag) },
+    )
 }
 
 @Composable

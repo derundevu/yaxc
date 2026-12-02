@@ -64,6 +64,11 @@ data class ConnectionFlow(
     val download: String,
 ) { val key: String get() = "flow:${record.id}" }
 
+data class ConnectionGroupOverview(
+    val summaries: List<ConnectionSummary> = emptyList(),
+    val totals: ConnectionTotals = ConnectionTotals(),
+)
+
 data class ConnectionAnalyticsState(
     val query: ConnectionAnalyticsQuery = ConnectionAnalyticsQuery(),
     val status: ConnectionCaptureStatus = ConnectionCaptureStatus.Disabled,
@@ -71,12 +76,14 @@ data class ConnectionAnalyticsState(
     val error: String? = null,
     val counters: ConnectionHistoryCounters = ConnectionHistoryCounters(),
     val totals: ConnectionTotals = ConnectionTotals(),
-    val summaries: List<ConnectionSummary> = emptyList(),
     val flows: List<ConnectionFlow> = emptyList(),
     val oppositeIdentities: List<ConnectionIdentity> = emptyList(),
     val hasClosedHistory: Boolean = false,
     val captureEnabled: Boolean = false,
-)
+    val overview: ConnectionGroupOverview = ConnectionGroupOverview(),
+) {
+    val summaries: List<ConnectionSummary> get() = if (query.selection == null) overview.summaries else emptyList()
+}
 
 private fun identityKey(vararg parts: String) = parts.joinToString("") { "${it.length}:$it" }
 
@@ -136,6 +143,8 @@ private fun totals(records: List<ConnectionRecord>, locale: Locale) = Connection
     records.all { it.liveBytesExact },
 )
 
+private val recordStartOrder = compareBy<ConnectionRecord> { it.startedAt }.thenBy { it.id }
+
 /** Pure host-benchmark entry point. Root presentation never creates flow rows or formats timestamps. */
 internal fun connectionAnalyticsState(
     history: ConnectionHistoryState,
@@ -153,36 +162,46 @@ internal class ConnectionAnalyticsPresenter {
     private var lastState: ConnectionAnalyticsState? = null
 
     fun present(history: ConnectionHistoryState, query: ConnectionAnalyticsQuery, locale: Locale, now: Long): ConnectionAnalyticsState {
+        val sameRecordsAndLocale = lastConnections === history.connections && cachedLocale == locale
         val timeDependent = query.selection != null && (query.period != ConnectionPeriod.All || query.sort == ConnectionSort.Duration)
-        if (lastConnections === history.connections && lastQuery == query && cachedLocale == locale && !timeDependent) {
+        if (sameRecordsAndLocale && lastQuery == query && !timeDependent) {
             return requireNotNull(lastState).copy(status = history.status, persistOnDisk = history.persistOnDisk,
                 error = history.error, counters = history.counters, captureEnabled = history.captureEnabled)
         }
         if (cachedLocale != locale) rows.clear()
         cachedLocale = locale
-        val summaries: List<ConnectionSummary>
-        val flows: List<ConnectionFlow>
-        val opposite: List<ConnectionIdentity>
-        val retained: List<ConnectionRecord>
-        if (query.selection == null) {
-            rows.clear()
-            retained = history.connections.filter { query.rootFilter.matches(it) }
-            summaries = retained.groupBy { primaryKey(it, query.grouping) }.values.map { records ->
-                val newest = records.maxWith(compareBy<ConnectionRecord> { it.startedAt }.thenBy { it.id })
+        // The group pane is independent of the selected identity, search, and detail clock.
+        val previous = lastState
+        val overview = if (sameRecordsAndLocale && previous != null &&
+            previous.query.grouping == query.grouping && previous.query.rootFilter == query.rootFilter
+        ) {
+            previous.overview
+        } else {
+            val rootRecords = if (query.rootFilter == ConnectionFilter.All) history.connections
+                else history.connections.filter { query.rootFilter.matches(it) }
+            val summaries = rootRecords.groupBy { primaryKey(it, query.grouping) }.values.map { records ->
+                val newest = records.maxWith(recordStartOrder)
                 ConnectionSummary(primaryIdentity(newest, query.grouping), totals(records, locale), records.count { it.state == "active" }, newest.startedAt)
             }.sortedWith(compareByDescending<ConnectionSummary> { it.lastSeen }.thenBy { it.identity.key })
+            ConnectionGroupOverview(summaries, totals(rootRecords, locale))
+        }
+        val flows: List<ConnectionFlow>
+        val opposite: List<ConnectionIdentity>
+        val scopeTotals: ConnectionTotals
+        if (query.selection == null) {
+            rows.clear()
+            scopeTotals = overview.totals
             flows = emptyList()
             opposite = emptyList()
         } else {
-            summaries = emptyList()
             val scope = history.connections.filter { primaryKey(it, query.grouping) == query.selection.key }
             opposite = scope.groupBy {
                 if (query.grouping == ConnectionGrouping.App) configKey(it) else appKey(it)
             }.values.map { records ->
-                oppositeIdentity(records.maxWith(compareBy<ConnectionRecord> { it.startedAt }.thenBy { it.id }), query.grouping)
+                oppositeIdentity(records.maxWith(recordStartOrder), query.grouping)
             }.sortedWith(compareBy<ConnectionIdentity> { it.title.orEmpty() }.thenBy { it.key })
             val search = query.search.trim()
-            retained = scope.filter { record ->
+            val retained = scope.filter { record ->
                 query.filter.matches(record) &&
                     (query.oppositeKey == null || (if (query.grouping == ConnectionGrouping.App) configKey(record) else appKey(record)) == query.oppositeKey) &&
                     (query.protocol == ConnectionProtocol.All || record.protocol.equals(query.protocol.name, ignoreCase = true)) &&
@@ -209,11 +228,12 @@ internal class ConnectionAnalyticsPresenter {
                 ).also { rows[record.id] = it }
             }
             rows.keys.retainAll(retained.mapTo(HashSet()) { it.id })
+            scopeTotals = totals(retained, locale)
         }
         return ConnectionAnalyticsState(
             query, history.status, history.persistOnDisk, history.error, history.counters,
-            totals(retained, locale), summaries, flows, opposite, history.connections.any { it.state != "active" },
-            history.captureEnabled,
+            scopeTotals, flows, opposite, history.connections.any { it.state != "active" },
+            history.captureEnabled, overview,
         ).also { lastConnections = history.connections; lastQuery = query; lastState = it }
     }
 }

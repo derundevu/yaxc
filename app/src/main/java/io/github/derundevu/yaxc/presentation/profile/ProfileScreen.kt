@@ -2,10 +2,15 @@ package io.github.derundevu.yaxc.presentation.profile
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -27,19 +32,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionLabel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcJsonEditor
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOption
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
+import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.rememberYaxcDialogExitFocus
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogScroll
 import io.github.derundevu.yaxc.presentation.editor.JsonEditorState
+
+internal val ProfileEditorMaxWidth = 1200.dp
 
 data class ProfileSourceOption(
     val linkId: Long?,
@@ -64,8 +76,15 @@ fun ProfileScreen(
     onNameChange: (String) -> Unit,
     onSourceChange: (Long?) -> Unit,
     onVisualConfigChange: ((ProfileVisualConfig) -> ProfileVisualConfig) -> Unit = {},
-) {
+) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val spacing = YaxcTheme.spacing
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val safeDrawing = WindowInsets.safeDrawing
+    val safeSides = with(density) {
+        (safeDrawing.getLeft(this, direction) + safeDrawing.getRight(this, direction)).toDp()
+    }
+    val wide = !isYaxcTv() && maxWidth - safeSides >= 840.dp
     var sourcePickerOpen by rememberSaveable { mutableStateOf(false) }
     var detailsOpen by rememberSaveable { mutableStateOf(false) }
     var helpOpen by rememberSaveable { mutableStateOf(false) }
@@ -78,11 +97,13 @@ fun ProfileScreen(
                 title = title,
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = { detailsOpen = true }, enabled = !isLoading) {
-                        Icon(
-                            imageVector = Icons.Outlined.Tune,
-                            contentDescription = textResource(R.string.profileDetails),
-                        )
+                    if (!wide || editorMode == ProfileEditorMode.Json) {
+                        IconButton(onClick = { detailsOpen = true }, enabled = !isLoading) {
+                            Icon(
+                                imageVector = Icons.Outlined.Tune,
+                                contentDescription = textResource(R.string.profileDetails),
+                            )
+                        }
                     }
                     IconButton(onClick = { helpOpen = true }) {
                         Icon(
@@ -90,25 +111,38 @@ fun ProfileScreen(
                             contentDescription = textResource(R.string.profileHelpTitle),
                         )
                     }
-                    IconButton(
-                        onClick = onSave,
-                        enabled = !isLoading && !isSaving,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Done,
-                            contentDescription = textResource(R.string.save),
-                        )
+                    if (wide) {
+                        TextButton(onClick = onSave, enabled = !isLoading && !isSaving) {
+                            YaxcActionLabel(Icons.Outlined.Done, textResource(R.string.save))
+                        }
+                    } else {
+                        IconButton(onClick = onSave, enabled = !isLoading && !isSaving) {
+                            Icon(
+                                imageVector = Icons.Outlined.Done,
+                                contentDescription = textResource(R.string.save),
+                            )
+                        }
                     }
                 },
             )
         },
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        val workspace = if (wide) {
+            Modifier.padding(horizontal = spacing.xl).wrapContentWidth()
+                .widthIn(max = ProfileEditorMaxWidth).fillMaxWidth()
+        } else {
+            Modifier
+        }
+        Column(modifier = Modifier.fillMaxSize().then(workspace)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = spacing.md)
-                    .padding(top = spacing.sm, bottom = spacing.xs),
+                    .padding(horizontal = if (wide) 0.dp else spacing.md)
+                    .padding(
+                        top = if (wide) spacing.md else spacing.sm,
+                        bottom = if (wide) spacing.md else spacing.xs,
+                    ),
+                horizontalAlignment = if (wide) Alignment.CenterHorizontally else Alignment.Start,
             ) {
                 YaxcTabRow(
                     options = ProfileEditorMode.entries.map { mode ->
@@ -121,6 +155,7 @@ fun ProfileScreen(
                             testTag = "profile-editor:mode:${mode.name}",
                         )
                     },
+                    modifier = if (wide) Modifier.widthIn(max = 360.dp) else Modifier,
                     selected = editorMode,
                     onSelect = onEditorModeChange,
                     enabled = !isLoading && !isSaving,
@@ -151,36 +186,45 @@ fun ProfileScreen(
                     onOpenSourcePicker = { sourcePickerOpen = true },
                     onVisualConfigChange = onVisualConfigChange,
                     modifier = Modifier.weight(1f),
+                    wide = wide,
                 )
             }
         }
     }
 
     if (detailsOpen) {
-        ModalBottomSheet(onDismissRequest = { detailsOpen = false }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = spacing.md)
-                    .padding(bottom = spacing.xl),
-                verticalArrangement = Arrangement.spacedBy(spacing.md),
-            ) {
-                Text(
-                    text = textResource(R.string.profileDetails),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = onNameChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(text = textResource(R.string.profileName)) },
-                    singleLine = true,
-                )
-                SourceField(
-                    value = selectedSourceName,
-                    onClick = { sourcePickerOpen = true },
-                )
+        val closeDetails = { detailsOpen = false }
+        if (wide) {
+            AlertDialog(
+                onDismissRequest = closeDetails,
+                title = { Text(textResource(R.string.profileDetails)) },
+                text = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    ) {
+                        ProfileDetailsFields(name, selectedSourceName, onNameChange) { sourcePickerOpen = true }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = closeDetails) { Text(textResource(R.string.close)) }
+                },
+            )
+        } else {
+            ModalBottomSheet(onDismissRequest = closeDetails) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = spacing.md)
+                        .padding(bottom = spacing.xl),
+                    verticalArrangement = Arrangement.spacedBy(spacing.md),
+                ) {
+                    Text(
+                        text = textResource(R.string.profileDetails),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    ProfileDetailsFields(name, selectedSourceName, onNameChange) { sourcePickerOpen = true }
+                }
             }
         }
     }
@@ -246,6 +290,23 @@ fun ProfileScreen(
             },
         )
     }
+}
+
+@Composable
+private fun ProfileDetailsFields(
+    name: String,
+    selectedSourceName: String,
+    onNameChange: (String) -> Unit,
+    onOpenSourcePicker: () -> Unit,
+) {
+    OutlinedTextField(
+        value = name,
+        onValueChange = onNameChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(text = textResource(R.string.profileName)) },
+        singleLine = true,
+    )
+    SourceField(value = selectedSourceName, onClick = onOpenSourcePicker)
 }
 
 @Composable

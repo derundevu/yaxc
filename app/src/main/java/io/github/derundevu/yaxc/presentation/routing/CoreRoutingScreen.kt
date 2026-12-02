@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -100,11 +101,9 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcIconBut
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenu
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenuItem
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSwitchRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOption
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvMaterialControl
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
@@ -137,14 +136,16 @@ fun CoreRoutingScreen(
     routingMode: Config.Mode,
     onRoutingModeChange: (Config.Mode) -> Unit,
     onImportFromProfile: () -> Unit,
+    embedded: Boolean = false,
 ) {
     val spacing = YaxcTheme.spacing
     val television = isYaxcTv()
     val density = LocalDensity.current
     val navigationBarBottom = WindowInsets.navigationBars.getBottom(density)
     val gestureNavigation = navigationBarBottom <= with(density) { 32.dp.roundToPx() }
-    val reservedBottomInset = if (gestureNavigation) 0.dp else with(density) { navigationBarBottom.toDp() }
+    val reservedBottomInset = if (embedded || gestureNavigation) 0.dp else with(density) { navigationBarBottom.toDp() }
     var expandedRuleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var seenSavedRevision by rememberSaveable { mutableIntStateOf(savedRevision) }
     var previousRulesCount by remember { mutableIntStateOf(rules.size) }
     var actionsExpanded by remember { mutableStateOf(false) }
     var helpVisible by rememberSaveable { mutableStateOf(false) }
@@ -160,7 +161,8 @@ fun CoreRoutingScreen(
     val orderedRules = remember(rules, reorder.previewOrder) { reorder.ordered(rules) { it.id } }
 
     LaunchedEffect(savedRevision) {
-        if (savedRevision > 0 && editorMode == CoreRoutingEditorMode.Visual) expandedRuleId = null
+        if (savedRevision != seenSavedRevision && editorMode == CoreRoutingEditorMode.Visual) expandedRuleId = null
+        seenSavedRevision = savedRevision
     }
 
     LaunchedEffect(rules.size) {
@@ -174,34 +176,39 @@ fun CoreRoutingScreen(
 
     reorder.synchronize(listOf(ruleKeys), !isLoading && !isBusy && editorMode == CoreRoutingEditorMode.Visual)
 
-    YaxcScaffold(
-        topBar = {
-            YaxcTopAppBar(
-                title = textResource(R.string.coreRouting),
-                onBack = onBack,
-                actions = {
-                    if (!television) {
-                        YaxcIconButton(onClick = { helpVisible = true }) {
-                            Icon(
-                                imageVector = Icons.Outlined.HelpOutline,
-                                contentDescription = textResource(R.string.coreRoutingHelp),
-                            )
-                        }
-                        Box {
-                        YaxcIconButton(
-                            onClick = { actionsExpanded = true },
-                            modifier = Modifier.testTag("core-routing:actions"),
-                            enabled = !isLoading && !isBusy,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.MoreVert,
-                                contentDescription = null,
-                            )
-                        }
-                        YaxcLiquidDropdownMenu(
-                            expanded = actionsExpanded,
-                            onDismissRequest = { actionsExpanded = false },
-                        ) {
+    RoutingEditorFrame(
+        embedded = embedded,
+        title = textResource(R.string.coreRouting),
+        onBack = onBack,
+        actions = {
+            if (!television) {
+                if (embedded) {
+                    TextButton(onClick = onSave, enabled = !isLoading && !isBusy) {
+                        Text(textResource(R.string.save))
+                    }
+                }
+                YaxcIconButton(onClick = { helpVisible = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.HelpOutline,
+                        contentDescription = textResource(R.string.coreRoutingHelp),
+                    )
+                }
+                Box {
+                    YaxcIconButton(
+                        onClick = { actionsExpanded = true },
+                        modifier = Modifier.testTag("core-routing:actions"),
+                        enabled = !isLoading && !isBusy,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.MoreVert,
+                            contentDescription = null,
+                        )
+                    }
+                    YaxcLiquidDropdownMenu(
+                        expanded = actionsExpanded,
+                        onDismissRequest = { actionsExpanded = false },
+                    ) {
+                        if (!embedded) {
                             YaxcLiquidDropdownMenuItem(
                                 text = textResource(R.string.save),
                                 onClick = {
@@ -209,48 +216,47 @@ fun CoreRoutingScreen(
                                     onSave()
                                 },
                             )
-                            YaxcLiquidDropdownMenuItem(
-                                text = textResource(R.string.coreImportTitle),
-                                onClick = {
-                                    actionsExpanded = false
-                                    onImportFromProfile()
-                                },
-                            )
-                            YaxcLiquidDropdownMenuItem(
-                                text = textResource(R.string.routingImportFromClipboard),
-                                onClick = {
-                                    actionsExpanded = false
-                                    onImportFromClipboard()
-                                },
-                            )
-                            YaxcLiquidDropdownMenuItem(
-                                text = textResource(R.string.routingExportJson),
-                                onClick = {
-                                    actionsExpanded = false
-                                    onExportJson()
-                                },
-                            )
                         }
+                        YaxcLiquidDropdownMenuItem(
+                            text = textResource(R.string.coreImportTitle),
+                            onClick = {
+                                actionsExpanded = false
+                                onImportFromProfile()
+                            },
+                        )
+                        YaxcLiquidDropdownMenuItem(
+                            text = textResource(R.string.routingImportFromClipboard),
+                            onClick = {
+                                actionsExpanded = false
+                                onImportFromClipboard()
+                            },
+                        )
+                        YaxcLiquidDropdownMenuItem(
+                            text = textResource(R.string.routingExportJson),
+                            onClick = {
+                                actionsExpanded = false
+                                onExportJson()
+                            },
+                        )
                     }
-                    }
-                },
-            )
+                }
+            }
         },
     ) {
-        if (television) {
-            val rulesFocus = remember { FocusRequester() }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (television || (embedded && maxWidth >= 680.dp && editorMode == CoreRoutingEditorMode.Visual)) {
+            val rulesFocus = if (television) remember { FocusRequester() } else null
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = spacing.md),
                 horizontalArrangement = Arrangement.spacedBy(spacing.lg),
             ) {
                 Column(
                     modifier = Modifier
-                        .widthIn(min = 360.dp)
+                        .widthIn(min = if (television) 360.dp else 296.dp)
                         .weight(0.42f)
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
-                        .focusGroup()
-                        .focusRestorer()
+                        .then(if (television) Modifier.focusGroup().focusRestorer() else Modifier)
                         .padding(vertical = spacing.sm),
                     verticalArrangement = Arrangement.spacedBy(spacing.md),
                 ) {
@@ -264,82 +270,85 @@ fun CoreRoutingScreen(
                         enabled = !isLoading && !isBusy,
                         onEditorModeChange = onEditorModeChange,
                     )
-                    DomainStrategySection(
-                        domainStrategy = domainStrategy,
-                        onDomainStrategyChange = onDomainStrategyChange,
-                        enabled = !isLoading && !isBusy,
-                    )
-                    if (unsupportedRuleCount > 0) {
-                        UnsupportedRulesNote(unsupportedRuleCount)
+                    if (television || editorMode == CoreRoutingEditorMode.Visual) {
+                        DomainStrategySection(
+                            domainStrategy = domainStrategy,
+                            onDomainStrategyChange = onDomainStrategyChange,
+                            enabled = !isLoading && !isBusy,
+                        )
+                        if (unsupportedRuleCount > 0) {
+                            UnsupportedRulesNote(unsupportedRuleCount)
+                        }
+                        AntifilterSection(
+                            enabled = antifilterEnabled,
+                            installed = antifilterInstalled,
+                            routeCount = antifilterRouteCount,
+                            onEnabledChange = onAntifilterEnabledChange,
+                        )
+                        AddRuleControl(
+                            enabled = !isLoading && !isBusy,
+                            onAddRule = onAddRule,
+                            modifier = if (rulesFocus == null) Modifier else Modifier.focusProperties { right = rulesFocus },
+                        )
                     }
-                    AntifilterSection(
-                        enabled = antifilterEnabled,
-                        installed = antifilterInstalled,
-                        routeCount = antifilterRouteCount,
-                        onEnabledChange = onAntifilterEnabledChange,
-                    )
-                    AddRuleControl(
-                        enabled = !isLoading && !isBusy,
-                        onAddRule = onAddRule,
-                        modifier = Modifier.focusProperties { right = rulesFocus },
-                    )
-                    Button(
-                        onClick = onSave,
-                        enabled = !isLoading && !isBusy,
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
-                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                            .yaxcTvFocus(CircleShape),
-                    ) {
-                        Text(text = textResource(R.string.save))
-                    }
-                    OutlinedButton(
-                        onClick = onImportFromProfile,
-                        enabled = !isLoading && !isBusy,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .yaxcTvFocus(MaterialTheme.shapes.medium),
-                    ) {
-                        Text(text = textResource(R.string.coreImportTitle))
-                    }
-                    OutlinedButton(
-                        onClick = onImportFromClipboard,
-                        enabled = !isLoading && !isBusy,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .yaxcTvFocus(MaterialTheme.shapes.medium),
-                    ) {
-                        Text(text = textResource(R.string.routingImportFromClipboard))
-                    }
-                    OutlinedButton(
-                        onClick = onExportJson,
-                        enabled = !isLoading && !isBusy,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .yaxcTvFocus(MaterialTheme.shapes.medium),
-                    ) {
-                        Text(text = textResource(R.string.routingExportJson))
-                    }
-                    TextButton(
-                        onClick = { helpVisible = true },
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth().yaxcTvFocus(MaterialTheme.shapes.medium),
-                    ) {
-                        Text(text = textResource(R.string.coreRoutingHelp))
+                    if (television) {
+                        Button(
+                            onClick = onSave,
+                            enabled = !isLoading && !isBusy,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                                .yaxcTvFocus(CircleShape),
+                        ) {
+                            Text(text = textResource(R.string.save))
+                        }
+                        OutlinedButton(
+                            onClick = onImportFromProfile,
+                            enabled = !isLoading && !isBusy,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .yaxcTvFocus(MaterialTheme.shapes.medium),
+                        ) {
+                            Text(text = textResource(R.string.coreImportTitle))
+                        }
+                        OutlinedButton(
+                            onClick = onImportFromClipboard,
+                            enabled = !isLoading && !isBusy,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .yaxcTvFocus(MaterialTheme.shapes.medium),
+                        ) {
+                            Text(text = textResource(R.string.routingImportFromClipboard))
+                        }
+                        OutlinedButton(
+                            onClick = onExportJson,
+                            enabled = !isLoading && !isBusy,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .yaxcTvFocus(MaterialTheme.shapes.medium),
+                        ) {
+                            Text(text = textResource(R.string.routingExportJson))
+                        }
+                        TextButton(
+                            onClick = { helpVisible = true },
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().yaxcTvFocus(MaterialTheme.shapes.medium),
+                        ) {
+                            Text(text = textResource(R.string.coreRoutingHelp))
+                        }
                     }
                 }
                 Column(
                     modifier = Modifier
                         .weight(0.58f)
                         .fillMaxHeight()
-                        .focusRequester(rulesFocus)
-                        .focusGroup()
-                        .focusRestorer()
+                        .then(if (rulesFocus == null) Modifier else Modifier
+                            .focusRequester(rulesFocus).focusGroup().focusRestorer())
                         .padding(vertical = spacing.sm),
                 ) {
                     if (editorMode == CoreRoutingEditorMode.Json) {
@@ -357,7 +366,7 @@ fun CoreRoutingScreen(
                             rules = rules,
                             orderedRules = orderedRules,
                             expandedRuleId = expandedRuleId,
-                            television = true,
+                            television = television,
                             isLoading = isLoading,
                             isBusy = isBusy,
                             reorder = reorder,
@@ -493,6 +502,7 @@ fun CoreRoutingScreen(
                     },
                 )
             }
+        }
         }
         }
 

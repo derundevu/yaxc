@@ -100,6 +100,14 @@ class LiveRoutingViewModelTest : RoomTestSupport() {
         tick()
         assertEquals(7L, editor.runtimeStatus.groups.single().activeProfileId)
 
+        editor.setRuntimePolling(false)
+        val beforeHidden = reads
+        tick()
+        assertEquals(beforeHidden, reads)
+        editor.setRuntimePolling(true)
+        mainDispatcher.dispatcher.scheduler.runCurrent()
+        assertEquals(beforeHidden + 1, reads)
+
         active = false
         val beforeStopped = reads
         tick()
@@ -624,6 +632,7 @@ class LiveRoutingViewModelTest : RoomTestSupport() {
         val dispatcher = StandardTestDispatcher(mainDispatcher.dispatcher.scheduler)
         return LiveRoutingViewModel(app, dispatcher, dispatcher, runtimeStatusReader, runtimeActive).also {
             models += it
+            it.setRuntimePolling(true)
             if (refreshEnvironment) it.refreshEnvironment()
             mainDispatcher.dispatcher.scheduler.runCurrent()
             assertFalse(it.isLoading)

@@ -1,19 +1,20 @@
 package io.github.derundevu.yaxc.presentation.main
 
 import android.content.res.Configuration
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.database.Link
@@ -122,30 +123,71 @@ class AdaptiveMainUiTest {
     }
 
     @Test
-    fun singlePaneTabletUsesSharedBottomConnectBarAndConnectionCard() {
-        val actions = mutableListOf<MainAction>()
+    fun tabletKeepsStatusVisibleWhileProfilesScrollAndReflow() {
+        val width = mutableStateOf(1024.dp)
         val source = Link(id = 1L, name = "Tablet Sub")
+        val profiles = List(60) { index ->
+            MainProfileItem(
+                profile = ProfileList(id = index + 10L, index = index, name = "Tablet Node $index", link = source.id),
+                summary = "vless",
+                pingState = MainPingState.Idle,
+            )
+        }
         val state = MainUiState(
             tabs = listOf(source),
-            selectedTabId = 1L,
-            selectedSourceId = 1L,
-            selectedSourceName = "Tablet Sub",
-            selectedProfileName = "Tablet Node",
+            selectedTabId = source.id,
+            selectedSourceId = source.id,
+            selectedSourceName = source.name,
+            selectedProfileId = profiles[20].profile.id,
+            selectedProfileName = profiles[20].profile.name,
+            filteredProfiles = profiles,
         )
 
         compose.setContent {
             YaxcTheme(style = YaxcThemeStyle.Mint) {
-                Box(Modifier.size(width = 700.dp, height = 900.dp)) {
-                    Box(Modifier.fillMaxSize()) {
-                        MainScreenTestContent(state = state, onAction = actions::add)
-                    }
+                Box(Modifier.size(width.value, 700.dp)) {
+                    MainScreenTestContent(state = state, onAction = {})
                 }
             }
         }
 
-        compose.onNodeWithTag("main:connection-analytics").assertIsDisplayed()
-        compose.onNodeWithTag("main:adaptive:add").assertIsDisplayed()
-        compose.onNodeWithTag("main:adaptive:connect").assertIsDisplayed().performClick()
-        assertTrue(MainAction.ToggleVpnClicked in actions)
+        val status = compose.onNodeWithTag("main:adaptive:status")
+        val list = compose.onNodeWithTag("main:profiles")
+        val selected = compose.onNodeWithTag("profile:${state.selectedProfileId}")
+        val wideStatus = status.assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(list.getUnclippedBoundsInRoot().right < wideStatus.left)
+        list.performScrollToIndex(21)
+        selected.assertIsDisplayed()
+        assertEquals(wideStatus, status.assertIsDisplayed().getUnclippedBoundsInRoot())
+
+        compose.runOnIdle { width.value = 700.dp }
+        assertTrue(status.assertIsDisplayed().getUnclippedBoundsInRoot().bottom < list.getUnclippedBoundsInRoot().top)
+        selected.assertIsDisplayed()
+    }
+
+    @Test
+    fun portraitSettingsBackReturnsToCategoriesBeforeConnect() {
+        val width = mutableStateOf(1024.dp)
+        lateinit var back: () -> Unit
+        val app = RuntimeEnvironment.getApplication()
+        compose.setContent {
+            back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher::onBackPressed
+            YaxcTheme(style = YaxcThemeStyle.Mint) {
+                Box(Modifier.size(width.value, 700.dp)) {
+                    MainScreenTestContent(state = MainUiState(), onAction = {})
+                }
+            }
+        }
+
+        compose.onNodeWithTag("main:rail:settings").performClick()
+        compose.onNodeWithText(app.getString(R.string.settingsTabBasic)).assertIsDisplayed()
+        compose.runOnIdle { width.value = 700.dp }
+        compose.onNodeWithText(app.getString(R.string.settingsTabBasic)).assertIsDisplayed()
+
+        compose.runOnIdle { back() }
+        compose.onNodeWithText(app.getString(R.string.settingsTabBasic)).assertDoesNotExist()
+        compose.onNodeWithTag("main:tablet:settings:preferences").assertIsDisplayed()
+        compose.runOnIdle { back() }
+        compose.onNodeWithTag("main:profiles").assertIsDisplayed()
     }
 }

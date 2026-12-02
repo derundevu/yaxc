@@ -1,15 +1,22 @@
 package io.github.derundevu.yaxc.activity
 
+import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
-import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import io.github.derundevu.yaxc.Settings
 import io.github.derundevu.yaxc.Settings.AppsRoutingMode
 import io.github.derundevu.yaxc.dto.AppList
@@ -17,17 +24,15 @@ import io.github.derundevu.yaxc.presentation.designsystem.YaxcAppTheme
 import io.github.derundevu.yaxc.presentation.routing.AppsRoutingScreen
 import io.github.derundevu.yaxc.service.TProxyService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class AppsRoutingActivity : AppCompatActivity() {
 
-    private val settings by lazy { Settings(applicationContext) }
-
-    private var apps by mutableStateOf<List<AppList>>(emptyList())
-    private var selectedPackages by mutableStateOf<Set<String>>(emptySet())
-    private var appsRoutingMode by mutableStateOf(AppsRoutingMode.Exclude)
-    private var isLoading by mutableStateOf(true)
+    private val draft: AppsRoutingEditorViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,51 +41,83 @@ class AppsRoutingActivity : AppCompatActivity() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
-        selectedPackages = savedInstanceState?.getStringArrayList("selectedPackages")?.toSet()
-            ?: selectedPackagesFromSettings()
-        appsRoutingMode = savedInstanceState?.getString("routingMode")?.let(AppsRoutingMode::fromValue)
-            ?: settings.appsRoutingMode
 
         setContent {
             YaxcAppTheme {
-                AppsRoutingScreen(
-                    apps = apps,
-                    isLoading = isLoading,
-                    selectedPackages = selectedPackages,
-                    appsRoutingMode = appsRoutingMode,
-                    onBack = ::finish,
-                    onModeChange = { appsRoutingMode = it },
-                    onTogglePackage = { packageName ->
-                        selectedPackages = selectedPackages.toMutableSet().also { packages ->
-                            if (!packages.add(packageName)) packages.remove(packageName)
-                        }.toSet()
-                    },
-                    onSetPackagesSelected = { packages, selected ->
-                        selectedPackages = if (selected) {
-                            selectedPackages + packages
-                        } else {
-                            selectedPackages - packages
-                        }
-                    },
-                    onSave = ::saveAppsRouting,
-                )
+                AppsRoutingEditor(draft = draft, onBack = ::finish, onSaved = ::finish)
             }
         }
-
-        getApps()
     }
+}
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putStringArrayList("selectedPackages", ArrayList(selectedPackages))
-        outState.putString("routingMode", appsRoutingMode.value)
-        super.onSaveInstanceState(outState)
+@Composable
+internal fun AppsRoutingEditor(
+    draft: AppsRoutingEditorViewModel,
+    onBack: () -> Unit,
+    onSaved: () -> Unit,
+    embedded: Boolean = false,
+) {
+    val reportSaved by rememberUpdatedState(onSaved)
+    LaunchedEffect(draft) {
+        draft.saveCompleted.filter { it }.collect {
+            draft.consumeSaveCompletion()
+            reportSaved()
+        }
     }
+    AppsRoutingScreen(
+        apps = draft.apps,
+        isLoading = draft.isLoading,
+        selectedPackages = draft.selectedPackages,
+        appsRoutingMode = draft.mode,
+        onBack = onBack,
+        onModeChange = draft::selectMode,
+        onTogglePackage = draft::togglePackage,
+        onSetPackagesSelected = draft::setPackagesSelected,
+        onSave = draft::save,
+        embedded = embedded,
+        isSaving = draft.isSaving,
+    )
+}
 
-    private fun getApps() {
-        lifecycleScope.launch {
-            val apps = withContext(Dispatchers.IO) {
+internal class AppsRoutingEditorViewModel(
+    application: Application,
+    savedState: SavedStateHandle,
+) : AndroidViewModel(application) {
+    private val settings = Settings(application)
+    private val restored = savedState.get<Bundle>("draft")
+    var apps by mutableStateOf<List<AppList>>(emptyList())
+        private set
+    var selectedPackages by mutableStateOf(
+        restored?.getStringArrayList("selectedPackages")?.toSet() ?: settings.appsRouting
+            .lineSequence()
+            .map(String::trim)
+            .filter { it.isNotEmpty() && it != application.packageName }
+            .toSet(),
+    )
+        private set
+    var mode by mutableStateOf(
+        restored?.getString("routingMode")?.let(AppsRoutingMode::fromValue) ?: settings.appsRoutingMode,
+    )
+        private set
+    var isLoading by mutableStateOf(true)
+        private set
+    var isSaving by mutableStateOf(false)
+        private set
+    private val saved = MutableStateFlow(false)
+    val saveCompleted = saved.asStateFlow()
+
+    init {
+        savedState.setSavedStateProvider("draft") {
+            Bundle().apply {
+                putStringArrayList("selectedPackages", ArrayList(selectedPackages))
+                putString("routingMode", mode.value)
+            }
+        }
+        viewModelScope.launch {
+            apps = withContext(Dispatchers.IO) {
+                val packageManager = application.packageManager
                 packageManager.getInstalledApplications(0).mapNotNull { info ->
-                    if (info.packageName == packageName) return@mapNotNull null
+                    if (info.packageName == application.packageName) return@mapNotNull null
 
                     AppList(
                         appIcon = info.loadIcon(packageManager),
@@ -91,41 +128,50 @@ class AppsRoutingActivity : AppCompatActivity() {
                     )
                 }
             }
-
-            this@AppsRoutingActivity.apps = apps
             isLoading = false
         }
     }
 
-    private fun saveAppsRouting() {
-        val appsRoutingMode = this.appsRoutingMode
-        val appsRouting = selectedPackages
-            .asSequence()
-            .map(String::trim)
-            .filter(String::isNotEmpty)
-            .sorted()
-            .joinToString("\n")
+    fun selectMode(mode: AppsRoutingMode) {
+        this.mode = mode
+    }
 
-        lifecycleScope.launch {
-            val tproxySettingsChanged = settings.appsRoutingMode != appsRoutingMode ||
-                    settings.appsRouting != appsRouting
-            val restartService = tproxySettingsChanged && TProxyService.isActive()
+    fun togglePackage(packageName: String) {
+        val selected = packageName !in selectedPackages
+        selectedPackages = if (selected) selectedPackages + packageName else selectedPackages - packageName
+    }
 
-            withContext(Dispatchers.Main) {
-                settings.appsRoutingMode = appsRoutingMode
-                settings.appsRouting = appsRouting
-                if (restartService) TProxyService.restart(this@AppsRoutingActivity)
-                finish()
+    fun setPackagesSelected(packages: Set<String>, selected: Boolean) {
+        selectedPackages = if (selected) selectedPackages + packages else selectedPackages - packages
+    }
+
+    fun save() {
+        if (isSaving || saved.value) return
+        isSaving = true
+        val mode = this.mode
+        val selectedPackages = this.selectedPackages
+        viewModelScope.launch {
+            try {
+                val restart = withContext(Dispatchers.IO) {
+                    val packages = selectedPackages.asSequence()
+                        .map(String::trim)
+                        .filter(String::isNotEmpty)
+                        .sorted()
+                        .joinToString("\n")
+                    val changed = settings.appsRoutingMode != mode || settings.appsRouting != packages
+                    settings.appsRoutingMode = mode
+                    settings.appsRouting = packages
+                    changed && TProxyService.isActive()
+                }
+                if (restart) TProxyService.restart(getApplication<Application>())
+                saved.value = true
+            } finally {
+                isSaving = false
             }
         }
     }
 
-    private fun selectedPackagesFromSettings(): Set<String> {
-        return settings.appsRouting
-            .lineSequence()
-            .map(String::trim)
-            .filter(String::isNotEmpty)
-            .filter { it != packageName }
-            .toSet()
+    fun consumeSaveCompletion() {
+        saved.value = false
     }
 }

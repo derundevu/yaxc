@@ -65,7 +65,6 @@ class CoreRoutingEditorViewModel internal constructor(
     var importError by mutableStateOf<String?>(null)
         private set
     val runtimeInboundTag: String get() = if (settings.transparentProxy) "all-in" else "socks"
-    private lateinit var config: Config
     private var ruleOrder: List<CoreRoutingRuleSlot> = emptyList()
     private var preservedTopLevel = JSONObject()
     private var visualDirty = false
@@ -83,7 +82,6 @@ class CoreRoutingEditorViewModel internal constructor(
                 }
                 loaded to parsed
             }
-            config = loaded
             routingMode = loaded.routingMode
             applyParsed(parsed)
             document.replaceText(loaded.routing)
@@ -154,6 +152,7 @@ class CoreRoutingEditorViewModel internal constructor(
         if (isLoading || isBusy) return false
         isBusy = true
         val mode = editorMode
+        val persistedMode = routingMode
         val raw = document.text
         val snapshot = visualSnapshot()
         try {
@@ -166,16 +165,12 @@ class CoreRoutingEditorViewModel internal constructor(
                         CoreRoutingHelper.parseRoutingJson(raw, snapshot.rules, defaultRuleName)
                     } else snapshot
                     val json = if (mode == CoreRoutingEditorMode.Json) raw else buildJson(parsed)
-                    val updated = config.copy(routing = json, routingMode = routingMode)
-                    PreparedRouting(parsed, json, CoreRoutingHelper.encodeUiRules(parsed.rules, parsed.ruleOrder), updated)
+                    PreparedRouting(parsed, json, CoreRoutingHelper.encodeUiRules(parsed.rules, parsed.ruleOrder))
                 }.getOrNull()
             } ?: return false
-            val changed = config.routing != prepared.config.routing || config.routingMode != prepared.config.routingMode
-            withContext(Dispatchers.IO) {
-                app.configRepository.update(prepared.config)
-                settings.coreRoutingUiRules = prepared.uiRules
+            val changed = withContext(Dispatchers.IO) {
+                app.configRepository.updateRouting(prepared.json, persistedMode, prepared.uiRules)
             }
-            config = prepared.config
             // A JSON save validates/persists a snapshot; only Format rewrites the visible source.
             if (mode == CoreRoutingEditorMode.Visual) document.replaceText(prepared.json)
             applyParsed(prepared.parsed)
@@ -363,6 +358,5 @@ class CoreRoutingEditorViewModel internal constructor(
         val parsed: ParsedCoreRouting,
         val json: String,
         val uiRules: String,
-        val config: Config,
     )
 }

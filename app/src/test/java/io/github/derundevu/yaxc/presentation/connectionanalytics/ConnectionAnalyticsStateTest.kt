@@ -76,6 +76,39 @@ class ConnectionAnalyticsStateTest {
     }
 
     @Test
+    fun groupOverviewRemainsIndependentOfDetailFiltersAndUpdatesWithHistory() {
+        val active = ConnectionRecord(id = "active", uid = 1, upload = 100, startedAt = now - ConnectionPeriod.FiveMinutes.millis)
+        val closed = ConnectionRecord(id = "closed", uid = 2, state = "closed", upload = 200)
+        val history = ConnectionHistoryState(listOf(active, closed))
+        val presenter = ConnectionAnalyticsPresenter()
+        val root = presenter.present(history, ConnectionAnalyticsQuery(), Locale.US, now)
+        val query = root.query.copy(selection = root.summaries.first().identity, period = ConnectionPeriod.FiveMinutes)
+        val selected = presenter.present(history, query, Locale.US, now)
+        assertEquals(listOf("active"), selected.flows.map { it.record.id })
+        assertTrue(selected.summaries.isEmpty())
+        assertSame(root.overview, selected.overview)
+
+        val searched = presenter.present(history, query.copy(search = "unmatched"), Locale.US, now)
+        assertTrue(searched.flows.isEmpty())
+        assertSame(root.overview, searched.overview)
+        val expired = presenter.present(history, query, Locale.US, now + 1)
+        assertTrue(expired.flows.isEmpty())
+        assertSame(root.overview, expired.overview)
+
+        val finishedGroups = query.copy(rootFilter = ConnectionFilter.Closed)
+        val changedGroups = presenter.present(history, finishedGroups, Locale.US, now)
+        assertEquals(listOf("active"), changedGroups.flows.map { it.record.id })
+        assertEquals(root.summaries.last(), changedGroups.overview.summaries.single())
+        assertEquals("200 B", changedGroups.overview.totals.upload)
+        assertEquals("100 B", changedGroups.totals.upload)
+
+        val updated = presenter.present(history.copy(connections = listOf(active, closed.copy(upload = 300))),
+            finishedGroups, Locale.US, now)
+        assertEquals("300 B", updated.overview.totals.upload)
+        assertEquals("100 B", updated.totals.upload)
+    }
+
+    @Test
     fun historicalLabelsAndActualRoutesRemainCapturedWhileKeysSurviveRenames() {
         val older = ConnectionRecord(id = "older", startedAt = 100, uid = 42,
             apps = listOf(ConnectionApp("same.package", "Old app label")),

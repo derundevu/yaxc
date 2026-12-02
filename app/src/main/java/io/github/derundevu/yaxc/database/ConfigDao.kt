@@ -15,4 +15,10 @@ interface ConfigDao {
 
     @Update
     suspend fun update(config: Config)
+
+    @Query("""
+        UPDATE configs SET routing = :routing, routing_mode = :mode
+        WHERE id = 1 AND (routing != :routing OR routing_mode != :mode)
+    """)
+    suspend fun updateRouting(routing: String, mode: Int): Int
 }

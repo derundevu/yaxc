@@ -1,12 +1,20 @@
 package io.github.derundevu.yaxc.presentation.configs
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,12 +34,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.database.Config
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcAdaptivePanes
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcJsonEditor
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenu
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenuItem
@@ -108,41 +124,115 @@ internal fun ConfigsScreen(
             )
         },
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            SecondaryScrollableTabRow(
-                selectedTabIndex = ConfigSection.entries.indexOf(selectedSection),
-                modifier = Modifier.fillMaxWidth(),
-                containerColor = androidx.compose.ui.graphics.Color.Transparent,
-            ) {
-                ConfigSection.entries.forEach { section ->
-                    Tab(
-                        selected = section == selectedSection,
-                        onClick = { onSectionSelected(section) },
-                        text = { Text(text = textResource(section.titleRes)) },
-                    )
-                }
+        val workspace: @Composable () -> Unit = {
+            ConfigsWorkspace(
+                selectedSection = selectedSection,
+                isLoading = isLoading,
+                isSaving = isSaving,
+                editorState = editorState,
+                onDnsPreview = { dnsPreviewOpen = true },
+            )
+        }
+        if (isYaxcTv()) {
+            Column(Modifier.fillMaxSize()) {
+                ConfigSectionTabs(selectedSection, onSectionSelected)
+                workspace()
             }
-            if (isLoading) {
-                Text(
-                    text = textResource(R.string.loadingConfig),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = YaxcTheme.extendedColors.textMuted,
-                    modifier = Modifier.padding(YaxcTheme.spacing.md),
-                )
-            } else {
-                if (selectedSection == ConfigSection.Dns) {
-                    TextButton(
-                        onClick = { dnsPreviewOpen = true },
-                        enabled = !isSaving,
+        } else {
+            YaxcAdaptivePanes(
+                primaryMinWidth = 176.dp,
+                primaryMaxWidth = 224.dp,
+                secondaryMinWidth = 528.dp,
+                maxContentWidth = Dp.Infinity,
+                maxStackedWidth = Dp.Infinity,
+                gap = YaxcTheme.spacing.md,
+                primary = { sideBySide ->
+                    if (sideBySide) ConfigSectionList(selectedSection, onSectionSelected)
+                    else ConfigSectionTabs(selectedSection, onSectionSelected)
+                },
+                secondary = workspace,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ConfigSectionTabs(selectedSection: ConfigSection, onSelect: (ConfigSection) -> Unit) {
+    SecondaryScrollableTabRow(
+        selectedTabIndex = selectedSection.ordinal,
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = Color.Transparent,
+    ) {
+        ConfigSection.entries.forEach { section ->
+            Tab(
+                selected = section == selectedSection,
+                onClick = { onSelect(section) },
+                text = { Text(textResource(section.titleRes)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConfigSectionList(selectedSection: ConfigSection, onSelect: (ConfigSection) -> Unit) {
+    val spacing = YaxcTheme.spacing
+    val colors = MaterialTheme.colorScheme
+    val shape = YaxcTheme.shapes.large
+    Box(
+        Modifier.imePadding().navigationBarsPadding().verticalScroll(rememberScrollState())
+            .padding(start = spacing.md, top = spacing.sm, bottom = spacing.sm),
+    ) {
+        YaxcCard(contentPadding = PaddingValues(spacing.sm)) {
+            Column(Modifier.selectableGroup()) {
+                ConfigSection.entries.forEach { section ->
+                    val selected = section == selectedSection
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(shape)
+                            .background(if (selected) colors.primaryContainer else Color.Transparent)
+                            .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(section) })
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = spacing.md, vertical = spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(textResource(R.string.configDnsPreview))
+                        Text(
+                            text = textResource(section.titleRes),
+                            color = if (selected) colors.onPrimaryContainer else colors.onSurface,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
                     }
                 }
-                YaxcJsonEditor(
-                    state = editorState,
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                )
             }
+        }
+    }
+}
+
+@Composable
+private fun ConfigsWorkspace(
+    selectedSection: ConfigSection,
+    isLoading: Boolean,
+    isSaving: Boolean,
+    editorState: JsonEditorState,
+    onDnsPreview: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        if (isLoading) {
+            Text(
+                text = textResource(R.string.loadingConfig),
+                style = MaterialTheme.typography.bodyMedium,
+                color = YaxcTheme.extendedColors.textMuted,
+                modifier = Modifier.padding(YaxcTheme.spacing.md),
+            )
+        } else {
+            if (selectedSection == ConfigSection.Dns) {
+                TextButton(onClick = onDnsPreview, enabled = !isSaving) {
+                    Text(textResource(R.string.configDnsPreview))
+                }
+            }
+            YaxcJsonEditor(
+                state = editorState,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
         }
     }
 }

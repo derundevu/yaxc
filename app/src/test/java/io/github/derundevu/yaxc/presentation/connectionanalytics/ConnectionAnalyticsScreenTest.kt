@@ -2,7 +2,12 @@ package io.github.derundevu.yaxc.presentation.connectionanalytics
 
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -17,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.repository.ConnectionApp
@@ -247,6 +253,70 @@ class ConnectionAnalyticsScreenTest {
         compose.onNodeWithTag("flow:retained").performClick()
         compose.onNodeWithTag("analytics:detail").assertIsDisplayed()
             .assertTextContains(record.destination, substring = true)
+    }
+
+    @Test
+    @Config(qualifiers = "w1000dp-h900dp-mdpi")
+    fun wideWorkspacePreservesBothScrollAnchorsAndFiltersAcrossResize() {
+        val scoped = List(48) { index ->
+            ConnectionRecord(id = "scoped-$index", uid = 1, startedAt = index.toLong(), state = "closed",
+                destination = "example.invalid:443", protocol = "tcp")
+        }
+        val otherGroups = List(40) { index ->
+            ConnectionRecord(id = "other-$index", uid = index + 10, startedAt = index + 100L, state = "closed")
+        }
+        val history = ConnectionHistoryState(scoped + otherGroups)
+        val query = mutableStateOf(ConnectionAnalyticsQuery())
+        val width = mutableStateOf(900.dp)
+        val group = connectionAnalyticsState(history, query.value).summaries.single { it.totals.count == scoped.size }
+        var exits = 0
+        compose.setContent {
+            YaxcTheme {
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.width(width.value).fillMaxHeight()) {
+                        ConnectionAnalyticsScreen(connectionAnalyticsState(history, query.value),
+                            { exits++ }, { query.value = it }, {}, {}, {})
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("analytics:workspace").assertIsDisplayed()
+        compose.onNodeWithTag("analytics:select-group").assertIsDisplayed()
+        compose.onNodeWithTag("analytics:filter:Closed").performClick()
+        compose.onNodeWithTag("analytics:list").performScrollToKey(group.key)
+        compose.onNodeWithTag(group.key).performClick().assertIsSelected()
+        compose.onNodeWithTag("analytics:select-group").assertDoesNotExist()
+        compose.onNodeWithTag("analytics:filter:Closed").assertIsSelected()
+        compose.onNodeWithTag("analytics:search").performTextInput("example.invalid")
+        compose.onNodeWithTag("analytics:filters").performClick()
+        compose.onNodeWithTag("analytics:choice:protocol").performScrollTo().performClick()
+        compose.onNodeWithTag("analytics:option:protocol:1").performClick()
+        compose.onNodeWithTag("analytics:filters-done").performClick()
+        compose.onNodeWithTag("analytics:list").performScrollToKey("flow:scoped-0")
+        compose.onNodeWithTag("flow:scoped-0").performClick()
+        compose.onNodeWithTag("analytics:detail-dialog").assertIsDisplayed()
+        compose.onNodeWithTag("analytics:detail").assertTextContains("example.invalid:443", substring = true)
+
+        compose.runOnIdle { width.value = 420.dp }
+        compose.onNodeWithTag("analytics:workspace").assertDoesNotExist()
+        compose.onNodeWithTag("analytics:detail-dialog").assertDoesNotExist()
+        compose.onNodeWithTag("analytics:detail-sheet").assertIsDisplayed()
+        compose.onNodeWithTag("analytics:detail-done").performClick()
+        compose.onNodeWithTag("flow:scoped-0").assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(ConnectionFilter.Closed, query.value.filter)
+            assertEquals("example.invalid", query.value.search)
+            assertEquals(ConnectionProtocol.Tcp, query.value.protocol)
+            width.value = 900.dp
+        }
+        compose.onNodeWithTag("analytics:groups").assertIsDisplayed()
+        compose.onNodeWithTag(group.key).assertIsSelected().assertIsDisplayed()
+        compose.onNodeWithTag("flow:scoped-0").assertIsDisplayed()
+        compose.onNodeWithTag("analytics:back").performClick()
+        compose.onNodeWithTag("analytics:select-group").assertIsDisplayed()
+        compose.onNodeWithTag(group.key).assertIsDisplayed()
+        compose.onNodeWithTag("analytics:back").performClick()
+        compose.runOnIdle { assertEquals(1, exits) }
     }
 
     private fun scroll(): Float = compose.onNodeWithTag("analytics:list")

@@ -2,6 +2,7 @@
 <resources>
     <string name="ca_back">Назад</string>
     <string name="ca_history">История</string>
+    <string name="ca_select_group">Выбери приложение или конфиг, чтобы увидеть его соединения.</string>
     <string name="ca_search">Домен, IP или порт</string>
     <string name="ca_filters">Фильтры</string>
     <string name="ca_filters_count">Фильтры, применено: %1$d</string>

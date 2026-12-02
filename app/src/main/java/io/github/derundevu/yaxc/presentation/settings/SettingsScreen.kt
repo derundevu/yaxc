@@ -1,6 +1,11 @@
 package io.github.derundevu.yaxc.presentation.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -44,29 +49,45 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.Settings
+import io.github.derundevu.yaxc.activity.ConfigsActivity
+import io.github.derundevu.yaxc.helper.ConfigHelper
+import io.github.derundevu.yaxc.helper.LiveRoutingHelper
+import io.github.derundevu.yaxc.helper.SubscriptionRefreshScheduler
+import io.github.derundevu.yaxc.helper.TransparentProxyHelper
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcThemeStyle
 import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKind
 import io.github.derundevu.yaxc.presentation.designsystem.components.LocalYaxcFeedback
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionLabel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcFeedbackState
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSettingsRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSwitchRow
@@ -74,6 +95,14 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOpti
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
+import io.github.derundevu.yaxc.service.TProxyService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 
 @Immutable
 data class SettingsFormState(
@@ -260,6 +289,348 @@ data class SettingsFormState(
     }
 }
 
+private val SettingsDraftSaver = Saver<SettingsFormState?, Any>(
+    save = { form -> form?.let { with(SettingsFormState.Saver) { save(it) } } },
+    restore = SettingsFormState.Saver::restore,
+)
+
+@Composable
+internal fun SettingsEditor(
+    onBack: (() -> Unit)? = null,
+    onApplied: ((themeChanged: Boolean) -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val feedback = LocalYaxcFeedback.current
+    val settings = remember(context) { Settings(context.applicationContext) }
+    val editor = remember(context, settings, feedback) { SettingsEditorActions(context, settings, feedback) }
+    val scope = LocalLifecycleOwner.current.lifecycleScope
+    val focus = LocalFocusManager.current
+    val finishApply by rememberUpdatedState(onApplied)
+    var savedForm by remember(settings) { mutableStateOf(SettingsFormState.from(settings)) }
+    var draft by rememberSaveable(stateSaver = SettingsDraftSaver) { mutableStateOf<SettingsFormState?>(null) }
+    var tunRoutes by remember(settings) { mutableStateOf(settings.tunRoutes.toList()) }
+    val formState = draft ?: savedForm
+    val embedded = onBack == null
+
+    if (embedded) {
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            savedForm = SettingsFormState.from(settings)
+            tunRoutes = settings.tunRoutes.toList()
+        }
+    }
+
+    SettingsScreen(
+        formState = formState,
+        generatedXHwid = settings.generatedXHwid,
+        tunRoutes = tunRoutes,
+        onFormStateChange = { edited ->
+            if (editor.validateKillSwitch(edited)) draft = edited.takeUnless { it == savedForm }
+        },
+        onTunRoutesSave = { routes ->
+            tunRoutes = routes.sorted()
+            settings.tunRoutes = routes.toSet()
+        },
+        onBack = onBack,
+        onSave = {
+            editor.applySettings(formState, scope, embedded) { themeChanged ->
+                if (draft == null || draft == formState) {
+                    draft = null
+                    if (embedded) focus.clearFocus()
+                }
+                savedForm = SettingsFormState.from(settings)
+                finishApply?.invoke(themeChanged)
+            }
+        },
+        onSystemVpnSettings = editor::openSystemVpnSettings,
+        onOpenCoreDns = { context.startActivity(ConfigsActivity.openDns(context)) },
+        saveEnabled = !editor.isApplying && (!embedded || draft != null),
+    )
+}
+
+private class SettingsEditorActions(
+    private val context: Context,
+    private val settings: Settings,
+    private val feedback: YaxcFeedbackState,
+) {
+    var isApplying by mutableStateOf(false)
+        private set
+
+    fun validateKillSwitch(formState: SettingsFormState): Boolean {
+        if (formState.killSwitch && (formState.transparentProxy || !formState.tun2socks)) {
+            feedback.show(context.getString(R.string.settingsKillSwitchRequiresVpn), FeedbackKind.Warning)
+            return false
+        }
+        return true
+    }
+
+    fun applySettings(
+        formState: SettingsFormState,
+        scope: CoroutineScope,
+        embedded: Boolean,
+        onApplied: (themeChanged: Boolean) -> Unit,
+    ) {
+        if (isApplying || !validateKillSwitch(formState)) return
+
+        if (formState.transparentProxy && !settings.xrayCoreFile().exists()) {
+            feedback.show(context.getString(R.string.installAssetsFirst), FeedbackKind.Warning)
+            return
+        }
+
+        val pingTimeout = formState.pingTimeout.toIntOrNull()
+            ?: return showInvalidNumber(R.string.pingTimeout)
+        val refreshLinksIntervalMinutes = formState.refreshLinksInterval.toIntOrNull()
+            ?: return showInvalidNumber(R.string.refreshLinksInterval)
+        val healthIntervalSeconds = formState.liveRoutingHealthInterval.toIntOrNull()
+        if (healthIntervalSeconds == null ||
+            healthIntervalSeconds !in Settings.MIN_LIVE_ROUTING_HEALTH_INTERVAL_SECONDS..Settings.MAX_LIVE_ROUTING_HEALTH_INTERVAL_SECONDS
+        ) {
+            feedback.show(
+                context.getString(
+                    R.string.liveRoutingHealthIntervalInvalid,
+                    Settings.MIN_LIVE_ROUTING_HEALTH_INTERVAL_SECONDS,
+                    Settings.MAX_LIVE_ROUTING_HEALTH_INTERVAL_SECONDS,
+                ),
+                FeedbackKind.Warning,
+            )
+            return
+        }
+        val tunMtu = formState.tunMtu.toIntOrNull()
+            ?: return showInvalidNumber(R.string.tunMtu)
+        val tunPrefix = formState.tunPrefix.toIntOrNull()
+            ?: return showInvalidNumber(R.string.tunPrefix)
+        val tunPrefixV6 = formState.tunPrefixV6.toIntOrNull()
+            ?: return showInvalidNumber(R.string.tunPrefixV6)
+        val tproxyPort = formState.tproxyPort.toIntOrNull()
+            ?: return showInvalidNumber(R.string.tproxyPort)
+
+        val oldSocksAddress = settings.socksAddress
+        val oldSocksPort = settings.socksPort
+        val oldSocksUsername = settings.socksUsername
+        val oldSocksPassword = settings.socksPassword
+        val oldPrimaryDns = settings.primaryDns
+        val oldSecondaryDns = settings.secondaryDns
+        val oldEncryptedDns = settings.encryptedDns.trim()
+        val oldBypassLan = settings.bypassLan
+        val oldEnableIpV6 = settings.enableIpV6
+        val oldPrimaryDnsV6 = settings.primaryDnsV6
+        val oldSecondaryDnsV6 = settings.secondaryDnsV6
+        val oldSocksUdp = settings.socksUdp
+        val oldTun2socks = settings.tun2socks
+        val oldKillSwitch = settings.killSwitch
+        val oldTunOwnerDefense = settings.tunOwnerDefense
+        val oldTunName = settings.tunName
+        val oldTunMtu = settings.tunMtu
+        val oldTunAddress = settings.tunAddress
+        val oldTunPrefix = settings.tunPrefix
+        val oldTunAddressV6 = settings.tunAddressV6
+        val oldTunPrefixV6 = settings.tunPrefixV6
+        val oldHotspotInterface = settings.hotspotInterface
+        val oldTetheringInterface = settings.tetheringInterface
+        val oldTproxyAddress = settings.tproxyAddress
+        val oldTproxyPort = settings.tproxyPort
+        val oldTproxyBypassWiFi = settings.tproxyBypassWiFi
+        val oldTproxyAutoConnect = settings.tproxyAutoConnect
+        val oldTproxyHotspot = settings.tproxyHotspot
+        val oldTproxyTethering = settings.tproxyTethering
+        val oldTransparentProxy = settings.transparentProxy
+        val oldLanguageTag = settings.languageTag
+        val oldThemeStyle = settings.themeStyle
+        val oldPingAddress = settings.pingAddress.trim()
+        val oldHealthIntervalSeconds = settings.liveRoutingHealthIntervalSeconds
+
+        val newSocksAddress = formState.socksAddress.trim()
+        val newSocksPort = formState.socksPort.trim()
+        val newSocksUsername = formState.socksUsername.trim()
+        val newSocksPassword = formState.socksPassword
+        val newUserAgent = formState.userAgent.trim()
+        val newXHwid = formState.xHwid.trim().ifBlank { settings.generatedXHwid }
+        val newPingAddress = formState.pingAddress.trim()
+        val newPingType = Settings.PingType.fromValue(formState.pingType)
+        val newPrimaryDns = formState.primaryDns.trim()
+        val newSecondaryDns = formState.secondaryDns.trim()
+        val newPrimaryDnsV6 = formState.primaryDnsV6.trim()
+        val newSecondaryDnsV6 = formState.secondaryDnsV6.trim()
+        val newEncryptedDns = formState.encryptedDns.trim()
+        val newTunName = formState.tunName.trim()
+        val newTunAddress = formState.tunAddress.trim()
+        val newTunAddressV6 = formState.tunAddressV6.trim()
+        val newHotspotInterface = formState.hotspotInterface.trim()
+        val newTetheringInterface = formState.tetheringInterface.trim()
+        val newTproxyAddress = formState.tproxyAddress.trim()
+        val newLanguageTag = formState.languageTag.trim().ifBlank { "system" }
+        val newThemeStyle = YaxcThemeStyle.fromValue(formState.themeStyle)
+        val newTproxyBypassWiFi = formState.tproxyBypassWiFi
+            .split(",")
+            .map(String::trim)
+            .filter(String::isNotBlank)
+            .toSet()
+
+        if (!isValidIpv4Address(newPrimaryDns)) {
+            return showInvalidIpAddress(R.string.primaryDns)
+        }
+        if (!isValidIpv4Address(newSecondaryDns)) {
+            return showInvalidIpAddress(R.string.secondaryDns)
+        }
+        if (!isValidIpv6Address(newPrimaryDnsV6)) {
+            return showInvalidIpAddress(R.string.primaryDnsV6)
+        }
+        if (!isValidIpv6Address(newSecondaryDnsV6)) {
+            return showInvalidIpAddress(R.string.secondaryDnsV6)
+        }
+        if (newEncryptedDns.isNotEmpty() && ConfigHelper.encryptedDnsResolver(newEncryptedDns) == null) {
+            return showInvalidIpAddress(R.string.encryptedDns)
+        }
+
+        val vpnSettingsChanged = oldSocksAddress != newSocksAddress ||
+                oldSocksPort != newSocksPort ||
+                oldSocksUsername != newSocksUsername ||
+                oldSocksPassword != newSocksPassword ||
+                oldPrimaryDns != newPrimaryDns ||
+                oldSecondaryDns != newSecondaryDns ||
+                oldEncryptedDns != newEncryptedDns ||
+                oldBypassLan != formState.bypassLan ||
+                oldEnableIpV6 != formState.enableIpV6 ||
+                oldPrimaryDnsV6 != newPrimaryDnsV6 ||
+                oldSecondaryDnsV6 != newSecondaryDnsV6 ||
+                oldSocksUdp != formState.socksUdp ||
+                oldTun2socks != formState.tun2socks ||
+                oldKillSwitch != formState.killSwitch ||
+                oldTunOwnerDefense != formState.tunOwnerDefense ||
+                oldTunName != newTunName ||
+                oldTunMtu != tunMtu ||
+                oldTunAddress != newTunAddress ||
+                oldTunPrefix != tunPrefix ||
+                oldTunAddressV6 != newTunAddressV6 ||
+                oldTunPrefixV6 != tunPrefixV6 ||
+                oldHotspotInterface != newHotspotInterface ||
+                oldTetheringInterface != newTetheringInterface ||
+                oldTproxyAddress != newTproxyAddress ||
+                oldTproxyPort != tproxyPort ||
+                oldTproxyBypassWiFi != newTproxyBypassWiFi ||
+                oldTproxyAutoConnect != formState.tproxyAutoConnect ||
+                oldTproxyHotspot != formState.tproxyHotspot ||
+                oldTproxyTethering != formState.tproxyTethering ||
+                oldTransparentProxy != formState.transparentProxy
+
+        val restartService = vpnSettingsChanged && TProxyService.isActive()
+
+        isApplying = true
+        scope.launch {
+            // The embedded editor does not return through MainActivity.onResume().
+            if (embedded && formState.transparentProxy && !oldTransparentProxy) {
+                withContext(Dispatchers.IO) { TransparentProxyHelper(context, settings).install() }
+            }
+            settings.socksAddress = newSocksAddress
+            settings.socksPort = newSocksPort
+            settings.socksUsername = newSocksUsername
+            settings.socksPassword = newSocksPassword
+            settings.userAgent = newUserAgent
+            settings.xHwid = newXHwid
+            settings.pingAddress = newPingAddress
+            settings.pingType = newPingType
+            settings.pingTimeout = pingTimeout
+            settings.refreshLinksIntervalMinutes = refreshLinksIntervalMinutes
+            settings.liveRoutingHealthIntervalSeconds = healthIntervalSeconds
+            settings.bypassLan = formState.bypassLan
+            settings.enableIpV6 = formState.enableIpV6
+            settings.socksUdp = formState.socksUdp
+            settings.tun2socks = formState.tun2socks
+            settings.killSwitch = formState.killSwitch
+            settings.tunOwnerDefense = formState.tunOwnerDefense
+            settings.bootAutoStart = formState.bootAutoStart
+            settings.refreshLinksOnOpen = formState.refreshLinksOnOpen
+            settings.primaryDns = newPrimaryDns
+            settings.secondaryDns = newSecondaryDns
+            settings.primaryDnsV6 = newPrimaryDnsV6
+            settings.secondaryDnsV6 = newSecondaryDnsV6
+            settings.encryptedDns = newEncryptedDns
+            settings.tunName = newTunName
+            settings.tunMtu = tunMtu
+            settings.tunAddress = newTunAddress
+            settings.tunPrefix = tunPrefix
+            settings.tunAddressV6 = newTunAddressV6
+            settings.tunPrefixV6 = tunPrefixV6
+            settings.hotspotInterface = newHotspotInterface
+            settings.tetheringInterface = newTetheringInterface
+            settings.tproxyAddress = newTproxyAddress
+            settings.tproxyPort = tproxyPort
+            settings.tproxyBypassWiFi = newTproxyBypassWiFi
+            settings.tproxyAutoConnect = formState.tproxyAutoConnect
+            settings.tproxyHotspot = formState.tproxyHotspot
+            settings.tproxyTethering = formState.tproxyTethering
+            settings.transparentProxy = formState.transparentProxy
+            settings.languageTag = newLanguageTag
+            settings.themeStyle = newThemeStyle
+            SubscriptionRefreshScheduler.sync(context, settings)
+
+            if (oldLanguageTag != newLanguageTag) {
+                AppCompatDelegate.setApplicationLocales(settings.appLocales())
+            }
+
+            val themeChanged = oldThemeStyle != newThemeStyle
+
+            if (restartService) {
+                TProxyService.restart(context)
+            } else if ((oldPingAddress != settings.pingAddress.trim() ||
+                    oldHealthIntervalSeconds != healthIntervalSeconds) &&
+                settings.selectedProfile == LiveRoutingHelper.CONNECTION_PROFILE_ID && TProxyService.isActive()
+            ) {
+                val healthEnabled = withContext(Dispatchers.IO) {
+                    runCatching { LiveRoutingHelper.decode(settings.liveRoutingPlan).groups.any { it.checkAvailability } }
+                        .getOrDefault(false)
+                }
+                if (healthEnabled && TProxyService.isActive()) TProxyService.applyRouting(context)
+            }
+
+            onApplied(themeChanged)
+        }.invokeOnCompletion { isApplying = false }
+    }
+
+    fun openSystemVpnSettings() {
+        try {
+            context.startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS))
+        } catch (_: ActivityNotFoundException) {
+            try {
+                context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+            } catch (_: ActivityNotFoundException) {
+                feedback.show(context.getString(R.string.settingsSystemVpnUnavailable), FeedbackKind.Warning)
+            }
+        }
+    }
+
+    private fun showInvalidNumber(labelRes: Int) {
+        feedback.show(
+            context.getString(R.string.invalidNumberValue, context.getString(labelRes)),
+            FeedbackKind.Warning,
+        )
+    }
+
+    private fun showInvalidIpAddress(labelRes: Int) {
+        feedback.show(
+            context.getString(R.string.invalidIpAddressValue, context.getString(labelRes)),
+            FeedbackKind.Warning,
+        )
+    }
+
+    private fun isValidIpv4Address(value: String): Boolean {
+        if (value.isBlank()) return false
+        val parts = value.split('.')
+        if (parts.size != 4) return false
+        if (parts.any { it.isBlank() || (it.length > 1 && it.startsWith('0')) }) return false
+        if (parts.any { part -> part.toIntOrNull()?.let { it in 0..255 } != true }) return false
+        return parseAddress(value) is Inet4Address
+    }
+
+    private fun isValidIpv6Address(value: String): Boolean {
+        if (value.isBlank() || ':' !in value) return false
+        return parseAddress(value) is Inet6Address
+    }
+
+    private fun parseAddress(value: String): InetAddress? {
+        return runCatching { InetAddress.getByName(value) }.getOrNull()
+    }
+}
+
 private enum class SettingsTab(val titleRes: Int) {
     Basic(R.string.settingsTabBasic),
     Advanced(R.string.settingsTabAdvanced),
@@ -273,10 +644,11 @@ fun SettingsScreen(
     tunRoutes: List<String>,
     onFormStateChange: (SettingsFormState) -> Unit,
     onTunRoutesSave: (List<String>) -> Unit,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onSave: () -> Unit,
     onSystemVpnSettings: () -> Unit,
     onOpenCoreDns: () -> Unit,
+    saveEnabled: Boolean = true,
 ) {
     val spacing = YaxcTheme.spacing
     var selectedTab by rememberSaveable { mutableStateOf(SettingsTab.Basic) }
@@ -432,29 +804,9 @@ fun SettingsScreen(
         )
     }
 
-    YaxcScaffold(
-        topBar = {
-            YaxcTopAppBar(
-                title = textResource(R.string.preferences),
-                onBack = onBack,
-                actions = {
-                    IconButton(onClick = onSave) {
-                        Icon(
-                            imageVector = Icons.Outlined.Done,
-                            contentDescription = textResource(R.string.save),
-                        )
-                    }
-                },
-            )
-        },
-    ) {
+    val formContent: @Composable (Modifier) -> Unit = { modifier ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = spacing.md)
-                .padding(top = spacing.sm),
+            modifier = modifier.padding(top = spacing.sm),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
             YaxcTabRow(
@@ -499,6 +851,53 @@ fun SettingsScreen(
                         },
                     )
                 }
+            }
+        }
+    }
+
+    if (onBack != null) {
+        YaxcScaffold(
+            topBar = {
+                YaxcTopAppBar(
+                    title = textResource(R.string.preferences),
+                    onBack = onBack,
+                    actions = {
+                        IconButton(onClick = onSave, enabled = saveEnabled) {
+                            Icon(
+                                imageVector = Icons.Outlined.Done,
+                                contentDescription = textResource(R.string.save),
+                            )
+                        }
+                    },
+                )
+            },
+        ) {
+            formContent(
+                Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = spacing.md),
+            )
+        }
+    } else {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = textResource(R.string.preferences),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                TextButton(onClick = onSave, enabled = saveEnabled) {
+                    YaxcActionLabel(Icons.Outlined.Done, textResource(R.string.save))
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                formContent(Modifier.fillMaxSize())
             }
         }
     }

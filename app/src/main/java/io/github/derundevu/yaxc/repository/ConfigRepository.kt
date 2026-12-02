@@ -64,4 +64,10 @@ class ConfigRepository(
     suspend fun update(config: Config) {
         configDao.update(config)
     }
+
+    internal suspend fun updateRouting(routing: String, mode: Config.Mode, uiRules: String): Boolean {
+        val changed = configDao.updateRouting(routing, mode.value) != 0
+        settings.coreRoutingUiRules = uiRules
+        return changed
+    }
 }

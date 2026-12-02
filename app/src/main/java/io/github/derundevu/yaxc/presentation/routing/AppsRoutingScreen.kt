@@ -25,7 +25,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Done
@@ -84,8 +86,6 @@ import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcIconButton
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
 import kotlinx.coroutines.Dispatchers
@@ -103,6 +103,8 @@ fun AppsRoutingScreen(
     onTogglePackage: (String) -> Unit,
     onSetPackagesSelected: (packages: Set<String>, selected: Boolean) -> Unit,
     onSave: () -> Unit,
+    embedded: Boolean = false,
+    isSaving: Boolean = false,
 ) {
     val spacing = YaxcTheme.spacing
     val television = isYaxcTv()
@@ -112,7 +114,8 @@ fun AppsRoutingScreen(
     var controlsHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     // Keep the row order stable when a remote toggles an app.
-    val sortSelection = if (isYaxcTv()) remember { selectedPackages } else selectedPackages
+    val sortSelection = if (television) remember { selectedPackages } else selectedPackages
+    val listState = rememberLazyListState()
 
     val filteredAppsState = remember(apps, query, showSystemApps) {
         mutableStateOf<List<AppList>?>(null)
@@ -143,147 +146,129 @@ fun AppsRoutingScreen(
         visiblePackages.count { it in selectedPackages }
     }
 
-    YaxcScaffold(
-        topBar = {
-            YaxcTopAppBar(
-                title = textResource(R.string.appsRouting),
-                subtitle = textResource(R.string.appsRoutingSelectedCount, selectedPackages.size),
-                titleMaxLines = 1,
-                onBack = onBack,
-                actions = {
-                    if (!television) {
-                        YaxcIconButton(onClick = { routingModeHelpVisible = true }) {
-                            Icon(
-                                imageVector = Icons.Outlined.HelpOutline,
-                                contentDescription = textResource(R.string.appsRoutingModeHelp),
-                                tint = YaxcTheme.extendedColors.textMuted,
-                            )
-                        }
-                        YaxcIconButton(onClick = onSave) {
-                            Icon(
-                                imageVector = Icons.Outlined.Done,
-                                contentDescription = textResource(R.string.save),
-                            )
-                        }
-                    }
-                },
-            )
+    val selectionEnabled = !isLoading && !isFiltering && visiblePackages.isNotEmpty()
+    val controls: @Composable (Modifier) -> Unit = { modifier ->
+        AppsRoutingControls(
+            modifier = modifier,
+            query = query,
+            onQueryChange = { query = it },
+            mode = appsRoutingMode,
+            onModeChange = onModeChange,
+            showSystemApps = showSystemApps,
+            onShowSystemAppsChange = { showSystemApps = it },
+            selectedCount = selectedPackages.size,
+            visibleCount = visiblePackages.size,
+            selectedVisibleCount = selectedVisibleCount,
+            selectionEnabled = selectionEnabled,
+            onSelectionChange = { selected ->
+                if (selectionEnabled) onSetPackagesSelected(visiblePackages, selected)
+            },
+        )
+    }
+
+    RoutingEditorFrame(
+        embedded = embedded,
+        title = textResource(R.string.appsRouting),
+        subtitle = textResource(R.string.appsRoutingSelectedCount, selectedPackages.size),
+        titleMaxLines = 1,
+        onBack = onBack,
+        actions = {
+            if (!television) {
+                YaxcIconButton(onClick = { routingModeHelpVisible = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.HelpOutline,
+                        contentDescription = textResource(R.string.appsRoutingModeHelp),
+                        tint = YaxcTheme.extendedColors.textMuted,
+                    )
+                }
+                YaxcIconButton(onClick = onSave, enabled = !isSaving) {
+                    Icon(
+                        imageVector = Icons.Outlined.Done,
+                        contentDescription = textResource(R.string.save),
+                    )
+                }
+            }
         },
     ) {
-        if (television) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = spacing.md),
-                horizontalArrangement = Arrangement.spacedBy(spacing.lg),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .widthIn(min = 360.dp)
-                        .weight(0.42f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
-                        .focusGroup()
-                        .focusRestorer()
-                        .padding(vertical = spacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
-                ) {
-                    AppsRoutingControls(
-                        modifier = Modifier.fillMaxWidth(),
-                        query = query,
-                        onQueryChange = { query = it },
-                        mode = appsRoutingMode,
-                        onModeChange = onModeChange,
-                        showSystemApps = showSystemApps,
-                        onShowSystemAppsChange = { showSystemApps = it },
-                        selectedCount = selectedPackages.size,
-                        visibleCount = visiblePackages.size,
-                        selectedVisibleCount = selectedVisibleCount,
-                        selectionEnabled = !isLoading && !isFiltering && visiblePackages.isNotEmpty(),
-                        onSelectionChange = { selected ->
-                            if (!isLoading && !isFiltering && visiblePackages.isNotEmpty()) {
-                                onSetPackagesSelected(visiblePackages, selected)
-                            }
-                        },
-                    )
-                    Button(
-                        onClick = onSave,
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
-                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                            .yaxcTvFocus(CircleShape),
-                    ) {
-                        Text(text = textResource(R.string.save))
-                    }
-                    TextButton(
-                        onClick = { routingModeHelpVisible = true },
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth().yaxcTvFocus(MaterialTheme.shapes.medium),
-                    ) {
-                        Text(text = textResource(R.string.appsRoutingModeHelp))
-                    }
-                }
-                AppsListBlock(
-                    modifier = Modifier.weight(0.58f).fillMaxHeight().padding(vertical = spacing.sm),
-                    filteredApps = filteredApps,
-                    isLoading = isLoading,
-                    isFiltering = isFiltering,
-                    selectedPackages = selectedPackages,
-                    onTogglePackage = onTogglePackage,
-                )
-            }
-        } else {
         BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding()
-                .navigationBarsPadding()
+            modifier = Modifier.fillMaxSize()
+                .then(if (television) Modifier else Modifier.imePadding().navigationBarsPadding())
                 .padding(horizontal = spacing.md),
         ) {
-            val listAreaHeight = (maxHeight - with(density) { controlsHeightPx.toDp() } - spacing.sm * 2)
-                .coerceAtLeast(96.dp)
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
-            ) {
-                AppsRoutingControls(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { controlsHeightPx = it.height },
-                    query = query,
-                    onQueryChange = { query = it },
-                    mode = appsRoutingMode,
-                    onModeChange = onModeChange,
-                    showSystemApps = showSystemApps,
-                    onShowSystemAppsChange = { showSystemApps = it },
-                    selectedCount = selectedPackages.size,
-                    visibleCount = visiblePackages.size,
-                    selectedVisibleCount = selectedVisibleCount,
-                    selectionEnabled = !isLoading && !isFiltering && visiblePackages.isNotEmpty(),
-                    onSelectionChange = { selected ->
-                        if (!isLoading && !isFiltering && visiblePackages.isNotEmpty()) {
-                            onSetPackagesSelected(visiblePackages, selected)
+            if (television || (embedded && maxWidth >= 640.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.lg),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(min = if (television) 360.dp else 296.dp)
+                            .weight(0.42f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .then(if (television) Modifier.focusGroup().focusRestorer() else Modifier)
+                            .padding(vertical = spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                    ) {
+                        controls(Modifier.fillMaxWidth())
+                        if (television) {
+                            Button(
+                                onClick = onSave,
+                                enabled = !isSaving,
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
+                                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                                    .yaxcTvFocus(CircleShape),
+                            ) {
+                                Text(text = textResource(R.string.save))
+                            }
+                            TextButton(
+                                onClick = { routingModeHelpVisible = true },
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.fillMaxWidth().yaxcTvFocus(MaterialTheme.shapes.medium),
+                            ) {
+                                Text(text = textResource(R.string.appsRoutingModeHelp))
+                            }
                         }
-                    },
-                )
+                    }
+                    AppsListBlock(
+                        modifier = Modifier.weight(0.58f).fillMaxHeight().padding(vertical = spacing.sm),
+                        listState = listState,
+                        filteredApps = filteredApps,
+                        isLoading = isLoading,
+                        isFiltering = isFiltering,
+                        selectedPackages = selectedPackages,
+                        onTogglePackage = onTogglePackage,
+                    )
+                }
+            } else {
+                val listAreaHeight = (maxHeight - with(density) { controlsHeightPx.toDp() } - spacing.sm * 2)
+                    .coerceAtLeast(96.dp)
 
-                AppsListBlock(
-                    modifier = Modifier.fillMaxWidth().height(listAreaHeight),
-                    filteredApps = filteredApps,
-                    isLoading = isLoading,
-                    isFiltering = isFiltering,
-                    selectedPackages = selectedPackages,
-                    onTogglePackage = onTogglePackage,
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                ) {
+                    controls(Modifier.fillMaxWidth().onSizeChanged { controlsHeightPx = it.height })
+                    AppsListBlock(
+                        modifier = Modifier.fillMaxWidth().height(listAreaHeight),
+                        listState = listState,
+                        filteredApps = filteredApps,
+                        isLoading = isLoading,
+                        isFiltering = isFiltering,
+                        selectedPackages = selectedPackages,
+                        onTogglePackage = onTogglePackage,
+                    )
+                }
             }
-        }
         }
 
         if (routingModeHelpVisible) {
@@ -501,6 +486,7 @@ private fun ShowSystemAppsToggle(
 
 @Composable
 private fun AppsListBlock(
+    listState: LazyListState,
     filteredApps: List<AppList>,
     isLoading: Boolean,
     isFiltering: Boolean,
@@ -539,6 +525,7 @@ private fun AppsListBlock(
 
         else -> {
             LazyColumn(
+                state = listState,
                 modifier = modifier,
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {

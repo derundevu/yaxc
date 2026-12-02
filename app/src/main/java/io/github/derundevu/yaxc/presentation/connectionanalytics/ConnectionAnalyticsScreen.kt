@@ -10,21 +10,26 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -49,12 +54,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +77,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,6 +91,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPa
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenu
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
+import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcClickable
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.repository.ConnectionCaptureStatus
@@ -103,9 +111,10 @@ fun ConnectionAnalyticsScreen(
 ) {
     val query = state.query
     val scopeKey = query.scopeKey
+    val television = isYaxcTv()
     val context = LocalContext.current
     val iconCache = remember(context.applicationContext) { ConnectionIconCache(context) }
-    val positions = rememberSaveableStateHolder()
+    val positions = rememberSaveable(saver = AnalyticsListPositions.Saver) { AnalyticsListPositions() }
     val focusManager = LocalFocusManager.current
     val slideOffset = with(LocalDensity.current) { 20.dp.roundToPx() } *
         if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
@@ -116,14 +125,27 @@ fun ConnectionAnalyticsScreen(
     val detail = detailId?.let { id ->
         state.flows.firstOrNull { it.record.id == id } ?: capturedDetail?.takeIf { it.record.id == id }
     }
+    val changeQuery: (ConnectionAnalyticsQuery) -> Unit = {
+        if (scopeKey != it.scopeKey) focusManager.clearFocus()
+        onQuery(it)
+    }
+    val showFilters = {
+        focusManager.clearFocus()
+        filtersOpen = true
+    }
+    val showFlow: (ConnectionFlow) -> Unit = {
+        capturedDetail = it
+        detailId = it.record.id
+    }
+    val closeDetail = {
+        detailId = null
+        capturedDetail = null
+    }
     val back = {
         when {
-            detailId != null -> { detailId = null; capturedDetail = null }
+            detailId != null -> closeDetail()
             filtersOpen -> filtersOpen = false
-            query.selection != null -> {
-                focusManager.clearFocus()
-                onQuery(query.copy(selection = null))
-            }
+            query.selection != null -> changeQuery(query.copy(selection = null))
             else -> onBack()
         }
     }
@@ -145,67 +167,154 @@ fun ConnectionAnalyticsScreen(
             )
         },
     ) {
-        AnimatedContent(
-            targetState = state,
-            contentKey = { it.query.scopeKey },
-            modifier = Modifier.fillMaxSize().clipToBounds(),
-            transitionSpec = {
-                val enteringDetails = targetState.query.selection != null
-                if (enteringDetails == (initialState.query.selection != null)) {
-                    EnterTransition.None togetherWith ExitTransition.None
-                } else {
-                    val offset = if (enteringDetails) slideOffset else -slideOffset
-                    (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { offset }) togetherWith
-                        (fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { -offset })
-                }.using(null)
-            },
-            label = "connection analytics scope",
-        ) { page ->
-            val pageKey = page.query.scopeKey
-            val active = pageKey == scopeKey
-            positions.SaveableStateProvider(pageKey) {
-                AnalyticsList(
-                    state = page,
-                    active = active,
-                    iconCache = iconCache,
-                    onQuery = { if (active) onQuery(it) },
-                    onShowFilters = {
-                        if (active) {
-                            focusManager.clearFocus()
-                            filtersOpen = true
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            val wide = !television && maxWidth >= 720.dp
+            if (wide) {
+                val workspaceWidth = minOf(maxWidth, 1200.dp)
+                val groupWidth = (workspaceWidth * 0.39f).coerceIn(320.dp, 440.dp)
+                Row(
+                    modifier = Modifier.width(workspaceWidth).fillMaxHeight().testTag("analytics:workspace"),
+                    horizontalArrangement = Arrangement.spacedBy(YaxcTheme.spacing.sm),
+                ) {
+                    AnalyticsList(
+                        state = state,
+                        listState = positions.rememberPosition(query.grouping.rootScopeKey),
+                        iconCache = iconCache,
+                        onQuery = changeQuery,
+                        onShowFilters = showFilters,
+                        onShowFlow = showFlow,
+                        modifier = Modifier.width(groupWidth),
+                        isRoot = true,
+                    )
+                    if (query.selection == null) {
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxHeight().padding(YaxcTheme.spacing.md),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            YaxcCard(modifier = Modifier.widthIn(max = 440.dp).testTag("analytics:select-group")) {
+                                Text(
+                                    stringResource(R.string.ca_select_group),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = YaxcTheme.extendedColors.textMuted,
+                                )
+                            }
                         }
+                    } else {
+                        AnalyticsList(
+                            state = state,
+                            listState = positions.rememberPosition(scopeKey),
+                            iconCache = iconCache,
+                            onQuery = changeQuery,
+                            onShowFilters = showFilters,
+                            onShowFlow = showFlow,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            } else {
+                AnimatedContent(
+                    targetState = state,
+                    contentKey = { it.query.scopeKey },
+                    modifier = Modifier.fillMaxSize().clipToBounds(),
+                    transitionSpec = {
+                        val enteringDetails = targetState.query.selection != null
+                        if (enteringDetails == (initialState.query.selection != null)) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            val offset = if (enteringDetails) slideOffset else -slideOffset
+                            (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { offset }) togetherWith
+                                (fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { -offset })
+                        }.using(null)
                     },
-                    onShowFlow = { if (active) { capturedDetail = it; detailId = it.record.id } },
-                )
+                    label = "connection analytics scope",
+                ) { page ->
+                    val pageKey = page.query.scopeKey
+                    val active = pageKey == scopeKey
+                    AnalyticsList(
+                        state = page,
+                        listState = positions.rememberPosition(pageKey),
+                        iconCache = iconCache,
+                        onQuery = { if (active) changeQuery(it) },
+                        onShowFilters = { if (active) showFilters() },
+                        onShowFlow = { if (active) showFlow(it) },
+                        active = active,
+                    )
+                }
             }
+            if (detail != null) FlowDetail(detail, wide, closeDetail)
         }
     }
     if (filtersOpen && query.selection != null) {
         DetailFilters(state, onQuery) { filtersOpen = false }
     }
     if (historyOpen) HistoryDialog(state, onCaptureEnabled, onPersistence, onClearHistory) { historyOpen = false }
-    if (detail != null) FlowDetail(detail) { detailId = null; capturedDetail = null }
 }
 
+private val ConnectionGrouping.rootScopeKey: String get() = "$name:root"
+
 private val ConnectionAnalyticsQuery.scopeKey: String
-    get() = "${grouping.name}:${selection?.key ?: "root"}"
+    get() = selection?.let { "${grouping.name}:${it.key}" } ?: grouping.rootScopeKey
+
+// Only composed lists retain live state; inactive scopes keep their saved scroll anchors.
+private class AnalyticsListPositions(private val anchors: MutableMap<String, IntArray> = mutableMapOf()) {
+    private class Position(val state: LazyListState, var users: Int = 0)
+    private val active = mutableMapOf<String, Position>()
+
+    @Composable
+    fun rememberPosition(scopeKey: String): LazyListState {
+        val position = remember(this, scopeKey) {
+            active[scopeKey] ?: Position(
+                anchors[scopeKey]?.let { LazyListState(it[0], it[1]) } ?: LazyListState(),
+            )
+        }
+        DisposableEffect(this, scopeKey, position) {
+            active[scopeKey] = position
+            position.users++
+            onDispose {
+                if (--position.users == 0) {
+                    active.remove(scopeKey)
+                    anchors[scopeKey] = position.state.anchor()
+                }
+            }
+        }
+        return position.state
+    }
+
+    companion object {
+        val Saver = mapSaver<AnalyticsListPositions>(
+            save = { positions ->
+                positions.anchors.toMutableMap().apply {
+                    positions.active.forEach { (key, position) -> put(key, position.state.anchor()) }
+                }
+            },
+            restore = { saved -> AnalyticsListPositions(saved.mapValuesTo(mutableMapOf()) { it.value as IntArray }) },
+        )
+
+        private fun LazyListState.anchor(): IntArray = intArrayOf(firstVisibleItemIndex, firstVisibleItemScrollOffset)
+    }
+}
 
 @Composable
 private fun AnalyticsList(
     state: ConnectionAnalyticsState,
-    active: Boolean,
+    listState: LazyListState,
     iconCache: ConnectionIconCache,
     onQuery: (ConnectionAnalyticsQuery) -> Unit,
     onShowFilters: () -> Unit,
     onShowFlow: (ConnectionFlow) -> Unit,
+    modifier: Modifier = Modifier,
+    isRoot: Boolean = state.query.selection == null,
+    active: Boolean = true,
 ) {
     val query = state.query
-    val isRoot = query.selection == null
+    val masterWithSelection = isRoot && query.selection != null
+    val summaries = if (isRoot) state.overview.summaries else emptyList()
+    val flows = if (isRoot) emptyList() else state.flows
     val spacing = YaxcTheme.spacing
     LazyColumn(
-        state = rememberLazyListState(),
-        modifier = Modifier.fillMaxSize().navigationBarsPadding().then(
-            if (active) Modifier.testTag("analytics:list")
+        state = listState,
+        modifier = modifier.fillMaxSize().navigationBarsPadding().then(
+            if (active) Modifier.testTag(if (masterWithSelection) "analytics:groups" else "analytics:list")
             else Modifier.clearAndSetSemantics { hideFromAccessibility() },
         ),
         userScrollEnabled = active,
@@ -228,7 +337,7 @@ private fun AnalyticsList(
                             ConnectionGrouping.entries.forEach { group ->
                                 FilterChip(
                                     selected = query.grouping == group,
-                                    onClick = { onQuery(query.copy(grouping = group)) },
+                                    onClick = { if (group != query.grouping) onQuery(query.copy(grouping = group, selection = null)) },
                                     label = {
                                         Text(
                                             stringResource(
@@ -270,12 +379,14 @@ private fun AnalyticsList(
                                     )
                                 },
                                 label = { Text(stringResource(filterLabel(filter))) },
-                                modifier = Modifier.testTag("analytics:filter:${filter.name}"),
+                                modifier = Modifier.testTag(
+                                    if (masterWithSelection) "analytics:root-filter:${filter.name}" else "analytics:filter:${filter.name}",
+                                ),
                             )
                         }
                     }
                     YaxcDivider(modifier = Modifier.padding(vertical = spacing.xs))
-                    Totals(state.totals)
+                    Totals(if (isRoot) state.overview.totals else state.totals)
                     if (isRoot) {
                         Text(
                             stringResource(
@@ -307,7 +418,7 @@ private fun AnalyticsList(
                 }
             }
         }
-        if (state.summaries.isEmpty() && state.flows.isEmpty()) {
+        if (summaries.isEmpty() && flows.isEmpty()) {
             item(key = "empty", contentType = "empty") {
                 YaxcCard {
                     Text(
@@ -325,19 +436,22 @@ private fun AnalyticsList(
                 }
             }
         }
-        items(state.summaries, key = { it.key }, contentType = { "summary" }) { summary ->
-            SummaryRow(summary, iconCache) {
-                onQuery(
-                    ConnectionAnalyticsQuery(
-                        grouping = query.grouping,
-                        rootFilter = query.rootFilter,
-                        selection = summary.identity,
-                        filter = query.rootFilter,
-                    ),
-                )
+        items(summaries, key = { it.key }, contentType = { "summary" }) { summary ->
+            val selected = query.selection?.key == summary.identity.key
+            SummaryRow(summary, iconCache, selected.takeIf { masterWithSelection }) {
+                if (!selected) {
+                    onQuery(
+                        ConnectionAnalyticsQuery(
+                            grouping = query.grouping,
+                            rootFilter = query.rootFilter,
+                            selection = summary.identity,
+                            filter = query.rootFilter,
+                        ),
+                    )
+                }
             }
         }
-        items(state.flows, key = { it.key }, contentType = { "flow" }) { flow ->
+        items(flows, key = { it.key }, contentType = { "flow" }) { flow ->
             FlowRow(flow, query.grouping, iconCache) { onShowFlow(flow) }
         }
     }
@@ -560,10 +674,12 @@ private fun <T> Choice(
 }
 
 @Composable
-private fun SummaryRow(summary: ConnectionSummary, cache: ConnectionIconCache, onClick: () -> Unit) {
+private fun SummaryRow(summary: ConnectionSummary, cache: ConnectionIconCache, isSelected: Boolean?, onClick: () -> Unit) {
     YaxcCard(
         modifier = Modifier
             .yaxcClickable(shape = MaterialTheme.shapes.large, onClick = onClick)
+            .then(if (isSelected != null) Modifier.semantics { selected = isSelected } else Modifier)
+            .then(if (isSelected == true) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.large) else Modifier)
             .testTag(summary.key),
         contentPadding = YaxcTheme.paddings.card,
     ) {
@@ -816,7 +932,7 @@ private data class FlowDetailEntry(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FlowDetail(flow: ConnectionFlow, onDismiss: () -> Unit) {
+private fun FlowDetail(flow: ConnectionFlow, wide: Boolean, onDismiss: () -> Unit) {
     val record = flow.record
     val spacing = YaxcTheme.spacing
     val locale = LocalConfiguration.current.locales[0]
@@ -927,6 +1043,42 @@ private fun FlowDetail(flow: ConnectionFlow, onDismiss: () -> Unit) {
         if (!record.liveBytesExact) stringResource(R.string.connectionAnalyticsDeferred) else null,
     ).joinToString("\n\n")
     val clipboard = LocalClipboardManager.current
+    val copyButton: @Composable () -> Unit = {
+        TextButton(
+            onClick = { clipboard.setText(AnnotatedString(details)) },
+            modifier = Modifier.testTag("analytics:copy"),
+        ) { Text(stringResource(R.string.ca_copy)) }
+    }
+    val scroll = rememberScrollState()
+    val content: @Composable (Modifier) -> Unit = { modifier ->
+        Column(
+            modifier = modifier
+                .verticalScroll(scroll)
+                .padding(top = spacing.xs, bottom = spacing.xl)
+                .semantics(mergeDescendants = true) {}
+                .testTag("analytics:detail"),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
+        ) {
+            FlowDetailCard(entries = identityEntries)
+            FlowDetailCard(entries = routeEntries)
+            FlowDetailCard(entries = sessionEntries)
+        }
+    }
+    if (wide) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            modifier = Modifier.widthIn(max = 560.dp).testTag("analytics:detail-dialog"),
+            title = { Text(stringResource(R.string.ca_detail)) },
+            text = { content(Modifier.heightIn(max = 460.dp)) },
+            dismissButton = copyButton,
+            confirmButton = {
+                TextButton(onClick = onDismiss, modifier = Modifier.testTag("analytics:detail-done")) {
+                    Text(stringResource(R.string.ca_done))
+                }
+            },
+        )
+        return
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     ModalBottomSheet(
@@ -949,10 +1101,7 @@ private fun FlowDetail(flow: ConnectionFlow, onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(
-                    onClick = { clipboard.setText(AnnotatedString(details)) },
-                    modifier = Modifier.testTag("analytics:copy"),
-                ) { Text(stringResource(R.string.ca_copy)) }
+                copyButton()
                 TextButton(
                     onClick = {
                         scope.launch {
@@ -963,19 +1112,7 @@ private fun FlowDetail(flow: ConnectionFlow, onDismiss: () -> Unit) {
                     modifier = Modifier.testTag("analytics:detail-done"),
                 ) { Text(stringResource(R.string.ca_done)) }
             }
-            Column(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = spacing.xs, bottom = spacing.xl)
-                    .semantics(mergeDescendants = true) {}
-                    .testTag("analytics:detail"),
-                verticalArrangement = Arrangement.spacedBy(spacing.md),
-            ) {
-                FlowDetailCard(entries = identityEntries)
-                FlowDetailCard(entries = routeEntries)
-                FlowDetailCard(entries = sessionEntries)
-            }
+            content(Modifier.weight(1f, fill = false))
         }
     }
 }

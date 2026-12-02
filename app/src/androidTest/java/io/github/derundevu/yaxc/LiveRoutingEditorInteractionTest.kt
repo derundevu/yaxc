@@ -1,5 +1,6 @@
 package io.github.derundevu.yaxc
 
+import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
@@ -229,6 +230,10 @@ class LiveRoutingEditorInteractionTest {
             settings.liveRoutingPlan = previousPlan
             settings.transparentProxy = previousRoot
             settings.tun2socks = previousTun
+            // Wait for the async Settings writes before instrumentation can exit.
+            check(context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().commit()) {
+                "Could not flush the restored Live Routing test settings."
+            }
         }
     }
 }

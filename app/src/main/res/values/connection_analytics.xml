@@ -2,6 +2,7 @@
 <resources>
     <string name="ca_back">Back</string>
     <string name="ca_history">History</string>
+    <string name="ca_select_group">Select an app or config to see its connections.</string>
     <string name="ca_search">Domain, IP or port</string>
     <string name="ca_filters">Filters</string>
     <string name="ca_filters_count">Filters, applied: %1$d</string>

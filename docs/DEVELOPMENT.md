@@ -133,6 +133,18 @@ Long profile and detail titles wrap; only screens that previously clamped their 
 Keep system insets separate from visual spacing. `YaxcScaffold` applies the top and horizontal safe area once;
 full-height editors and scrolling forms handle their own bottom navigation and IME insets. Root pager lists
 reserve the same space as the floating top controls rather than duplicating an independent top gap.
+Tablet Connect chooses its pane arrangement after the side rail and safe insets are measured.
+Keep VPN status and the primary action on the right, the keyed profile list independently scrollable on the
+left, and share the list state across width changes. When the panes do not fit side by side, put the controls
+above the profile list; narrow phone-sized windows still use the compact shell.
+The tablet Routing workspace hosts the same Live, Apps, and Core editors as the standalone activities.
+Keep their drafts across tab switches, and poll Live Routing runtime status only while its editor is visible.
+Tablet Settings hosts Preferences and About beside the categories when both panes fit. The utility screens
+remain standalone destinations. In single-pane Settings, Back returns to the categories before Connect.
+The Visual profile editor gives metadata and outbound selection their own pane when at least 840 dp
+remain after horizontal safe insets. Keep both panes independently scrollable and use the same draft
+as the single-column form. Center the mode switcher over the shared tablet frame with equal side gutters.
+JSON fills that frame; keep navigation bars and the keyboard out of the editor viewport.
 On TV, center standalone screen bars and content in the shared 800 dp frame, with 48 dp horizontal and
 28 dp vertical safe margins. Keep system insets in addition to those margins. For modal actions, focus
 one enabled button on entry, preferring Cancel for destructive confirmations. Keep focus rings on the
@@ -239,10 +251,16 @@ or `./tools/android-emulator.sh adb tv shell input keyevent KEYCODE_DPAD_DOWN`. 
 the content as proof of remote-only navigation. On the tablet, use the rotate controls to check both
 orientations. UI Automator hierarchy dumps and `exec-out screencap -p` work on both targets.
 
-For adaptive UI smoke, open Connect in both tablet orientations, narrow the window back to the compact
-layout, and verify that the selected profile survives. On TV, select a profile, start and stop the isolated VPN,
-and move a Core Routing rule past an expanded neighbor using the D-pad. The moved rule should stay in view
-and keep focus on a usable arrow.
+For adaptive UI smoke, open Connect in both tablet orientations. Check that the VPN controls stay visible
+while profiles scroll side by side, then verify the controls are above the list when stacked. Narrow the
+display or window to the compact layout and check that the selected profile survives. On TV, select a profile,
+start and stop the isolated VPN, and move a Core Routing rule past an expanded neighbor using the D-pad.
+The moved rule should stay in view and keep focus on a usable arrow.
+On tablet, switch Routing subtabs with an unsaved draft, exercise the Apps filter and Core JSON mode, and
+verify that narrow Settings goes Back from Preferences to the categories before leaving the workspace.
+In the profile editor, edit one outbound of a synthetic multi-outbound draft, rotate or enter Android
+split-screen, and check that the active outbound and its unsaved fields survive. Switch through JSON
+and back; a malformed document must stay in JSON mode, with Undo still available after rotation.
 Check Connect with profiles on the left and connection controls on the right, and move between them using
 the D-pad. Core Routing and Apps Routing follow the same split on TV: every control, including Save and the
 import actions, keeps the left pane, while rules or apps fill the right pane. The two Apps Routing checkboxes
@@ -692,6 +710,9 @@ Captured names stay on each row; header labels cannot create duplicate keys or o
 Group links start a fresh detail query seeded from the root state filter. The filter sheet changes only the
 selected scope, and reset leaves search, state and sort untouched. The list transition keys by scope rather
 than live counters or filter values, and the saved scroll anchor remains separate for each scope.
+Wide non-TV analytics keeps the root group overview beside the selected scope and uses a centered flow
+dialog. Both panes use the same history snapshot; detail filters and timer updates do not rebuild unchanged
+group summaries. Compact and TV keep their drilldown and detail sheet.
 
 The service starts the IO reader only after actual native start, supplies final snapshots on stop, and marks external
 root capture unavailable. Runtime generations reject late polls; core reload cannot overwrite the final old snapshot.

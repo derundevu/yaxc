@@ -50,11 +50,13 @@ class CoreRoutingEditorViewModelTest : RoomTestSupport() {
         val target = editor.rules.first()
         editor.updateRule(target.copy(name = "Edited synthetic", portsText = "1,65535", sourcePortsText = "1024-2048", network = CoreRoutingTransport.Tcp, outboundTag = "edited"))
         editor.updateDomainStrategy("IPOnDemand")
+        val concurrentDns = """{"servers":["192.0.2.53"]}"""
+        database.configDao().update(database.configDao().get()!!.copy(dns = concurrentDns))
 
         assertTrue(editor.save())
 
         val stored = database.configDao().get()!!
-        assertEquals(original.copy(routing = stored.routing, routingMode = DatabaseConfig.Mode.Merge), stored)
+        assertEquals(original.copy(dns = concurrentDns, routing = stored.routing, routingMode = DatabaseConfig.Mode.Merge), stored)
         val json = JSONObject(stored.routing)
         assertEquals(listOf("first", "edited", "middle", "b", "fallback"), tags(json.getJSONArray("rules")))
         assertEquals("IPOnDemand", json.getString("domainStrategy"))

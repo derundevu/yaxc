@@ -13,3 +13,25 @@
 - **Preferences → Advanced → DNS** adds a **DNS Provider** preset picker (Cloudflare, Cloudflare Security, Google, Quad9, AdGuard, AdGuard Family, DNS.SB, OpenDNS, Yandex) that fills IPv4, IPv6, and encrypted DNS while keeping manual editing available.
 - Press and tap highlights on Settings cards, switches, dialog options, navigation cards, and Links cards now fill the entire row or card to its borders and rounded corners.
 - The **Settings** versions card now includes a **Source code on GitHub** button above open-source licenses.
+- The two selection controls in **Apps Routing** now share a single row.
+
+### Android TV and tablets
+
+- **Android TV** has a dedicated interface with larger text, top tabs, and clear focus outlines for remote navigation. **Connect** puts profiles on the left and connection controls on the right, and keeps the connection status visible when **START** takes focus.
+- On TV, **Core Routing** and **Apps Routing** put controls on the left and rules or apps on the right. App search opens the keyboard only when selected, and on-screen buttons let you reorder groups and rules with the remote.
+- TV subscription update reports open with **Close** focused and scroll with the remote. The source form keeps its action buttons visible above the TV keyboard.
+- **Tablet Connect** puts the independently scrolling profile list on the left and VPN status, the labeled connection button, and shortcuts on the right. When there isn't room for both panels, the controls sit above the list.
+- On tablets, **Routing** opens the Live, Apps, and Core editors in place. **Settings** keeps Preferences and About next to the category list on wide windows.
+- **Connection analytics** on wide tablet windows keeps groups visible beside their connections, search, and filters. Connection details open in a centered dialog.
+- On wide tablets, the **profile editor** keeps the name, group, and outbound list on the left and the selected outbound's fields on the right. The **Visual / JSON** switcher is centered above the editing area in both modes. Narrow windows use a single-column form.
+- On wide windows, the **global configuration editor** highlights the selected section in a list on the left and uses the rest of the window for JSON editing. Narrow windows and Android TV keep the tabs.
+- On wide windows, **Live Routing** opens selectors in centered dialogs instead of covering the whole screen. Long lists scroll without hiding the confirm button; narrow windows and Android TV keep the full-screen layout.
+
+### Device transfer and QR scanning
+
+- **Device transfer** uses a temporary QR code to pair two devices over an encrypted connection on the local network. Choose which profile groups, app settings, or routing to send. The receiver merges imported groups, and both devices show the result.
+- The QR scanner for subscriptions and device transfer now supports zoom with a reset option and tap-to-focus inside the frame.
+
+### Themes
+
+- Fixed hard-to-read text and controls in dark themes and clipped shadows on **Connect** in the **Light Slate** theme.

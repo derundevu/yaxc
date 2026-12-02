@@ -5,18 +5,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
-import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
-import io.github.derundevu.yaxc.presentation.main.MainScreenTestContent
-import io.github.derundevu.yaxc.presentation.main.MainUiState
 import io.github.derundevu.yaxc.testing.RegressionApplication
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -25,7 +17,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -86,26 +77,5 @@ class MintThemeContentColorTest {
                 assertTrue("Content color luminance must be light on $style", color.luminance() > 0.7f)
             }
         }
-    }
-
-    @Test
-    fun adaptiveRoutingAndSettingsTabsDisplayOnMintTheme() {
-        val app = RuntimeEnvironment.getApplication()
-        val routingLabel = app.getString(R.string.rootTabRouting)
-        val settingsLabel = app.getString(R.string.rootTabSettings)
-
-        compose.setContent {
-            YaxcTheme(style = YaxcThemeStyle.Mint) {
-                MainScreenTestContent(state = MainUiState(), onAction = {})
-            }
-        }
-
-        compose.onNodeWithTag("main:rail:routing").performClick()
-        compose.waitForIdle()
-        compose.onNode(isHeading() and hasText(routingLabel)).assertIsDisplayed()
-
-        compose.onNodeWithTag("main:rail:settings").performClick()
-        compose.waitForIdle()
-        compose.onNode(isHeading() and hasText(settingsLabel)).assertIsDisplayed()
     }
 }

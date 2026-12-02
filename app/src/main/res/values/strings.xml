@@ -487,6 +487,8 @@
     <string name="mainDrawerLead">Core tools, diagnostics and runtime management in one place.</string>
     <string name="mainStatusRunning">VPN is running</string>
     <string name="mainStatusStopped">VPN is stopped</string>
+    <string name="mainConnectVpn">Connect</string>
+    <string name="mainDisconnectVpn">Disconnect</string>
     <string name="mainAllSources">All sources</string>
     <string name="mainNoSourceSelected">No source selected</string>
     <string name="mainSelectedProfileLabel">Active profile</string>

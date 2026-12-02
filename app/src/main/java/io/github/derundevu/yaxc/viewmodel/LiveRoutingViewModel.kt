@@ -86,6 +86,7 @@ class LiveRoutingViewModel internal constructor(
     private var domainDrafts by mutableStateOf<Map<String, String>>(emptyMap())
     private var loadJob: Job? = null
     private var environmentJob: Job? = null
+    private var runtimePollJob: Job? = null
     private var environmentRevision = 0
 
     init {
@@ -118,7 +119,16 @@ class LiveRoutingViewModel internal constructor(
                 (inactive + visible).distinctBy { it.id }
             }.flowOn(ioDispatcher).collect { profiles = it }
         }
-        viewModelScope.launch {
+    }
+
+    internal fun setRuntimePolling(enabled: Boolean) {
+        if (!enabled) {
+            runtimePollJob?.cancel()
+            runtimePollJob = null
+            return
+        }
+        if (runtimePollJob?.isActive == true) return
+        runtimePollJob = viewModelScope.launch {
             while (currentCoroutineContext().isActive) {
                 try {
                     runtimeStatus = withContext(ioDispatcher) {

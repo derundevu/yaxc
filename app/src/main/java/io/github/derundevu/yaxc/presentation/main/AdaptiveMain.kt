@@ -7,7 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,10 +30,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.AltRoute
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.ToggleOn
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +58,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -61,12 +70,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import io.github.derundevu.yaxc.R
+import io.github.derundevu.yaxc.dto.SubscriptionMetadata
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionLabel
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcAdaptivePanes
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenu
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenuItem
-import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcClickable
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogInitialFocus
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
@@ -219,149 +231,253 @@ internal fun AdaptiveMain(
 }
 
 @Composable
-internal fun AdaptiveProfileHeading(
-    isTv: Boolean,
-    focus: MainTvFocus?,
+internal fun AdaptiveConnect(
+    isRunning: Boolean,
+    isBlocked: Boolean,
+    liveRoutingSelected: Boolean,
+    selectedSourceName: String,
+    selectedSourceMetadata: SubscriptionMetadata?,
+    selectedSourceLastRefreshedAt: Long?,
+    selectedProfileName: String,
+    pingState: MainPingState,
+    onOpenConnectionAnalytics: () -> Unit,
+    onRefresh: () -> Unit,
+    onAction: (MainAction) -> Unit,
+    profiles: @Composable () -> Unit,
+) {
+    val spacing = YaxcTheme.spacing
+    YaxcAdaptivePanes(
+        primaryMinWidth = 304.dp,
+        primaryMaxWidth = 408.dp,
+        secondaryMinWidth = 368.dp,
+        maxContentWidth = 1120.dp,
+        maxStackedWidth = 680.dp,
+        gap = spacing.lg,
+        primaryAtEnd = true,
+        primary = { sideBySide ->
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = spacing.md, vertical = spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+            ) {
+                if (sideBySide) {
+                    Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                        AdaptiveConnectHeading(stringResource(R.string.rootTabConnect))
+                    }
+                }
+                AdaptiveConnectionPanel(
+                    isRunning = isRunning,
+                    isBlocked = isBlocked,
+                    liveRoutingSelected = liveRoutingSelected,
+                    selectedSourceName = selectedSourceName,
+                    selectedSourceMetadata = selectedSourceMetadata,
+                    selectedSourceLastRefreshedAt = selectedSourceLastRefreshedAt,
+                    selectedProfileName = selectedProfileName,
+                    pingState = pingState,
+                    sideBySide = sideBySide,
+                    onOpenConnectionAnalytics = onOpenConnectionAnalytics,
+                    onRefresh = onRefresh,
+                    onAction = onAction,
+                )
+            }
+        },
+        secondary = {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.md).padding(top = spacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AdaptiveConnectHeading(stringResource(R.string.mainProfilesTitle), Modifier.weight(1f))
+                    MainAddActionButton(
+                        isTv = false,
+                        showDeviceTransfer = true,
+                        onAction = onAction,
+                        modifier = Modifier.testTag("main:adaptive:add"),
+                        showLabel = true,
+                    )
+                }
+                profiles()
+            }
+        },
+    )
+}
+
+@Composable
+private fun AdaptiveConnectHeading(title: String, modifier: Modifier = Modifier) {
+    Text(
+        text = title,
+        color = MaterialTheme.colorScheme.onBackground,
+        style = MaterialTheme.typography.headlineSmall,
+        modifier = modifier.semantics { heading() },
+    )
+}
+
+@Composable
+private fun AdaptiveConnectionPanel(
+    isRunning: Boolean,
+    isBlocked: Boolean,
+    liveRoutingSelected: Boolean,
+    selectedSourceName: String,
+    selectedSourceMetadata: SubscriptionMetadata?,
+    selectedSourceLastRefreshedAt: Long?,
+    selectedProfileName: String,
+    pingState: MainPingState,
+    sideBySide: Boolean,
+    onOpenConnectionAnalytics: () -> Unit,
+    onRefresh: () -> Unit,
     onAction: (MainAction) -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = YaxcTheme.spacing.md),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val spacing = YaxcTheme.spacing
+    val accent = when {
+        isBlocked -> MaterialTheme.colorScheme.error
+        isRunning -> YaxcTheme.extendedColors.success
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val quickActionsLabel = stringResource(R.string.mainQuickActions)
+    var quickActionsExpanded by remember { mutableStateOf(false) }
+
+    YaxcGlassPanel(
+        contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 10.dp),
+        accentColor = accent,
+        borderColor = accent.copy(alpha = if (isBlocked || isRunning) 0.44f else 0.22f),
+        shadowElevation = 8.dp,
     ) {
-        Text(
-            text = stringResource(R.string.mainProfilesTitle),
-            color = MaterialTheme.colorScheme.onBackground,
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        MainAddActionButton(
-            isTv = isTv,
-            showDeviceTransfer = true,
-            onAction = onAction,
-            modifier = if (focus == null) {
-                Modifier.testTag("main:adaptive:add")
-            } else {
-                Modifier
-                    .testTag("main:adaptive:add")
-                    .focusRequester(focus.add)
-                    .focusProperties { start = focus.connect }
-            },
-        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val inline = !sideBySide && maxWidth >= 400.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                Modifier.size(8.dp).background(
+                                    if (isRunning || isBlocked) accent else YaxcTheme.extendedColors.textMuted,
+                                    CircleShape,
+                                ),
+                            )
+                            Text(
+                                text = stringResource(
+                                    when {
+                                        isBlocked -> R.string.killSwitchBlocked
+                                        isRunning -> R.string.mainStatusRunning
+                                        else -> R.string.mainStatusStopped
+                                    },
+                                ),
+                                modifier = Modifier.weight(1f, fill = false)
+                                    .testTag(if (isBlocked) "main:kill-switch-blocked" else "main:adaptive:status"),
+                                style = if (sideBySide) MaterialTheme.typography.titleLarge
+                                    else MaterialTheme.typography.titleMedium,
+                                color = if (isBlocked) accent else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Text(
+                            text = selectedProfileName.ifBlank { stringResource(R.string.mainNoSelectedProfile) },
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (selectedSourceName.isNotBlank() && selectedSourceName != selectedProfileName) {
+                            Text(
+                                text = selectedSourceName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = YaxcTheme.extendedColors.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (inline) AdaptiveVpnAction(isRunning, onAction)
+                }
+                if (!inline) AdaptiveVpnAction(isRunning, onAction, Modifier.fillMaxWidth())
+                if (isBlocked) {
+                    TextButton(
+                        onClick = { onAction(MainAction.ReconnectVpnClicked) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.connectionRetry)) }
+                }
+
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    TextButton(
+                        onClick = {
+                            onAction(if (liveRoutingSelected) MainAction.OpenLiveRoutingClicked else MainAction.PingClicked)
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("main:connection-ping"),
+                    ) {
+                        YaxcActionLabel(
+                            if (liveRoutingSelected) Icons.AutoMirrored.Outlined.AltRoute else Icons.Outlined.Speed,
+                            stringResource(if (liveRoutingSelected) R.string.liveRouting else R.string.mainQuickActionPing),
+                        )
+                        if (!liveRoutingSelected && pingState != MainPingState.Idle) {
+                            PingStateBadge(pingState, Modifier.padding(start = spacing.xs))
+                        }
+                    }
+                    TextButton(
+                        onClick = { onAction(MainAction.OpenConnectionInfoClicked) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { YaxcActionLabel(Icons.Outlined.Info, stringResource(R.string.mainConnectionInfo)) }
+                    TextButton(
+                        onClick = onOpenConnectionAnalytics,
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("main:connection-analytics"),
+                    ) { YaxcActionLabel(Icons.Outlined.Analytics, stringResource(R.string.connectionAnalyticsTitle)) }
+                    Box {
+                        IconButton(
+                            onClick = { quickActionsExpanded = true },
+                            modifier = Modifier.size(48.dp),
+                        ) { Icon(Icons.Outlined.MoreVert, contentDescription = quickActionsLabel) }
+                        MainActionMenu(quickActionsLabel, false, quickActionsExpanded, { quickActionsExpanded = false }) {
+                            listOf(
+                                mainMenuAction(R.string.mainBatchPingAction) { onAction(MainAction.PingAllProfilesClicked) },
+                                mainMenuAction(R.string.refreshLinks, onRefresh),
+                            )
+                        }
+                    }
+                }
+
+                val subscriptionSummary = subscriptionCardSummary(selectedSourceMetadata, selectedSourceLastRefreshedAt)
+                if (subscriptionSummary != null) {
+                    YaxcDivider()
+                    Text(
+                        text = subscriptionSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = YaxcTheme.extendedColors.textMuted,
+                    )
+                    selectedSourceMetadata?.let { metadata ->
+                        SubscriptionTraffic(metadata)
+                        metadata.announce?.takeIf { it.isNotBlank() }?.let { announce ->
+                            Text(
+                                text = announce,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("main:subscription-announce"),
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-internal fun AdaptiveConnectionControls(
-    isRunning: Boolean,
-    isBlocked: Boolean,
-    selectedProfileName: String,
-    isTv: Boolean,
-    focus: MainTvFocus?,
-    actions: @Composable () -> List<MainMenuAction>,
-    onAction: (MainAction) -> Unit,
-    modifier: Modifier = Modifier,
-    connectionCard: @Composable () -> Unit,
-) {
-    val quickActionsLabel = stringResource(R.string.mainQuickActions)
-    var quickActionsExpanded by remember { mutableStateOf(false) }
-
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 492.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                // Leave headroom for FloatingConnectButton and card elevation inside the scroll clip.
-                .padding(horizontal = 24.dp, vertical = 40.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            connectionCard()
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    MainFloatingSurface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 64.dp)
-                            .then(if (focus == null) Modifier else Modifier.focusProperties { start = focus.rail })
-                            .yaxcClickable(shape = YaxcTheme.shapes.pill) { quickActionsExpanded = true },
-                        shape = YaxcTheme.shapes.pill,
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        when {
-                                            isBlocked -> R.string.killSwitchBlocked
-                                            isRunning -> R.string.mainStatusRunning
-                                            else -> R.string.mainStatusStopped
-                                        },
-                                    ),
-                                    color = if (isBlocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = selectedProfileName.ifBlank { quickActionsLabel },
-                                    color = YaxcTheme.extendedColors.textMuted,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Outlined.MoreVert,
-                                contentDescription = quickActionsLabel,
-                                tint = yaxcSoftOnSurface(darkAlpha = 0.76f, lightAlpha = 0.74f),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-
-                    MainActionMenu(
-                        title = quickActionsLabel,
-                        isTv = isTv,
-                        expanded = quickActionsExpanded,
-                        onDismiss = { quickActionsExpanded = false },
-                        actions = actions,
-                    )
-                }
-
-                FloatingConnectButton(
-                    isRunning = isRunning,
-                    isBlocked = isBlocked,
-                    onClick = { onAction(MainAction.ToggleVpnClicked) },
-                    size = if (isTv) 72.dp else 64.dp,
-                    iconSize = if (isTv) 30.dp else 26.dp,
-                    modifier = Modifier
-                        .testTag("main:adaptive:connect")
-                        .then(
-                            if (focus == null) {
-                                Modifier
-                            } else {
-                                Modifier
-                                    .focusRequester(focus.connect)
-                                    .focusProperties { end = focus.add }
-                            },
-                        ),
-                )
-            }
-        }
+private fun AdaptiveVpnAction(isRunning: Boolean, onAction: (MainAction) -> Unit, modifier: Modifier = Modifier) {
+    Button(
+        onClick = { onAction(MainAction.ToggleVpnClicked) },
+        modifier = modifier.heightIn(min = 48.dp).testTag("main:adaptive:connect"),
+    ) {
+        YaxcActionLabel(
+            Icons.Outlined.PowerSettingsNew,
+            stringResource(if (isRunning) R.string.mainDisconnectVpn else R.string.mainConnectVpn),
+        )
     }
 }
 
