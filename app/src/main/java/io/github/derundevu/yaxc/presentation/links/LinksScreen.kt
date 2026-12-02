@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -78,11 +79,13 @@ fun LinksScreen(
             )
         },
     ) {
+        val itemWidth = Modifier.widthIn(max = 760.dp).fillMaxWidth()
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .navigationBarsPadding()
                 .testTag("links:list"),
+            horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(
                 start = spacing.md,
                 end = spacing.md,
@@ -96,13 +99,13 @@ fun LinksScreen(
                     text = stringResource(R.string.linksScreenLead),
                     style = MaterialTheme.typography.bodyLarge,
                     color = YaxcTheme.extendedColors.textMuted,
-                    modifier = Modifier.padding(bottom = spacing.xs),
+                    modifier = itemWidth.padding(bottom = spacing.xs),
                 )
             }
 
             if (links.isEmpty()) {
                 item(key = "empty") {
-                    EmptyLinksCard()
+                    EmptyLinksCard(modifier = itemWidth)
                 }
             } else {
                 items(
@@ -111,6 +114,7 @@ fun LinksScreen(
                 ) { link ->
                     LinkRow(
                         link = link,
+                        modifier = itemWidth,
                         onEdit = { onEditLink(link) },
                         onDelete = { onDeleteLink(link) },
                     )
@@ -121,12 +125,12 @@ fun LinksScreen(
 }
 
 @Composable
-private fun EmptyLinksCard() {
+private fun EmptyLinksCard(modifier: Modifier = Modifier) {
     YaxcGlassPanel(
         shape = MaterialTheme.shapes.large,
         contentPadding = YaxcTheme.paddings.section,
         shadowElevation = 8.dp,
-        modifier = Modifier.testTag("links:empty"),
+        modifier = modifier.testTag("links:empty"),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -170,6 +174,7 @@ private fun EmptyLinksCard() {
 @Composable
 private fun LinkRow(
     link: Link,
+    modifier: Modifier = Modifier,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -179,7 +184,7 @@ private fun LinkRow(
     val subtitle = buildLinkSubtitle(link)
 
     YaxcGlassPanel(
-        modifier = Modifier.testTag("links:item:${link.id}"),
+        modifier = modifier.testTag("links:item:${link.id}"),
         shape = MaterialTheme.shapes.large,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
         accentColor = if (link.isActive) {

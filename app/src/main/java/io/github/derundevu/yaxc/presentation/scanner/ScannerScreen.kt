@@ -42,12 +42,11 @@ import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 
-// These are requested camera indices, not magnification values. The library clamps them
+// Button and pinch zoom adjust requested camera indices; the library clamps them
 // to the camera's range, which is not exposed by its public API.
-internal enum class ScannerZoom(@StringRes val label: Int, val index: Int) {
-    Default(R.string.scannerZoomReset, 0),
-    Closer(R.string.scannerZoomCloser, 8),
-    More(R.string.scannerZoomMore, 16),
+internal enum class ScannerZoom(@StringRes val label: Int) {
+    Less(R.string.scannerZoomLess),
+    More(R.string.scannerZoomMore),
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -58,6 +57,8 @@ internal fun ScannerScreen(
     onBack: () -> Unit,
     onZoomRequested: (ScannerZoom) -> Unit,
     onScannerViewReady: (CodeScannerView) -> Unit,
+    canZoomOut: Boolean = true,
+    canZoomIn: Boolean = true,
 ) {
     val spacing = YaxcTheme.spacing
 
@@ -77,14 +78,15 @@ internal fun ScannerScreen(
         ) {
             val sideBySide = maxWidth > maxHeight && maxWidth >= 480.dp
             val viewportSize = if (sideBySide) {
-                minOf(maxHeight, (maxWidth - spacing.lg) * 0.55f, 480.dp)
+                minOf(maxHeight, (maxWidth - spacing.lg) * 0.48f, 480.dp)
             } else {
-                minOf(maxWidth, 480.dp)
+                minOf(maxWidth, maxHeight * 0.48f, 480.dp)
+                    .coerceAtLeast(minOf(maxWidth, 160.dp))
             }
             val instructionsWidth = if (sideBySide) {
-                maxWidth - viewportSize - spacing.lg
+                minOf(maxWidth - viewportSize - spacing.lg, 420.dp)
             } else {
-                viewportSize
+                minOf(maxWidth, 480.dp)
             }
             val textAlign = if (sideBySide) TextAlign.Start else TextAlign.Center
 
@@ -107,6 +109,8 @@ internal fun ScannerScreen(
                 ) {
                     ScannerZoomControls(
                         centered = !sideBySide,
+                        canZoomOut = canZoomOut,
+                        canZoomIn = canZoomIn,
                         onZoomRequested = onZoomRequested,
                     )
                     Text(
@@ -131,7 +135,12 @@ internal fun ScannerScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ScannerZoomControls(centered: Boolean, onZoomRequested: (ScannerZoom) -> Unit) {
+private fun ScannerZoomControls(
+    centered: Boolean,
+    canZoomOut: Boolean,
+    canZoomIn: Boolean,
+    onZoomRequested: (ScannerZoom) -> Unit,
+) {
     val textAlign = if (centered) TextAlign.Center else TextAlign.Start
     Text(
         text = stringResource(R.string.scannerZoom),
@@ -147,7 +156,14 @@ private fun ScannerZoomControls(centered: Boolean, onZoomRequested: (ScannerZoom
         ),
     ) {
         for (zoom in ScannerZoom.entries) {
-            OutlinedButton(onClick = { onZoomRequested(zoom) }) {
+            val enabled = when (zoom) {
+                ScannerZoom.Less -> canZoomOut
+                ScannerZoom.More -> canZoomIn
+            }
+            OutlinedButton(
+                onClick = { onZoomRequested(zoom) },
+                enabled = enabled,
+            ) {
                 Text(stringResource(zoom.label))
             }
         }
@@ -191,7 +207,7 @@ private fun ScannerViewport(
                 isAutoFocusButtonVisible = false
                 setFrameAspectRatio(1f, 1f)
                 frameSize = 0.66f
-                frameVerticalBias = 0.6f
+                frameVerticalBias = 0.5f
             }.also(onScannerViewReady)
         },
         update = { view -> view.frameColor = frameColor },

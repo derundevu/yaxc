@@ -1,10 +1,12 @@
 package io.github.derundevu.yaxc.presentation.links
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.database.Link
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
@@ -99,5 +101,34 @@ class LinksScreenTest {
 
         assertEquals(listOf(1L, 2L), edited)
         assertEquals(listOf(1L), deleted)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun tabletBoundsLinksCardWidthInsteadOfStretchingFullScreen() {
+        val subscription = Link(
+            id = 1L,
+            name = "Provider Alpha",
+            address = "https://sub.example.invalid/feed",
+            type = Link.Type.Subscription,
+            isActive = true,
+        )
+        compose.setContent {
+            YaxcTheme(YaxcThemeStyle.LightSlate) {
+                LinksScreen(
+                    links = listOf(subscription),
+                    onBack = {},
+                    onRefresh = {},
+                    onNewLink = {},
+                    onEditLink = {},
+                    onDeleteLink = {},
+                )
+            }
+        }
+
+        val cardBounds = compose.onNodeWithTag("links:item:1").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val width = cardBounds.right - cardBounds.left
+        assertTrue("Expected Links card width <= 760dp on tablet, was $width", width <= 761.dp)
+        assertTrue("Expected card centered with side margins on 1280dp screen", cardBounds.left > 100.dp)
     }
 }

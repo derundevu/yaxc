@@ -33,10 +33,12 @@ class LinksActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableYaxcEdgeToEdge()
         managerLaunched = savedInstanceState?.getBoolean("manager_launched") ?: false
 
         setContent {
             YaxcAppTheme(feedback = feedback) {
+                YaxcSystemBarAppearance()
                 LinksScreen(
                     links = links,
                     onBack = ::finish,

@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestPermissi
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
@@ -27,15 +28,21 @@ import io.github.derundevu.yaxc.presentation.designsystem.YaxcAppTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKind
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcFeedbackState
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
+import io.github.derundevu.yaxc.presentation.scanner.MAX_SCANNER_ZOOM
 import io.github.derundevu.yaxc.presentation.scanner.ScannerScreen
 import io.github.derundevu.yaxc.presentation.scanner.ScannerZoom
-import io.github.derundevu.yaxc.presentation.scanner.onScannerTap
+import io.github.derundevu.yaxc.presentation.scanner.nextButtonZoom
+import io.github.derundevu.yaxc.presentation.scanner.nextPinchZoom
+import io.github.derundevu.yaxc.presentation.scanner.onScannerGestures
 
 class ScannerActivity : AppCompatActivity() {
 
     private val feedback = YaxcFeedbackState()
     private var cameraError by mutableStateOf<String?>(null)
     private var codeScanner: CodeScanner? = null
+    private var currentZoom = 0f
+    private var zoomIndex by mutableIntStateOf(0)
+    private var pinchErrorShown = false
     private var resumePeriodicFocus = false
     private val restoreFocus = Runnable { restorePeriodicFocus() }
     private val cameraPermission = registerForActivityResult(RequestPermission()) { granted ->
@@ -48,6 +55,7 @@ class ScannerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableYaxcEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         cameraError = savedInstanceState?.getString(STATE_CAMERA_ERROR)
         val transferring = intent.getBooleanExtra(EXTRA_DEVICE_TRANSFER, false)
@@ -55,12 +63,15 @@ class ScannerActivity : AppCompatActivity() {
 
         setContent {
             YaxcAppTheme(feedback = feedback) {
+                YaxcSystemBarAppearance()
                 ScannerScreen(
                     title = title,
                     lead = if (transferring) R.string.deviceTransferScanHelp else R.string.scannerScreenLead,
                     onBack = ::finish,
                     onZoomRequested = ::requestZoom,
                     onScannerViewReady = ::setupScanner,
+                    canZoomOut = zoomIndex > 0,
+                    canZoomIn = zoomIndex < MAX_SCANNER_ZOOM,
                 )
                 cameraError?.let { message ->
                     YaxcMessageDialog(
@@ -110,16 +121,47 @@ class ScannerActivity : AppCompatActivity() {
             }
         }
 
-        scannerView.onScannerTap { tap -> focusAt(scannerView, tap) }
+        scannerView.onScannerGestures(
+            onTap = { tap -> focusAt(scannerView, tap) },
+            onScaleStart = { pinchErrorShown = false },
+            onScale = ::handlePinchScale,
+        )
         startScannerPreview()
     }
 
     private fun requestZoom(zoom: ScannerZoom) {
+        val target = nextButtonZoom(currentZoom, zoom)
+        val targetIndex = kotlin.math.round(target).toInt()
+        if (applyZoom(targetIndex, reportError = true)) {
+            currentZoom = target
+            zoomIndex = targetIndex
+        }
+    }
+
+    private fun handlePinchScale(scaleFactor: Float) {
         if (!canUseCamera()) return
-        try {
-            codeScanner?.zoom = zoom.index
+        val updated = nextPinchZoom(currentZoom, scaleFactor)
+        val targetIndex = kotlin.math.round(updated).toInt()
+        if (applyZoom(targetIndex, reportError = !pinchErrorShown)) {
+            currentZoom = updated
+            zoomIndex = targetIndex
+        } else {
+            pinchErrorShown = true
+        }
+    }
+
+    private fun applyZoom(zoomIndex: Int, reportError: Boolean): Boolean {
+        if (!canUseCamera()) return false
+        val scanner = codeScanner ?: return false
+        if (scanner.zoom == zoomIndex) return true
+        return try {
+            scanner.zoom = zoomIndex
+            true
         } catch (_: RuntimeException) {
-            feedback.show(getString(R.string.scannerZoomError), FeedbackKind.Warning)
+            if (reportError) {
+                feedback.show(getString(R.string.scannerZoomError), FeedbackKind.Warning)
+            }
+            false
         }
     }
 

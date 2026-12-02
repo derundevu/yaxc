@@ -17,13 +17,14 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -171,16 +172,12 @@ class LinkFormFragment : DialogFragment() {
 
     override fun onStart() {
         super.onStart()
-        val television = (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
-            Configuration.UI_MODE_TYPE_TELEVISION
         dialog?.window?.apply {
-            if (television) {
-                WindowCompat.setDecorFitsSystemWindows(this, false)
-                setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-            }
+            WindowCompat.setDecorFitsSystemWindows(this, false)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             setLayout(
                 WindowManager.LayoutParams.MATCH_PARENT,
-                if (television) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
             )
         }
     }
@@ -241,7 +238,7 @@ class LinkFormFragment : DialogFragment() {
             }
         }
 
-        var sourceMode by rememberSaveable { mutableStateOf(initialMode) }
+        var sourceMode by rememberSaveable(link.id) { mutableStateOf(initialMode) }
         var name by rememberSaveable(link.id) { mutableStateOf(link.name) }
         var address by rememberSaveable(link.id) { mutableStateOf(link.address) }
         var userAgent by rememberSaveable(link.id) { mutableStateOf(link.userAgent.orEmpty()) }
@@ -252,15 +249,15 @@ class LinkFormFragment : DialogFragment() {
         var refreshInterval by rememberSaveable(link.id) {
             mutableStateOf(link.refreshIntervalMinutes?.toString().orEmpty())
         }
-        var refreshIntervalError by rememberSaveable { mutableStateOf<String?>(null) }
-        var addressError by rememberSaveable { mutableStateOf<String?>(null) }
-        var pendingHttpDraft by rememberSaveable { mutableStateOf<UpdatedLinkForm?>(null) }
-        val addressBringIntoView = if (television) remember { BringIntoViewRequester() } else null
-        val intervalBringIntoView = if (television) remember { BringIntoViewRequester() } else null
+        var refreshIntervalError by rememberSaveable(link.id) { mutableStateOf<String?>(null) }
+        var addressError by rememberSaveable(link.id) { mutableStateOf<String?>(null) }
+        var pendingHttpDraft by rememberSaveable(link.id) { mutableStateOf<UpdatedLinkForm?>(null) }
+        val addressBringIntoView = remember { BringIntoViewRequester() }
+        val intervalBringIntoView = remember { BringIntoViewRequester() }
         LaunchedEffect(addressError, refreshIntervalError) {
             when {
-                addressError != null -> addressBringIntoView?.bringIntoView()
-                refreshIntervalError != null -> intervalBringIntoView?.bringIntoView()
+                addressError != null -> addressBringIntoView.bringIntoView()
+                refreshIntervalError != null -> intervalBringIntoView.bringIntoView()
             }
         }
 
@@ -303,19 +300,19 @@ class LinkFormFragment : DialogFragment() {
 
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .then(if (television) Modifier.fillMaxHeight() else Modifier)
+                .fillMaxSize()
+                .systemBarsPadding()
+                .displayCutoutPadding()
+                .imePadding()
                 .padding(
                     horizontal = if (television) YaxcTvHorizontalMargin else 16.dp,
                     vertical = if (television) YaxcTvVerticalMargin else 12.dp,
                 )
-                .padding(bottom = floatingKeyboardClearance)
-                .imePadding()
-                .navigationBarsPadding(),
+                .padding(bottom = floatingKeyboardClearance),
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                modifier = Modifier.widthIn(max = if (television) 560.dp else 760.dp).fillMaxWidth(),
+                modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().testTag("source:dialog"),
                 shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.985f),
                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -326,7 +323,7 @@ class LinkFormFragment : DialogFragment() {
                     color = YaxcTheme.extendedColors.cardBorder.copy(alpha = 0.88f),
                 ),
             ) {
-                LinkFormLayout(television, fields = {
+                LinkFormLayout(fields = {
                     Text(
                         text = if (link.id == 0L) {
                             textResource(R.string.newSource)
@@ -400,7 +397,7 @@ class LinkFormFragment : DialogFragment() {
                         value = name,
                         onValueChange = { name = it },
                         enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().then(fieldNavigation),
+                        modifier = Modifier.fillMaxWidth().testTag("source:name").then(fieldNavigation),
                         label = { Text(text = textResource(R.string.linkName)) },
                         singleLine = true,
                     )
@@ -415,7 +412,7 @@ class LinkFormFragment : DialogFragment() {
                             enabled = !busy,
                             isError = addressError != null,
                             modifier = Modifier.fillMaxWidth().testTag("source:address")
-                                .then(addressBringIntoView?.let { Modifier.bringIntoViewRequester(it) } ?: Modifier)
+                                .bringIntoViewRequester(addressBringIntoView)
                                 .then(fieldNavigation),
                             label = { Text(text = textResource(R.string.linkAddress)) },
                             supportingText = {
@@ -435,7 +432,7 @@ class LinkFormFragment : DialogFragment() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("source:refresh-interval")
-                                .then(intervalBringIntoView?.let { Modifier.bringIntoViewRequester(it) } ?: Modifier)
+                                .bringIntoViewRequester(intervalBringIntoView)
                                 .then(fieldNavigation),
                             label = { Text(text = refreshIntervalLabel) },
                             supportingText = {
@@ -456,7 +453,7 @@ class LinkFormFragment : DialogFragment() {
                             value = userAgent,
                             onValueChange = { userAgent = it },
                             enabled = !busy,
-                            modifier = Modifier.fillMaxWidth().then(fieldNavigation),
+                            modifier = Modifier.fillMaxWidth().testTag("source:user-agent").then(fieldNavigation),
                             label = { Text(text = textResource(R.string.linkUserAgent)) },
                             supportingText = {
                                 Text(text = textResource(R.string.sourceUserAgentLead))
@@ -467,7 +464,7 @@ class LinkFormFragment : DialogFragment() {
                         OutlinedTextField(
                             value = xHwid,
                             onValueChange = { xHwid = it },
-                            modifier = Modifier.fillMaxWidth().then(fieldNavigation),
+                            modifier = Modifier.fillMaxWidth().testTag("source:x-hwid").then(fieldNavigation),
                             enabled = !busy,
                             label = { Text(text = textResource(R.string.linkXHwid)) },
                             supportingText = {
@@ -480,7 +477,7 @@ class LinkFormFragment : DialogFragment() {
                             value = customHeaders,
                             onValueChange = { customHeaders = it },
                             enabled = !busy,
-                            modifier = Modifier.fillMaxWidth().then(fieldNavigation),
+                            modifier = Modifier.fillMaxWidth().testTag("source:custom-headers").then(fieldNavigation),
                             label = { Text(text = textResource(R.string.linkCustomHeaders)) },
                             supportingText = {
                                 Text(text = textResource(R.string.sourceHeadersLead))
@@ -610,7 +607,6 @@ class LinkFormFragment : DialogFragment() {
 
     @Composable
     private fun LinkFormLayout(
-        television: Boolean,
         fields: @Composable ColumnScope.() -> Unit,
         actions: @Composable () -> Unit,
     ) {
@@ -618,12 +614,11 @@ class LinkFormFragment : DialogFragment() {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 16.dp)
-                .then(if (television) Modifier else Modifier.verticalScroll(scrollState)),
+                .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column(
-                modifier = if (television) Modifier.weight(1f, fill = false).verticalScroll(scrollState) else Modifier,
+                modifier = Modifier.weight(1f, fill = false).verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 content = fields,
             )

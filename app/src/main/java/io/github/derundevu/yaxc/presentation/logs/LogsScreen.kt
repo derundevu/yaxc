@@ -4,7 +4,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -82,7 +84,7 @@ private data class LogsFilterKey(
     val clearGeneration: Long,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun LogsScreen(
     state: LogsUiState,
@@ -246,69 +248,124 @@ fun LogsScreen(
                 .padding(horizontal = spacing.md),
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
-            OutlinedTextField(
-                value = queryDraft,
-                onValueChange = updateQuery,
-                modifier = Modifier.fillMaxWidth().testTag("logs_search"),
-                label = { Text(stringResource(R.string.logsSearch)) },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (queryDraft.isNotEmpty()) {
-                        IconButton(onClick = { updateQuery("") }) {
-                            Icon(Icons.Outlined.Close, stringResource(R.string.logsClearSearch))
+            val searchField: @Composable (Modifier) -> Unit = { searchModifier ->
+                OutlinedTextField(
+                    value = queryDraft,
+                    onValueChange = updateQuery,
+                    modifier = searchModifier.testTag("logs_search"),
+                    label = { Text(stringResource(R.string.logsSearch)) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (queryDraft.isNotEmpty()) {
+                            IconButton(onClick = { updateQuery("") }) {
+                                Icon(Icons.Outlined.Close, stringResource(R.string.logsClearSearch))
+                            }
                         }
+                    },
+                    singleLine = true,
+                )
+            }
+            val filterControls: @Composable () -> Unit = {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LogsFilterMenu(
+                        label = stringResource(R.string.logsLevelFilter, state.selectedLevels.size, LogLevel.entries.size),
+                        values = LogLevel.entries,
+                        selection = state.selectedLevels,
+                        valueLabel = { levelLabel(it) },
+                        tag = "logs_level",
+                        onToggle = onToggleLevel,
+                        onSelectAll = onSelectAllLevels,
+                    )
+                    LogsFilterMenu(
+                        label = stringResource(R.string.logsSourceFilter, state.selectedSources.size, LogSource.entries.size),
+                        values = LogSource.entries,
+                        selection = state.selectedSources,
+                        valueLabel = { sourceLabel(it) },
+                        tag = "logs_source",
+                        onToggle = onToggleSource,
+                        onSelectAll = onSelectAllSources,
+                    )
+                    TextButton(onClick = onTogglePause, modifier = Modifier.testTag("logs_pause")) {
+                        Icon(
+                            if (state.paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
+                            contentDescription = null,
+                        )
+                        Text(
+                            stringResource(if (state.paused) R.string.logsResume else R.string.logsPause),
+                            modifier = Modifier.padding(start = 4.dp),
+                        )
                     }
-                },
-                singleLine = true,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                LogsFilterMenu(
-                    label = stringResource(R.string.logsLevelFilter, state.selectedLevels.size, LogLevel.entries.size),
-                    values = LogLevel.entries,
-                    selection = state.selectedLevels,
-                    valueLabel = { levelLabel(it) },
-                    tag = "logs_level",
-                    onToggle = onToggleLevel,
-                    onSelectAll = onSelectAllLevels,
-                )
-                LogsFilterMenu(
-                    label = stringResource(R.string.logsSourceFilter, state.selectedSources.size, LogSource.entries.size),
-                    values = LogSource.entries,
-                    selection = state.selectedSources,
-                    valueLabel = { sourceLabel(it) },
-                    tag = "logs_source",
-                    onToggle = onToggleSource,
-                    onSelectAll = onSelectAllSources,
-                )
-                TextButton(onClick = onTogglePause, modifier = Modifier.testTag("logs_pause")) {
-                    Icon(
-                        if (state.paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
-                        contentDescription = null,
-                    )
-                    Text(
-                        stringResource(if (state.paused) R.string.logsResume else R.string.logsPause),
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
+                }
+            }
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                if (maxWidth >= 720.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        searchField(Modifier.weight(1f))
+                        filterControls()
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                    ) {
+                        searchField(Modifier.fillMaxWidth())
+                        filterControls()
+                    }
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(
-                        when (state.status) {
-                            LogStreamStatus.Connecting -> R.string.logsStatusConnecting
-                            LogStreamStatus.Live -> R.string.logsStatusLive
-                            LogStreamStatus.Waiting -> R.string.logsStatusWaiting
-                            LogStreamStatus.Unavailable -> R.string.logsStatusUnavailable
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(
+                            when (state.status) {
+                                LogStreamStatus.Connecting -> R.string.logsStatusConnecting
+                                LogStreamStatus.Live -> R.string.logsStatusLive
+                                LogStreamStatus.Waiting -> R.string.logsStatusWaiting
+                                LogStreamStatus.Unavailable -> R.string.logsStatusUnavailable
+                            },
+                        ),
+                        modifier = Modifier.testTag("logs_status"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (state.status == LogStreamStatus.Unavailable) {
+                            YaxcTheme.extendedColors.danger
+                        } else {
+                            YaxcTheme.extendedColors.textMuted
                         },
-                    ),
-                    modifier = Modifier.testTag("logs_status"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (state.status == LogStreamStatus.Unavailable) {
-                        YaxcTheme.extendedColors.danger
-                    } else {
-                        YaxcTheme.extendedColors.textMuted
-                    },
-                )
+                    )
+                    Text(
+                        text = stringResource(R.string.logsCounts, state.entries.size, state.totalCount),
+                        modifier = Modifier.testTag("logs_counts"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = YaxcTheme.extendedColors.textMuted,
+                    )
+                    if (state.paused) {
+                        Text(
+                            text = stringResource(R.string.logsPausedPending, state.pendingCount),
+                            modifier = Modifier.testTag("logs_pending"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = YaxcTheme.extendedColors.warning,
+                        )
+                    }
+                    if (state.droppedCount > 0) {
+                        Text(
+                            text = stringResource(R.string.logsDroppedOldest, state.droppedCount),
+                            modifier = Modifier.testTag("logs_dropped"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = YaxcTheme.extendedColors.textMuted,
+                        )
+                    }
+                }
                 if (state.error != null) {
                     SelectionContainer {
                         Text(
@@ -319,28 +376,6 @@ fun LogsScreen(
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
-                }
-                Text(
-                    text = stringResource(R.string.logsCounts, state.entries.size, state.totalCount),
-                    modifier = Modifier.testTag("logs_counts"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = YaxcTheme.extendedColors.textMuted,
-                )
-                if (state.paused) {
-                    Text(
-                        text = stringResource(R.string.logsPausedPending, state.pendingCount),
-                        modifier = Modifier.testTag("logs_pending"),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = YaxcTheme.extendedColors.warning,
-                    )
-                }
-                if (state.droppedCount > 0) {
-                    Text(
-                        text = stringResource(R.string.logsDroppedOldest, state.droppedCount),
-                        modifier = Modifier.testTag("logs_dropped"),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = YaxcTheme.extendedColors.textMuted,
-                    )
                 }
             }
             Surface(

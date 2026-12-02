@@ -2,6 +2,7 @@ package io.github.derundevu.yaxc.presentation.connection
 
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasTestTag
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.dto.SubscriptionMetadata
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
@@ -21,6 +23,7 @@ import io.github.derundevu.yaxc.testing.RegressionApplication
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -202,6 +205,27 @@ class ConnectionInfoScreenTest {
         compose.onNode(
             hasAnyAncestor(hasTestTag("connection-info:exit-ip")) and hasText(noValue),
         ).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun tabletBoundsConnectionInfoCardWidths() {
+        compose.setContent {
+            YaxcTheme(YaxcThemeStyle.LightSlate) {
+                ConnectionInfoScreen(
+                    state = sampleState(metadata = null),
+                    onBack = {},
+                    resolveServer = { "203.0.113.10" },
+                    resolveExitIp = { _, _, _, _ -> "198.51.100.42" },
+                )
+            }
+        }
+
+        val overviewBounds = compose.onNodeWithTag("connection-info:overview").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val proxyBounds = compose.onNodeWithTag("connection-info:proxy").performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("Expected overview width <= 720dp, was ${overviewBounds.right - overviewBounds.left}", overviewBounds.right - overviewBounds.left <= 721.dp)
+        assertTrue("Expected proxy width <= 720dp, was ${proxyBounds.right - proxyBounds.left}", proxyBounds.right - proxyBounds.left <= 721.dp)
+        assertTrue("Expected ConnectionInfo cards centered on tablet", overviewBounds.left > 100.dp)
     }
 
     private fun sampleState(

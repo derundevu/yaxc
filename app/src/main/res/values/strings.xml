@@ -7,10 +7,9 @@
     <string name="scannerScreenLead">Import a subscription or profile from a QR code.</string>
     <string name="scannerFrameHint">Position the QR code inside the frame. Tap inside the frame to refocus.</string>
     <string name="scannerZoom">Zoom</string>
-    <string name="scannerZoomReset">Reset</string>
-    <string name="scannerZoomCloser">Closer</string>
-    <string name="scannerZoomMore">More zoom</string>
-    <string name="scannerZoomHint">Available zoom depends on your camera.</string>
+    <string name="scannerZoomLess">Less</string>
+    <string name="scannerZoomMore">More</string>
+    <string name="scannerZoomHint">Pinch preview or tap buttons. Available zoom depends on your camera.</string>
     <string name="scannerZoomError">Could not change camera zoom.</string>
     <string name="navigateBack">Back</string>
     <string name="scannerCameraError">Camera initialization error: %1$s</string>

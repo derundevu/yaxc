@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.database.Link
@@ -37,6 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -117,7 +120,7 @@ class LinkFormActivityTest : RoomTestSupport() {
             val state = ViewModelProvider(controller.get())[LinksManagerViewModel::class.java]
             for (value in listOf("abc", "2147483648", "9999999999999999999999", "15.5", "-1", "0", "14")) {
                 interval().performScrollTo().performTextReplacement(value)
-                compose.onNodeWithText(app.getString(R.string.updateSource)).performScrollTo().performClick()
+                compose.onNodeWithText(app.getString(R.string.updateSource)).assertIsDisplayed().performClick()
                 compose.waitForIdle()
                 assertFalse("value=$value", state.busy)
                 assertFalse("value=$value", controller.get().isFinishing)
@@ -156,7 +159,7 @@ class LinkFormActivityTest : RoomTestSupport() {
         SubscriptionHttpServer().use { server ->
             val controller = open(Link(name = "Synthetic HTTP source", address = server.url))
             try {
-                compose.onNodeWithText(app.getString(R.string.createSource)).performScrollTo().performClick()
+                compose.onNodeWithText(app.getString(R.string.createSource)).assertIsDisplayed().performClick()
                 compose.onNodeWithText(app.getString(R.string.subscriptionHttpWarningTitle)).assertIsDisplayed()
                 assertEquals(0, server.requestCount.get())
                 assertTrue(runBlocking { database.linkDao().all().first().isEmpty() })
@@ -171,7 +174,7 @@ class LinkFormActivityTest : RoomTestSupport() {
                 compose.onNodeWithTag("source:address").assertTextContains(server.url)
 
                 server.enqueue("""{"remarks":"Imported over HTTP","outbounds":[{"protocol":"freedom"}]}""")
-                compose.onNodeWithText(app.getString(R.string.createSource)).performScrollTo().performClick()
+                compose.onNodeWithText(app.getString(R.string.createSource)).assertIsDisplayed().performClick()
                 compose.onNodeWithText(app.getString(R.string.subscriptionHttpConfirm)).performClick()
                 compose.waitForAsyncState(10_000) { controller.get().isFinishing }
                 assertEquals(1, server.requestCount.get())
@@ -196,7 +199,7 @@ class LinkFormActivityTest : RoomTestSupport() {
             try {
                 val changedAddress = "${server.url}/changed"
                 compose.onNodeWithTag("source:address").performScrollTo().performTextReplacement(changedAddress)
-                compose.onNodeWithText(app.getString(R.string.updateSource)).performScrollTo().performClick()
+                compose.onNodeWithText(app.getString(R.string.updateSource)).assertIsDisplayed().performClick()
                 compose.onNodeWithText(app.getString(R.string.subscriptionHttpWarningTitle)).assertIsDisplayed()
                 compose.onNodeWithText(app.getString(R.string.cancel)).performClick()
                 assertEquals(0, server.requestCount.get())
@@ -251,6 +254,71 @@ class LinkFormActivityTest : RoomTestSupport() {
         }
     }
 
+    @Test
+    @Config(qualifiers = "en-rUS-w1280dp-h800dp-mdpi")
+    fun tabletDialogConstrainsFieldWidthAndKeepsActionsPinned() {
+        val controller = open(Link())
+        try {
+            val dialogBounds = compose.onNodeWithTag("source:dialog").assertIsDisplayed().getUnclippedBoundsInRoot()
+            val dialogWidth = dialogBounds.right - dialogBounds.left
+            assertTrue("Expected bounded tablet dialog width <= 560dp, was $dialogWidth", dialogWidth <= 561.dp)
+
+            val addressBounds = compose.onNodeWithTag("source:address").assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("Expected field width bounded inside dialog", (addressBounds.right - addressBounds.left) <= 540.dp)
+
+            compose.onNodeWithText(app.getString(R.string.close)).assertIsDisplayed()
+            compose.onNodeWithText(app.getString(R.string.createSource)).assertIsDisplayed()
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w420dp-h420dp-mdpi")
+    fun shortSplitScreenKeepsButtonsPinnedAndPreservesDraftAcrossResize() {
+        val controller = open(Link())
+        try {
+            val dialogBounds = compose.onNodeWithTag("source:dialog").assertIsDisplayed().getUnclippedBoundsInRoot()
+            val closeBounds = compose.onNodeWithText(app.getString(R.string.close))
+                .assertIsDisplayed().getUnclippedBoundsInRoot()
+            val createBounds = compose.onNodeWithText(app.getString(R.string.createSource))
+                .assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("Dialog height exceeded 420dp split-screen window", dialogBounds.bottom <= 420.dp)
+            assertTrue("Close button must stay inside short split-screen dialog", closeBounds.bottom <= dialogBounds.bottom)
+            assertTrue("Create button must stay inside short split-screen dialog", createBounds.bottom <= dialogBounds.bottom)
+
+            compose.onNodeWithTag("source:name").performScrollTo().performTextReplacement("Split Draft")
+            compose.onNodeWithTag("source:address").performScrollTo().performTextReplacement("https://sub.example.invalid/feed")
+            interval().performScrollTo().performTextReplacement("45")
+            compose.onNodeWithTag("source:user-agent").performScrollTo().performTextReplacement("DraftAgent/2.0")
+            compose.onNodeWithTag("source:x-hwid").performScrollTo().performTextReplacement("HWID-1234")
+            compose.onNodeWithTag("source:custom-headers").performScrollTo().performTextReplacement("X-Draft: 1")
+
+            RuntimeEnvironment.setQualifiers("en-rUS-w800dp-h1200dp-mdpi")
+            controller.recreate()
+            compose.waitForIdle()
+
+            compose.onNodeWithTag("source:name").assertTextContains("Split Draft")
+            compose.onNodeWithTag("source:address").assertTextContains("https://sub.example.invalid/feed")
+            interval().assertTextContains("45")
+            compose.onNodeWithTag("source:user-agent").assertTextContains("DraftAgent/2.0")
+            compose.onNodeWithTag("source:x-hwid").assertTextContains("HWID-1234")
+            compose.onNodeWithTag("source:custom-headers").assertTextContains("X-Draft: 1")
+
+            RuntimeEnvironment.setQualifiers("en-rUS-w360dp-h460dp-mdpi")
+            controller.recreate()
+            compose.waitForIdle()
+
+            compose.onNodeWithTag("source:name").assertTextContains("Split Draft")
+            compose.onNodeWithTag("source:address").assertTextContains("https://sub.example.invalid/feed")
+            interval().assertTextContains("45")
+            compose.onNodeWithText(app.getString(R.string.createSource)).assertIsDisplayed()
+            assertTrue(runBlocking { database.linkDao().all().first().isEmpty() })
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
     private fun interval() = compose.onNodeWithTag("source:refresh-interval")
 
     private fun open(source: Link): ActivityController<LinksManagerActivity> =
@@ -260,7 +328,7 @@ class LinkFormActivityTest : RoomTestSupport() {
         }
 
     private fun save(controller: ActivityController<LinksManagerActivity>) {
-        compose.onNodeWithText(app.getString(R.string.updateSource)).performScrollTo().performClick()
+        compose.onNodeWithText(app.getString(R.string.updateSource)).assertIsDisplayed().performClick()
         compose.waitForAsyncState(10_000) { controller.get().isFinishing }
     }
 

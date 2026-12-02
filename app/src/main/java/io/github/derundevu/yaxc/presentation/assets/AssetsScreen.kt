@@ -4,8 +4,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -111,68 +115,75 @@ fun AssetsScreen(
             )
         },
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .testTag("assets:list")
                 .navigationBarsPadding()
                 .imePadding()
-                .verticalScroll(scrollState)
-                .padding(horizontal = spacing.md)
-                .padding(top = spacing.md, bottom = spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(spacing.md),
+                .verticalScroll(scrollState),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Text(
-                text = textResource(R.string.assetsScreenLead),
-                style = MaterialTheme.typography.bodyLarge,
-                color = YaxcTheme.extendedColors.textMuted,
-            )
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .testTag("assets:list")
+                    .padding(horizontal = spacing.md)
+                    .padding(top = spacing.md, bottom = spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+            ) {
+                Text(
+                    text = textResource(R.string.assetsScreenLead),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = YaxcTheme.extendedColors.textMuted,
+                )
 
-            GeoResourcesProviderSelector(
-                selectedProvider = selectedGeoProvider,
-                customGeoIpUrl = customGeoIpUrl,
-                customGeoSiteUrl = customGeoSiteUrl,
-                onProviderSelected = onGeoProviderSelected,
-                onCustomGeoIpUrlChange = onCustomGeoIpUrlChange,
-                onCustomGeoSiteUrlChange = onCustomGeoSiteUrlChange,
-                onApplyCustomGeoUrls = onApplyCustomGeoUrls,
-            )
+                GeoResourcesProviderSelector(
+                    selectedProvider = selectedGeoProvider,
+                    customGeoIpUrl = customGeoIpUrl,
+                    customGeoSiteUrl = customGeoSiteUrl,
+                    onProviderSelected = onGeoProviderSelected,
+                    onCustomGeoIpUrlChange = onCustomGeoIpUrlChange,
+                    onCustomGeoSiteUrlChange = onCustomGeoSiteUrlChange,
+                    onApplyCustomGeoUrls = onApplyCustomGeoUrls,
+                )
 
-            AssetRow(
-                state = geoIpState,
-                onPrimaryAction = onGeoIpDownload,
-                onSecondaryAction = onGeoIpPick,
-                onDelete = onGeoIpDelete,
-                modifier = Modifier.testTag("asset:geoip.dat").onGloballyPositioned { coordinates ->
-                    if (focusedAssetFilename == "geoip.dat" && !focusHandled) {
-                        focusOffset = coordinates.positionInParent().y.roundToInt()
-                    }
-                },
-            )
-            AssetRow(
-                state = geoSiteState,
-                onPrimaryAction = onGeoSiteDownload,
-                onSecondaryAction = onGeoSitePick,
-                onDelete = onGeoSiteDelete,
-                modifier = Modifier.testTag("asset:geosite.dat").onGloballyPositioned { coordinates ->
-                    if (focusedAssetFilename == "geosite.dat" && !focusHandled) {
-                        focusOffset = coordinates.positionInParent().y.roundToInt()
-                    }
-                },
-            )
-            AssetRow(
-                state = antifilterState,
-                onPrimaryAction = onAntifilterDownload,
-                onSecondaryAction = onAntifilterPick,
-                onDelete = onAntifilterDelete,
-            )
-            AssetRow(
-                state = xrayCoreState,
-                onPrimaryAction = onXrayCorePick,
-                onSecondaryAction = null,
-                onDelete = onXrayCoreDelete,
-                primaryIcon = Icons.Outlined.FileOpen,
-            )
+                AssetRow(
+                    state = geoIpState,
+                    onPrimaryAction = onGeoIpDownload,
+                    onSecondaryAction = onGeoIpPick,
+                    onDelete = onGeoIpDelete,
+                    modifier = Modifier.testTag("asset:geoip.dat").onGloballyPositioned { coordinates ->
+                        if (focusedAssetFilename == "geoip.dat" && !focusHandled) {
+                            focusOffset = coordinates.positionInParent().y.roundToInt()
+                        }
+                    },
+                )
+                AssetRow(
+                    state = geoSiteState,
+                    onPrimaryAction = onGeoSiteDownload,
+                    onSecondaryAction = onGeoSitePick,
+                    onDelete = onGeoSiteDelete,
+                    modifier = Modifier.testTag("asset:geosite.dat").onGloballyPositioned { coordinates ->
+                        if (focusedAssetFilename == "geosite.dat" && !focusHandled) {
+                            focusOffset = coordinates.positionInParent().y.roundToInt()
+                        }
+                    },
+                )
+                AssetRow(
+                    state = antifilterState,
+                    onPrimaryAction = onAntifilterDownload,
+                    onSecondaryAction = onAntifilterPick,
+                    onDelete = onAntifilterDelete,
+                )
+                AssetRow(
+                    state = xrayCoreState,
+                    onPrimaryAction = onXrayCorePick,
+                    onSecondaryAction = null,
+                    onDelete = onXrayCoreDelete,
+                    primaryIcon = Icons.Outlined.FileOpen,
+                )
+            }
         }
     }
 }
@@ -264,6 +275,7 @@ private fun AssetRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GeoResourcesProviderSelector(
     selectedProvider: Settings.GeoResourcesProvider,
@@ -291,30 +303,42 @@ private fun GeoResourcesProviderSelector(
                 style = MaterialTheme.typography.bodyMedium,
                 color = YaxcTheme.extendedColors.textMuted,
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    GeoProviderButton(
-                        label = textResource(R.string.assetsGeoProviderRunetFreedom),
-                        selected = selectedProvider == Settings.GeoResourcesProvider.RunetFreedom,
-                        onClick = { onProviderSelected(Settings.GeoResourcesProvider.RunetFreedom) },
-                    )
-                }
-                Box(modifier = Modifier.weight(1f)) {
-                    GeoProviderButton(
-                        label = textResource(R.string.assetsGeoProviderLoyalSoldier),
-                        selected = selectedProvider == Settings.GeoResourcesProvider.LoyalSoldier,
-                        onClick = { onProviderSelected(Settings.GeoResourcesProvider.LoyalSoldier) },
-                    )
-                }
-                Box(modifier = Modifier.weight(1f)) {
-                    GeoProviderButton(
-                        label = textResource(R.string.assetsGeoProviderCustom),
-                        selected = selectedProvider == Settings.GeoResourcesProvider.Custom,
-                        onClick = { onProviderSelected(Settings.GeoResourcesProvider.Custom) },
-                    )
+            val providers = listOf(
+                Settings.GeoResourcesProvider.RunetFreedom to textResource(R.string.assetsGeoProviderRunetFreedom),
+                Settings.GeoResourcesProvider.LoyalSoldier to textResource(R.string.assetsGeoProviderLoyalSoldier),
+                Settings.GeoResourcesProvider.Custom to textResource(R.string.assetsGeoProviderCustom),
+            )
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                if (maxWidth >= 380.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    ) {
+                        providers.forEach { (provider, label) ->
+                            Box(modifier = Modifier.weight(1f)) {
+                                GeoProviderButton(
+                                    label = label,
+                                    selected = selectedProvider == provider,
+                                    onClick = { onProviderSelected(provider) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                    ) {
+                        providers.forEach { (provider, label) ->
+                            GeoProviderButton(
+                                label = label,
+                                selected = selectedProvider == provider,
+                                onClick = { onProviderSelected(provider) },
+                            )
+                        }
+                    }
                 }
             }
 
@@ -388,13 +412,14 @@ private fun GeoProviderButton(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val selectedContainer = YaxcTheme.extendedColors.success.copy(alpha = 0.22f)
     val selectedBorder = YaxcTheme.extendedColors.success.copy(alpha = 0.54f)
 
     FilledTonalButton(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = if (selected) {
                 selectedContainer

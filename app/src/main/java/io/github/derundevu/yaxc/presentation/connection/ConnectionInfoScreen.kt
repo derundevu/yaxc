@@ -1,6 +1,7 @@
 package io.github.derundevu.yaxc.presentation.connection
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -375,41 +377,48 @@ internal fun ConnectionInfoScreen(
             )
         },
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .testTag("connection-info:list")
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = spacing.md)
-                .padding(top = spacing.md, bottom = spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(spacing.md),
+                .verticalScroll(rememberScrollState()),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Text(
-                text = textResource(R.string.connectionInfoScreenLead),
-                style = MaterialTheme.typography.bodyLarge,
-                color = mutedColor,
-            )
-
-            ConnectionInfoSectionHeader(title = textResource(R.string.connectionInfoOverviewSection))
-            YaxcGlassPanel(
-                modifier = Modifier.testTag("connection-info:overview"),
-                contentPadding = YaxcTheme.paddings.section,
-                shadowElevation = 8.dp,
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .testTag("connection-info:list")
+                    .padding(horizontal = spacing.md)
+                    .padding(top = spacing.md, bottom = spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
-                ConnectionInfoSectionRows(items = overviewItems)
-            }
+                Text(
+                    text = textResource(R.string.connectionInfoScreenLead),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = mutedColor,
+                )
 
-            if (subscriptionItems != null) {
-                ConnectionInfoSectionHeader(title = textResource(R.string.connectionInfoSubscriptionSection))
-                ConnectionInfoCard(modifier = Modifier.testTag("connection-info:subscription")) {
-                    ConnectionInfoSectionRows(items = subscriptionItems)
+                ConnectionInfoSectionHeader(title = textResource(R.string.connectionInfoOverviewSection))
+                YaxcGlassPanel(
+                    modifier = Modifier.testTag("connection-info:overview"),
+                    contentPadding = YaxcTheme.paddings.section,
+                    shadowElevation = 8.dp,
+                ) {
+                    ConnectionInfoSectionRows(items = overviewItems)
                 }
-            }
 
-            ConnectionInfoSectionHeader(title = textResource(R.string.connectionInfoProxySection))
-            ConnectionInfoCard(modifier = Modifier.testTag("connection-info:proxy")) {
-                ConnectionInfoSectionRows(items = proxyItems)
+                if (subscriptionItems != null) {
+                    ConnectionInfoSectionHeader(title = textResource(R.string.connectionInfoSubscriptionSection))
+                    ConnectionInfoCard(modifier = Modifier.testTag("connection-info:subscription")) {
+                        ConnectionInfoSectionRows(items = subscriptionItems)
+                    }
+                }
+
+                ConnectionInfoSectionHeader(title = textResource(R.string.connectionInfoProxySection))
+                ConnectionInfoCard(modifier = Modifier.testTag("connection-info:proxy")) {
+                    ConnectionInfoSectionRows(items = proxyItems)
+                }
             }
         }
     }

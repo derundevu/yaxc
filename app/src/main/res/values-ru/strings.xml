@@ -7,10 +7,9 @@
     <string name="scannerScreenLead">Импорт подписки или профиля по QR-коду.</string>
     <string name="scannerFrameHint">Поместите QR-код внутрь рамки. Коснитесь области внутри рамки для фокусировки.</string>
     <string name="scannerZoom">Масштаб</string>
-    <string name="scannerZoomReset">Сбросить</string>
-    <string name="scannerZoomCloser">Ближе</string>
-    <string name="scannerZoomMore">Ещё ближе</string>
-    <string name="scannerZoomHint">Доступное приближение зависит от камеры.</string>
+    <string name="scannerZoomLess">Меньше</string>
+    <string name="scannerZoomMore">Больше</string>
+    <string name="scannerZoomHint">Масштабируйте щипком на камере или кнопками. Доступность зависит от камеры.</string>
     <string name="scannerZoomError">Не удалось изменить масштаб камеры.</string>
     <string name="navigateBack">Назад</string>
     <string name="scannerCameraError">Ошибка инициализации камеры: %1$s</string>
