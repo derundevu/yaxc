@@ -251,10 +251,14 @@ or `./tools/android-emulator.sh adb tv shell input keyevent KEYCODE_DPAD_DOWN`. 
 the content as proof of remote-only navigation. On the tablet, use the rotate controls to check both
 orientations. UI Automator hierarchy dumps and `exec-out screencap -p` work on both targets.
 
-For adaptive UI smoke, open Connect in both tablet orientations. Check that the VPN controls stay visible
-while profiles scroll side by side, then verify the controls are above the list when stacked. Narrow the
-display or window to the compact layout and check that the selected profile survives. On TV, select a profile,
-start and stop the isolated VPN, and move a Core Routing rule past an expanded neighbor using the D-pad.
+For adaptive UI smoke, open Connect in both tablet orientations. In landscape the connection card keeps the
+active profile and a quick-actions menu; the VPN button is larger, centered below the card. Check that the VPN
+controls stay visible while profiles scroll side by side, then verify the controls are above the list when
+stacked, and that the left rail stays vertically centered. In portrait the tablet must switch to the phone
+composition with the floating connection bar and bottom tabs. Narrow the display or window to the compact
+layout and check that the selected profile survives and the profile pill returns beside the button.
+On TV, select a profile, start and stop the isolated VPN, and move a Core Routing rule past an expanded
+neighbor using the D-pad.
 The moved rule should stay in view and keep focus on a usable arrow.
 On tablet, switch Routing subtabs with an unsaved draft, exercise the Apps filter and Core JSON mode, and
 verify that narrow Settings goes Back from Preferences to the categories before leaving the workspace.

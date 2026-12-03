@@ -58,7 +58,11 @@ The standard Android VPN mode does **not** require root.
   resumes it. Clearing the bounded viewer history does not erase runtime logs. Review logs for sensitive data
   before sharing.
 - English and Russian interfaces, system-following appearance and four theme presets, including Mint Graphite and Light Slate.
-- On wide tablets, **Connect** keeps the VPN controls beside the profile list. On Android TV, a top tab bar switches between **Connect**, **Routing** and **Settings**, with remote D-pad focus and explicit reorder controls.
+- On wide tablets, **Connect** uses the phone's connection card with the active profile and a quick-actions menu,
+  plus a larger centered VPN button below it, beside an independently scrolling profile list. Portrait tablets
+  use the phone layout, and landscape navigation is a centered rail on the left.
+  On Android TV, a top tab bar switches between **Connect**, **Routing** and **Settings**, with remote D-pad focus
+  and explicit reorder controls.
 - In-app release checks and APK updates.
 - A Quick Settings tile for connection control, plus optional start on boot.
 - Optional root/transparent-proxy settings for advanced hotspot and tethering setups.

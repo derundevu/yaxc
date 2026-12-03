@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.animateColorAsState
@@ -286,13 +287,16 @@ fun MainScreen(
     val adaptiveState = rememberSaveableStateHolder()
     val isTv = isYaxcTv()
 
-    val renderConnect: @Composable (Dp, Dp, Boolean, Float, MainTvFocus?, Boolean) -> Unit =
-        { topPadding, bottomPadding, showConnectionCard, collapseProgress, focus, tablet ->
-            ConnectContent(
-                tabs = tabs,
-                selectedTabId = selectedTabId,
-                liveRoutingAvailable = liveRoutingAvailable,
-                liveRoutingDefaultGroupName = liveRoutingDefaultGroupName,
+    val pingCurrent = {
+        onAction(if (liveRoutingSelected) MainAction.OpenLiveRoutingClicked else MainAction.PingClicked)
+    }
+    val refreshSource = {
+        if (selectedSourceId != 0L) onAction(MainAction.RefreshSourceClicked(selectedSourceId))
+        else onAction(MainAction.RefreshLinksClicked)
+    }
+    val renderConnectionCard: @Composable (Float, ((Boolean) -> Unit)?, Boolean) -> Unit =
+        { collapse, onResize, extraActions ->
+            ConnectionTopCard(
                 isRunning = isRunning,
                 isBlocked = isBlocked,
                 selectedSourceName = selectedSourceName,
@@ -300,27 +304,59 @@ fun MainScreen(
                 selectedSourceLastRefreshedAt = selectedSourceLastRefreshedAt,
                 selectedProfileName = selectedProfileName,
                 pingState = pingState,
+                collapseProgress = collapse,
+                onPingCurrent = pingCurrent,
+                onOpenConnectionAnalytics = { analyticsVisible = true },
+                onOpenConnectionInfo = { onAction(MainAction.OpenConnectionInfoClicked) },
+                onReconnect = { onAction(MainAction.ReconnectVpnClicked) },
+                onPingAll = if (extraActions) ({ onAction(MainAction.PingAllProfilesClicked) }) else null,
+                onRefreshSource = if (extraActions) refreshSource else null,
+                onResizingChanged = onResize,
+            )
+        }
+    val renderConnectControls: @Composable (Boolean) -> Unit = { hero ->
+        MainConnectControls(
+            isRunning = isRunning,
+            isBlocked = isBlocked,
+            selectedSourceName = selectedSourceName,
+            selectedProfileName = selectedProfileName,
+            pingState = pingState,
+            onToggleVpn = { onAction(MainAction.ToggleVpnClicked) },
+            onPingCurrent = pingCurrent,
+            onPingAll = { onAction(MainAction.PingAllProfilesClicked) },
+            onRefreshSource = refreshSource,
+            hero = hero,
+        )
+    }
+    val renderConnect: @Composable (Dp, Dp, Boolean, Float, MainTvFocus?) -> Unit =
+        { topPadding, bottomPadding, showConnectionCard, collapseProgress, focus ->
+            ConnectContent(
+                tabs = tabs,
+                selectedTabId = selectedTabId,
+                liveRoutingAvailable = liveRoutingAvailable,
+                liveRoutingDefaultGroupName = liveRoutingDefaultGroupName,
                 profiles = profiles,
                 selectedProfileId = selectedProfileId,
                 activeBatchPingSourceId = activeBatchPingSourceId,
                 batchPingCompleted = batchPingCompleted,
                 batchPingTotal = batchPingTotal,
                 listState = connectListState,
-                collapseProgress = collapseProgress,
-                onOpenConnectionAnalytics = { analyticsVisible = true },
+                connectionCard = if (showConnectionCard) {
+                    { onResize -> renderConnectionCard(collapseProgress, onResize, false) }
+                } else {
+                    null
+                },
                 onAction = onAction,
                 topPadding = topPadding,
                 bottomPadding = bottomPadding,
-                showConnectionCard = showConnectionCard,
                 tvFocus = focus,
-                tablet = tablet,
             )
         }
 
     val renderTab: @Composable (MainRootTab, Dp, Dp, Boolean, Float, MainTvFocus?) -> Unit =
         { tab, topPadding, bottomPadding, showConnectionCard, collapseProgress, focus ->
             when (tab) {
-                MainRootTab.Connect -> renderConnect(topPadding, bottomPadding, showConnectionCard, collapseProgress, focus, false)
+                MainRootTab.Connect -> renderConnect(topPadding, bottomPadding, showConnectionCard, collapseProgress, focus)
 
                 MainRootTab.Routing -> RoutingContent(
                     topPadding = topPadding,
@@ -365,6 +401,8 @@ fun MainScreen(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Tablets keep the two-pane shell only in landscape; portrait reuses the phone composition.
+        val tabletLandscape = maxWidth >= 600.dp && maxWidth > maxHeight && maxHeight >= 480.dp
         if (isTv && analyticsVisible) {
             analyticsContent()
         } else if (isTv) {
@@ -441,7 +479,7 @@ fun MainScreen(
                     }
                 }
             }
-        } else if (maxWidth >= 600.dp) {
+        } else if (tabletLandscape) {
             val backToConnect = { rootTab = MainRootTab.Connect }
             AdaptiveMain(
                 tab = rootTab,
@@ -449,38 +487,37 @@ fun MainScreen(
                 isTv = false,
                 modifier = if (analyticsVisible) Modifier.clearAndSetSemantics {} else Modifier,
             ) {
-                adaptiveState.SaveableStateProvider(rootTab) {
-                    when (rootTab) {
-                        MainRootTab.Connect -> AdaptiveConnect(
-                            isRunning = isRunning,
-                            isBlocked = isBlocked,
-                            liveRoutingSelected = liveRoutingSelected,
-                            selectedSourceName = selectedSourceName,
-                            selectedSourceMetadata = selectedSourceMetadata,
-                            selectedSourceLastRefreshedAt = selectedSourceLastRefreshedAt,
-                            selectedProfileName = selectedProfileName,
-                            pingState = pingState,
-                            onOpenConnectionAnalytics = { analyticsVisible = true },
-                            onRefresh = {
-                                if (selectedSourceId != 0L) onAction(MainAction.RefreshSourceClicked(selectedSourceId))
-                                else onAction(MainAction.RefreshLinksClicked)
-                            },
-                            onAction = onAction,
-                        ) {
-                            renderConnect(spacing.md, spacing.lg, false, 0f, null, true)
+                Crossfade(
+                    targetState = rootTab,
+                    animationSpec = tween(200),
+                    label = "tablet_root_tab",
+                ) { currentTab ->
+                    adaptiveState.SaveableStateProvider(currentTab) {
+                        when (currentTab) {
+                            MainRootTab.Connect -> AdaptiveConnect(
+                                isRunning = isRunning,
+                                isBlocked = isBlocked,
+                                controls = {
+                                    renderConnectionCard(0f, null, true)
+                                    renderConnectControls(true)
+                                },
+                                onAction = onAction,
+                            ) {
+                                renderConnect(spacing.md, spacing.lg, false, 0f, null)
+                            }
+                            MainRootTab.Routing -> TabletRouting(onBack = backToConnect)
+                            MainRootTab.Settings -> TabletSettings(
+                                appVersion = appVersion,
+                                xrayVersion = xrayVersion,
+                                tun2socksVersion = tun2socksVersion,
+                                appUpdateState = appUpdateState,
+                                onCheckAppUpdate = onCheckAppUpdate,
+                                onDownloadAppUpdate = onDownloadAppUpdate,
+                                onInstallAppUpdate = onInstallAppUpdate,
+                                onAction = onAction,
+                                onBack = backToConnect,
+                            )
                         }
-                        MainRootTab.Routing -> TabletRouting(onBack = backToConnect)
-                        MainRootTab.Settings -> TabletSettings(
-                            appVersion = appVersion,
-                            xrayVersion = xrayVersion,
-                            tun2socksVersion = tun2socksVersion,
-                            appUpdateState = appUpdateState,
-                            onCheckAppUpdate = onCheckAppUpdate,
-                            onDownloadAppUpdate = onDownloadAppUpdate,
-                            onInstallAppUpdate = onInstallAppUpdate,
-                            onAction = onAction,
-                            onBack = backToConnect,
-                        )
                     }
                 }
             }
@@ -543,26 +580,21 @@ fun MainScreen(
                         modifier = Modifier.align(Alignment.TopCenter).zIndex(3f)
                             .padding(horizontal = spacing.md, vertical = spacing.md),
                     )
-                    MainBottomConnectRow(
+                    AnimatedVisibility(
                         visible = compactTab == MainRootTab.Connect,
-                        isRunning = isRunning,
-                        isBlocked = isBlocked,
-                        selectedSourceName = selectedSourceName,
-                        selectedProfileName = selectedProfileName,
-                        pingState = pingState,
-                        onToggleVpn = { onAction(MainAction.ToggleVpnClicked) },
-                        onPingCurrent = {
-                            onAction(if (liveRoutingSelected) MainAction.OpenLiveRoutingClicked else MainAction.PingClicked)
-                        },
-                        onPingAll = { onAction(MainAction.PingAllProfilesClicked) },
-                        onRefreshSource = {
-                            if (selectedSourceId != 0L) onAction(MainAction.RefreshSourceClicked(selectedSourceId))
-                            else onAction(MainAction.RefreshLinksClicked)
-                        },
+                        enter = fadeIn(animationSpec = tween(220)) +
+                            scaleIn(initialScale = 0.82f, animationSpec = tween(220)) +
+                            slideInVertically(initialOffsetY = { it / 2 }, animationSpec = tween(220)),
+                        exit = fadeOut(animationSpec = tween(180)) +
+                            scaleOut(targetScale = 0.82f, animationSpec = tween(180)) +
+                            slideOutVertically(targetOffsetY = { it / 2 }, animationSpec = tween(180)),
                         modifier = Modifier.align(Alignment.BottomCenter).zIndex(3f)
                             .padding(horizontal = spacing.lg)
-                            .padding(bottom = spacing.lg + reservedBottomInset + MAIN_BOTTOM_CONNECT_ROW_BOTTOM_OFFSET),
-                    )
+                            .padding(bottom = spacing.lg + reservedBottomInset + MAIN_BOTTOM_CONNECT_ROW_BOTTOM_OFFSET)
+                            .fillMaxWidth(MAIN_FLOATING_BAR_WIDTH_FRACTION),
+                    ) {
+                        renderConnectControls(false)
+                    }
                     MainLiquidTabBar(
                         selectedTab = compactTab,
                         onSelectTab = { tab ->
@@ -908,35 +940,25 @@ private data class SourceViewportShape(
 private fun ConnectContent(
     tabs: List<Link>,
     selectedTabId: Long,
-    isRunning: Boolean,
-    isBlocked: Boolean,
     liveRoutingAvailable: Boolean,
     liveRoutingDefaultGroupName: String,
-    selectedSourceName: String,
-    selectedSourceMetadata: SubscriptionMetadata?,
-    selectedSourceLastRefreshedAt: Long?,
-    selectedProfileName: String,
-    pingState: MainPingState,
     profiles: List<MainProfileItem>,
     selectedProfileId: Long,
     activeBatchPingSourceId: Long?,
     batchPingCompleted: Int,
     batchPingTotal: Int,
     listState: LazyListState,
-    collapseProgress: Float,
-    onOpenConnectionAnalytics: () -> Unit,
+    connectionCard: (@Composable ((Boolean) -> Unit) -> Unit)?,
     onAction: (MainAction) -> Unit,
     topPadding: androidx.compose.ui.unit.Dp,
     bottomPadding: androidx.compose.ui.unit.Dp,
-    showConnectionCard: Boolean,
     tvFocus: MainTvFocus?,
-    tablet: Boolean,
 ) {
     val spacing = YaxcTheme.spacing
     val liveRoutingSelected = selectedProfileId == LiveRoutingHelper.CONNECTION_PROFILE_ID
     val isTv = tvFocus != null
     val liveRoutingBeforeSources = liveRoutingAvailable && !isTv
-    val sourceHeaderOffset = (if (showConnectionCard) 1 else 0) + (if (liveRoutingBeforeSources) 1 else 0)
+    val sourceHeaderOffset = (if (connectionCard != null) 1 else 0) + (if (liveRoutingBeforeSources) 1 else 0)
     val density = LocalDensity.current
     val panelPadding = YaxcTheme.paddings.regular
     val layoutDirection = LocalLayoutDirection.current
@@ -1092,25 +1114,9 @@ private fun ConnectContent(
                 bottom = bottomPadding,
             ),
         ) {
-            if (showConnectionCard) {
+            if (connectionCard != null) {
                 item(key = "connection", contentType = "connection") {
-                    ConnectionTopCard(
-                        isRunning = isRunning,
-                        isBlocked = isBlocked,
-                        selectedSourceName = selectedSourceName,
-                        selectedSourceMetadata = selectedSourceMetadata,
-                        selectedSourceLastRefreshedAt = selectedSourceLastRefreshedAt,
-                        selectedProfileName = selectedProfileName,
-                        pingState = pingState,
-                        collapseProgress = collapseProgress,
-                        onOpenConnectionAnalytics = onOpenConnectionAnalytics,
-                        onPingCurrent = {
-                            onAction(if (liveRoutingSelected) MainAction.OpenLiveRoutingClicked else MainAction.PingClicked)
-                        },
-                        onOpenConnectionInfo = { onAction(MainAction.OpenConnectionInfoClicked) },
-                        onReconnect = { onAction(MainAction.ReconnectVpnClicked) },
-                        onResizingChanged = { connectionCardResizing = it },
-                    )
+                    connectionCard { connectionCardResizing = it }
                     Spacer(Modifier.height(spacing.md))
                 }
             }
@@ -1206,7 +1212,6 @@ private fun ConnectContent(
                             source = source,
                             isExpanded = isExpanded,
                             tvFocus = tvFocus,
-                            tablet = tablet,
                             onMoveUp = if (isTv && sourceIndex > 0) ({ moveSource(source.id, -1) }) else null,
                             onMoveDown = if (isTv && sourceIndex < orderedTabs.lastIndex) ({ moveSource(source.id, 1) }) else null,
                             batchPingCompleted = batchPingCompleted,
@@ -1243,7 +1248,6 @@ private fun ConnectContent(
                             ProfileCard(
                                 profile = profile,
                                 tvFocus = tvFocus,
-                                tablet = tablet,
                                 isSelected = profile.profile.id == selectedProfileId,
                                 onSelect = { onAction(MainAction.SelectProfile(profile.profile.id)) },
                                 onPing = { onAction(MainAction.PingProfileClicked(profile.profile.id)) },
@@ -1426,7 +1430,7 @@ private fun SettingsContent(
 }
 
 @Composable
-internal fun ConnectionTopCard(
+private fun ConnectionTopCard(
     isRunning: Boolean,
     isBlocked: Boolean,
     selectedSourceName: String,
@@ -1439,14 +1443,24 @@ internal fun ConnectionTopCard(
     onOpenConnectionAnalytics: () -> Unit,
     onOpenConnectionInfo: () -> Unit,
     onReconnect: () -> Unit,
-    onResizingChanged: (Boolean) -> Unit,
+    onPingAll: (() -> Unit)? = null,
+    onRefreshSource: (() -> Unit)? = null,
+    onResizingChanged: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    var contentHeightPx by remember { mutableIntStateOf(0) }
-    DisposableEffect(Unit) {
-        onDispose { onResizingChanged(false) }
+    val resizeObserver = if (onResizingChanged != null) {
+        var contentHeightPx by remember { mutableIntStateOf(0) }
+        DisposableEffect(Unit) {
+            onDispose { onResizingChanged(false) }
+        }
+        Modifier.onSizeChanged {
+            if (contentHeightPx != 0 && contentHeightPx != it.height) onResizingChanged(true)
+            contentHeightPx = it.height
+        }
+    } else {
+        Modifier
     }
     val analyticsDescription = stringResource(R.string.connectionAnalyticsOpen)
     val subscriptionSummary = subscriptionCardSummary(
@@ -1481,13 +1495,12 @@ internal fun ConnectionTopCard(
         shadowElevation = shadowElevation,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().animateContentSize(
-                animationSpec = spring(dampingRatio = 0.92f, stiffness = 520f),
-                finishedListener = { _, _ -> onResizingChanged(false) },
-            ).onSizeChanged {
-                if (contentHeightPx != 0 && contentHeightPx != it.height) onResizingChanged(true)
-                contentHeightPx = it.height
-            },
+            modifier = Modifier.fillMaxWidth()
+                .animateContentSize(
+                    animationSpec = spring(dampingRatio = 0.92f, stiffness = 520f),
+                    finishedListener = { _, _ -> onResizingChanged?.invoke(false) },
+                )
+                .then(resizeObserver),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1506,19 +1519,14 @@ internal fun ConnectionTopCard(
                         overflow = TextOverflow.Ellipsis,
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = selectedProfileName.ifBlank { textResource(R.string.mainNoSelectedProfile) },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = YaxcTheme.extendedColors.textMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                    Text(
+                        text = selectedProfileName.ifBlank { textResource(R.string.mainNoSelectedProfile) },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = YaxcTheme.extendedColors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().testTag("main:connection-profile"),
+                    )
 
                     if (isBlocked) {
                         Text(
@@ -1563,6 +1571,35 @@ internal fun ConnectionTopCard(
                     onClick = onOpenConnectionInfo,
                     contentDescription = textResource(R.string.mainConnectionInfo),
                 )
+                if (onPingAll != null && onRefreshSource != null) {
+                    Box {
+                        var actionsExpanded by remember { mutableStateOf(false) }
+                        YaxcActionBubble(
+                            icon = Icons.Outlined.MoreVert,
+                            onClick = { actionsExpanded = true },
+                            contentDescription = textResource(R.string.mainQuickActions),
+                        )
+                        YaxcLiquidDropdownMenu(
+                            expanded = actionsExpanded,
+                            onDismissRequest = { actionsExpanded = false },
+                        ) {
+                            YaxcLiquidDropdownMenuItem(
+                                text = textResource(R.string.mainBatchPingAction),
+                                onClick = {
+                                    actionsExpanded = false
+                                    onPingAll()
+                                },
+                            )
+                            YaxcLiquidDropdownMenuItem(
+                                text = textResource(R.string.updateSource),
+                                onClick = {
+                                    actionsExpanded = false
+                                    onRefreshSource()
+                                },
+                            )
+                        }
+                    }
+                }
             }
             selectedSourceMetadata?.let { metadata ->
                 SubscriptionTraffic(metadata)
@@ -1989,8 +2026,7 @@ internal fun MainBrandPill(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MainBottomConnectRow(
-    visible: Boolean,
+private fun MainConnectControls(
     isRunning: Boolean,
     isBlocked: Boolean,
     selectedSourceName: String,
@@ -2000,18 +2036,22 @@ private fun MainBottomConnectRow(
     onPingCurrent: () -> Unit,
     onPingAll: () -> Unit,
     onRefreshSource: () -> Unit,
-    modifier: Modifier = Modifier,
+    hero: Boolean,
 ) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(animationSpec = tween(220)) +
-            scaleIn(initialScale = 0.82f, animationSpec = tween(220)) +
-            slideInVertically(initialOffsetY = { it / 2 }, animationSpec = tween(220)),
-        exit = fadeOut(animationSpec = tween(180)) +
-            scaleOut(targetScale = 0.82f, animationSpec = tween(180)) +
-            slideOutVertically(targetOffsetY = { it / 2 }, animationSpec = tween(180)),
-        modifier = modifier.fillMaxWidth(MAIN_FLOATING_BAR_WIDTH_FRACTION),
-    ) {
+    if (hero) {
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(vertical = YaxcTheme.spacing.md),
+            contentAlignment = Alignment.Center,
+        ) {
+            FloatingConnectButton(
+                isRunning = isRunning,
+                isBlocked = isBlocked,
+                onClick = onToggleVpn,
+                size = 120.dp,
+                iconSize = 44.dp,
+            )
+        }
+    } else {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2019,14 +2059,17 @@ private fun MainBottomConnectRow(
         ) {
             MiniControlBar(
                 selectedSourceName = selectedSourceName,
-                selectedProfileName = if (isBlocked) textResource(R.string.killSwitchBlocked) else selectedProfileName,
+                selectedProfileName = if (isBlocked) {
+                    textResource(R.string.killSwitchBlocked)
+                } else {
+                    selectedProfileName
+                },
                 pingState = pingState,
                 onPingCurrent = onPingCurrent,
                 onPingAll = onPingAll,
                 onRefreshSource = onRefreshSource,
                 modifier = Modifier.weight(1f),
             )
-
             FloatingConnectButton(
                 isRunning = isRunning,
                 isBlocked = isBlocked,
@@ -2073,6 +2116,7 @@ private fun MiniControlBar(
                     scaleX = pressScale
                     scaleY = pressScale
                 }
+                .testTag("main:connect:profile-pill")
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -2266,7 +2310,6 @@ private fun SourceGroupHeader(
     source: Link,
     isExpanded: Boolean,
     tvFocus: MainTvFocus?,
-    tablet: Boolean,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     isBatchPingRunning: Boolean,
@@ -2343,14 +2386,14 @@ private fun SourceGroupHeader(
                 icon = Icons.Outlined.WifiTethering,
                 onClick = onPingAll,
                 contentDescription = textResource(R.string.mainBatchPingAction),
-                containerSize = if (tablet) 48.dp else 40.dp,
+                containerSize = 40.dp,
                 loading = isBatchPingRunning,
             )
             YaxcActionBubble(
                 icon = Icons.Outlined.Refresh,
                 onClick = onRefresh,
                 contentDescription = textResource(R.string.refreshLinks),
-                containerSize = if (tablet) 48.dp else 40.dp,
+                containerSize = 40.dp,
             )
         }
         Box {
@@ -2361,11 +2404,7 @@ private fun SourceGroupHeader(
                 onClick = { actionsExpanded = true },
                 contentDescription = title,
                 emphasizePress = true,
-                containerSize = when {
-                    tablet -> 48.dp
-                    tvFocus != null -> 44.dp
-                    else -> 40.dp
-                },
+                containerSize = if (tvFocus != null) 44.dp else 40.dp,
                 iconSize = if (tvFocus != null) 20.dp else 18.dp,
                 modifier = menuTag.then(
                     if (tvFocus == null) Modifier else Modifier.focusProperties { end = tvFocus.connect },
@@ -2391,7 +2430,6 @@ private fun SourceGroupHeader(
 private fun ProfileCard(
     profile: MainProfileItem,
     tvFocus: MainTvFocus?,
-    tablet: Boolean,
     isSelected: Boolean,
     onSelect: () -> Unit,
     onPing: () -> Unit,
@@ -2513,11 +2551,7 @@ private fun ProfileCard(
                     onClick = { actionsExpanded = true },
                     contentDescription = title,
                     emphasizePress = true,
-                    containerSize = when {
-                        tablet -> 48.dp
-                        tvFocus != null -> 44.dp
-                        else -> 34.dp
-                    },
+                    containerSize = if (tvFocus != null) 44.dp else 34.dp,
                     iconSize = if (tvFocus != null) 20.dp else 16.dp,
                     modifier = menuTag.then(
                         if (tvFocus == null) Modifier else Modifier.focusProperties { end = tvFocus.connect },

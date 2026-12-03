@@ -9,8 +9,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -123,8 +125,9 @@ class AdaptiveMainUiTest {
     }
 
     @Test
-    fun tabletKeepsStatusVisibleWhileProfilesScrollAndReflow() {
+    fun tabletKeepsConnectionControlsVisibleWhileProfilesScrollAndReflow() {
         val width = mutableStateOf(1024.dp)
+        val height = mutableStateOf(700.dp)
         val source = Link(id = 1L, name = "Tablet Sub")
         val profiles = List(60) { index ->
             MainProfileItem(
@@ -145,35 +148,69 @@ class AdaptiveMainUiTest {
 
         compose.setContent {
             YaxcTheme(style = YaxcThemeStyle.Mint) {
-                Box(Modifier.size(width.value, 700.dp)) {
+                Box(Modifier.size(width.value, height.value)) {
                     MainScreenTestContent(state = state, onAction = {})
                 }
             }
         }
 
         val status = compose.onNodeWithTag("main:adaptive:status")
+        val power = compose.onNodeWithContentDescription(RuntimeEnvironment.getApplication().getString(R.string.vpnStart))
+        val card = compose.onNodeWithTag("main:connection-analytics")
+        val profile = compose.onNodeWithTag("main:connection-profile", useUnmergedTree = true)
+        val pill = compose.onNodeWithTag("main:connect:profile-pill")
         val list = compose.onNodeWithTag("main:profiles")
         val selected = compose.onNodeWithTag("profile:${state.selectedProfileId}")
         val wideStatus = status.assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue(list.getUnclippedBoundsInRoot().right < wideStatus.left)
+        val widePower = power.assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(list.getUnclippedBoundsInRoot().right < widePower.left)
+        val wideCard = card.assertIsDisplayed().getUnclippedBoundsInRoot()
+        val wideProfile = profile.assertIsDisplayed().assertTextEquals(state.selectedProfileName)
+            .getUnclippedBoundsInRoot()
+        assertTrue(wideCard.bottom < widePower.top)
+        assertTrue(wideProfile.top > wideCard.top && wideProfile.bottom < wideCard.bottom)
+        assertTrue(wideProfile.left >= wideCard.left && wideProfile.right <= wideCard.right)
+        assertEquals((wideCard.left + wideCard.right).value, (widePower.left + widePower.right).value, 2f)
+        pill.assertDoesNotExist()
         list.performScrollToIndex(21)
         selected.assertIsDisplayed()
         assertEquals(wideStatus, status.assertIsDisplayed().getUnclippedBoundsInRoot())
+        assertEquals(widePower, power.assertIsDisplayed().getUnclippedBoundsInRoot())
 
-        compose.runOnIdle { width.value = 700.dp }
+        compose.runOnIdle { width.value = 700.dp; height.value = 520.dp }
         assertTrue(status.assertIsDisplayed().getUnclippedBoundsInRoot().bottom < list.getUnclippedBoundsInRoot().top)
+        assertTrue(card.assertIsDisplayed().getUnclippedBoundsInRoot().bottom < list.getUnclippedBoundsInRoot().top)
+        assertTrue(power.assertIsDisplayed().getUnclippedBoundsInRoot().bottom < list.getUnclippedBoundsInRoot().top)
+        pill.assertDoesNotExist()
         selected.assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp-mdpi")
+    fun tabletPortraitUsesPhoneComposition() {
+        compose.setContent {
+            YaxcTheme(style = YaxcThemeStyle.Mint) {
+                Box(Modifier.size(800.dp, 1280.dp)) {
+                    MainScreenTestContent(state = MainUiState(), onAction = {})
+                }
+            }
+        }
+
+        compose.onNodeWithTag("main:connect:profile-pill").assertExists()
+        compose.onNodeWithTag("main:rail:connect").assertDoesNotExist()
     }
 
     @Test
     fun portraitSettingsBackReturnsToCategoriesBeforeConnect() {
         val width = mutableStateOf(1024.dp)
+        val height = mutableStateOf(700.dp)
         lateinit var back: () -> Unit
         val app = RuntimeEnvironment.getApplication()
         compose.setContent {
             back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher::onBackPressed
             YaxcTheme(style = YaxcThemeStyle.Mint) {
-                Box(Modifier.size(width.value, 700.dp)) {
+                Box(Modifier.size(width.value, height.value)) {
                     MainScreenTestContent(state = MainUiState(), onAction = {})
                 }
             }
@@ -181,13 +218,45 @@ class AdaptiveMainUiTest {
 
         compose.onNodeWithTag("main:rail:settings").performClick()
         compose.onNodeWithText(app.getString(R.string.settingsTabBasic)).assertIsDisplayed()
-        compose.runOnIdle { width.value = 700.dp }
+        compose.onNodeWithContentDescription(app.getString(R.string.navigateBack)).assertDoesNotExist()
+        compose.runOnIdle { width.value = 700.dp; height.value = 520.dp }
         compose.onNodeWithText(app.getString(R.string.settingsTabBasic)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(app.getString(R.string.navigateBack)).assertIsDisplayed()
 
         compose.runOnIdle { back() }
         compose.onNodeWithText(app.getString(R.string.settingsTabBasic)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(app.getString(R.string.navigateBack)).assertDoesNotExist()
         compose.onNodeWithTag("main:tablet:settings:preferences").assertIsDisplayed()
         compose.runOnIdle { back() }
         compose.onNodeWithTag("main:profiles").assertIsDisplayed()
+    }
+
+    @Test
+    fun wideTabletSettingsOmitsSettingsHeadingAndCentersCategories() {
+        val app = RuntimeEnvironment.getApplication()
+        compose.setContent {
+            YaxcTheme(style = YaxcThemeStyle.Mint) {
+                Box(Modifier.size(1280.dp, 800.dp)) {
+                    MainScreenTestContent(state = MainUiState(), onAction = {})
+                }
+            }
+        }
+
+        compose.onNodeWithTag("main:rail:settings").performClick()
+        // Only the rail tab has the "Settings" label; no standalone page heading in TabletSettings.
+        compose.onNodeWithTag("main:rail:settings").assertIsDisplayed()
+        assertEquals(1, compose.onAllNodes(androidx.compose.ui.test.hasText(app.getString(R.string.settings))).fetchSemanticsNodes().size)
+        compose.onNodeWithContentDescription(app.getString(R.string.navigateBack)).assertDoesNotExist()
+
+        val rootBounds = compose.onNodeWithTag("main:tablet:settings").getUnclippedBoundsInRoot()
+        val firstCategory = compose.onNodeWithTag("main:tablet:settings:device-transfer").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val lastCategory = compose.onNodeWithTag("main:tablet:settings:about").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val preferencesHeading = compose.onAllNodes(androidx.compose.ui.test.hasText(app.getString(R.string.preferences)))[1]
+            .getUnclippedBoundsInRoot()
+
+        assertTrue(firstCategory.top > preferencesHeading.bottom)
+        val categoriesCenter = (firstCategory.top.value + lastCategory.bottom.value) / 2f
+        val rootCenter = (rootBounds.top.value + rootBounds.bottom.value) / 2f
+        assertEquals(rootCenter, categoriesCenter, 24f)
     }
 }

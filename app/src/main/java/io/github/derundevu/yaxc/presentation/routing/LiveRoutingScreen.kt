@@ -44,6 +44,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -100,6 +101,7 @@ import io.github.derundevu.yaxc.helper.ProxyGroup
 import io.github.derundevu.yaxc.helper.ProxyGroupStrategy
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKind
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionLabel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
@@ -182,7 +184,11 @@ fun LiveRoutingScreen(
                 enabled = editable && !draft.rootMode && !draft.appSavePending,
                 modifier = Modifier.yaxcTvFocus(),
             ) {
-                Text(stringResource(R.string.save))
+                if (embedded) {
+                    YaxcActionLabel(Icons.Outlined.Done, stringResource(R.string.save))
+                } else {
+                    Text(stringResource(R.string.save))
+                }
             }
         },
     ) {

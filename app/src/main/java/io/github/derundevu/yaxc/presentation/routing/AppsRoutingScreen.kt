@@ -39,6 +39,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -83,6 +84,7 @@ import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.Settings.AppsRoutingMode
 import io.github.derundevu.yaxc.dto.AppList
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionLabel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcIconButton
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
@@ -178,14 +180,20 @@ fun AppsRoutingScreen(
                     Icon(
                         imageVector = Icons.Outlined.HelpOutline,
                         contentDescription = textResource(R.string.appsRoutingModeHelp),
-                        tint = YaxcTheme.extendedColors.textMuted,
+                        tint = if (embedded) LocalContentColor.current else YaxcTheme.extendedColors.textMuted,
                     )
                 }
-                YaxcIconButton(onClick = onSave, enabled = !isSaving) {
-                    Icon(
-                        imageVector = Icons.Outlined.Done,
-                        contentDescription = textResource(R.string.save),
-                    )
+                if (embedded) {
+                    TextButton(onClick = onSave, enabled = !isSaving) {
+                        YaxcActionLabel(Icons.Outlined.Done, textResource(R.string.save))
+                    }
+                } else {
+                    YaxcIconButton(onClick = onSave, enabled = !isSaving) {
+                        Icon(
+                            imageVector = Icons.Outlined.Done,
+                            contentDescription = textResource(R.string.save),
+                        )
+                    }
                 }
             }
         },

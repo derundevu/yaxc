@@ -189,4 +189,73 @@ class CoreRoutingAndSettingsTabsTest {
         compose.onNodeWithTag("settings:tab:advanced").performClick().assertIsSelected()
         compose.onNodeWithText(app.getString(R.string.settingsSectionDns)).assertIsDisplayed()
     }
+
+    @Test
+    @RobolectricConfig(qualifiers = "w1024dp-h700dp-mdpi")
+    fun embeddedAppsRoutingUsesLabeledSaveAction() {
+        val app = RuntimeEnvironment.getApplication()
+        var appsSaved = 0
+
+        compose.setContent {
+            YaxcTheme(YaxcThemeStyle.LightSlate) {
+                AppsRoutingScreen(
+                    apps = emptyList(),
+                    isLoading = false,
+                    selectedPackages = emptySet(),
+                    appsRoutingMode = Settings.AppsRoutingMode.Disabled,
+                    onBack = {},
+                    onModeChange = {},
+                    onTogglePackage = {},
+                    onSetPackagesSelected = { _, _ -> },
+                    onSave = { appsSaved++ },
+                    isSaving = false,
+                    embedded = true,
+                )
+            }
+        }
+        compose.onNodeWithText(app.getString(R.string.save)).assertIsDisplayed().performClick()
+        assertEquals(1, appsSaved)
+    }
+
+    @Test
+    @RobolectricConfig(qualifiers = "w1024dp-h700dp-mdpi")
+    fun embeddedCoreRoutingUsesLabeledSaveAction() {
+        val app = RuntimeEnvironment.getApplication()
+        var coreSaved = 0
+
+        compose.setContent {
+            YaxcTheme(YaxcThemeStyle.LightSlate) {
+                CoreRoutingScreen(
+                    editorMode = CoreRoutingEditorMode.Visual,
+                    domainStrategy = "IPIfNonMatch",
+                    rules = emptyList(),
+                    unsupportedRuleCount = 0,
+                    isLoading = false,
+                    isBusy = false,
+                    savedRevision = 0,
+                    editorState = JsonEditorState(),
+                    antifilterEnabled = false,
+                    antifilterInstalled = false,
+                    antifilterRouteCount = 0,
+                    onBack = {},
+                    onSave = { coreSaved++ },
+                    onAntifilterEnabledChange = {},
+                    onImportFromClipboard = {},
+                    onExportJson = {},
+                    onEditorModeChange = {},
+                    onDomainStrategyChange = {},
+                    onRuleChange = {},
+                    onAddRule = {},
+                    onMoveRule = { _, _ -> },
+                    onDeleteRule = {},
+                    routingMode = Config.Mode.Merge,
+                    onRoutingModeChange = {},
+                    onImportFromProfile = {},
+                    embedded = true,
+                )
+            }
+        }
+        compose.onNodeWithText(app.getString(R.string.save)).assertIsDisplayed().performClick()
+        assertEquals(1, coreSaved)
+    }
 }

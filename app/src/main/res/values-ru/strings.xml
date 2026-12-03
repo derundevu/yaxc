@@ -480,15 +480,13 @@
     <string name="mainDrawerLead">Основные инструменты, диагностика и управление runtime в одном месте.</string>
     <string name="mainStatusRunning">VPN запущен</string>
     <string name="mainStatusStopped">VPN остановлен</string>
-    <string name="mainConnectVpn">Подключить</string>
-    <string name="mainDisconnectVpn">Отключить</string>
     <string name="mainAllSources">Все источники</string>
     <string name="mainNoSourceSelected">Источник не выбран</string>
     <string name="mainSelectedProfileLabel">Активный профиль</string>
     <string name="mainNoSelectedProfile">Активный профиль не выбран</string>
     <string name="mainBatchPingAction">Пинг всех профилей</string>
-    <string name="mainPingProfileAction">Проверить задержку</string>
     <string name="mainQuickActions">Быстрые действия</string>
+    <string name="mainPingProfileAction">Проверить задержку</string>
     <string name="mainQuickActionPing">Пинг</string>
     <string name="mainPingQueueFull">Очередь пинга заполнена. Дождись завершения измерения.</string>
     <string name="mainQuickActionPingHint">Измерить задержку текущего маршрута и отзывчивость туннеля.</string>

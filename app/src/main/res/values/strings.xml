@@ -486,15 +486,13 @@
     <string name="mainDrawerLead">Core tools, diagnostics and runtime management in one place.</string>
     <string name="mainStatusRunning">VPN is running</string>
     <string name="mainStatusStopped">VPN is stopped</string>
-    <string name="mainConnectVpn">Connect</string>
-    <string name="mainDisconnectVpn">Disconnect</string>
     <string name="mainAllSources">All sources</string>
     <string name="mainNoSourceSelected">No source selected</string>
     <string name="mainSelectedProfileLabel">Active profile</string>
     <string name="mainNoSelectedProfile">No active profile selected</string>
     <string name="mainBatchPingAction">Ping All Profiles</string>
-    <string name="mainPingProfileAction">Check latency</string>
     <string name="mainQuickActions">Quick actions</string>
+    <string name="mainPingProfileAction">Check latency</string>
     <string name="mainQuickActionPing">Ping</string>
     <string name="mainPingQueueFull">Ping queue is full. Wait for a measurement to finish.</string>
     <string name="mainQuickActionPingHint">Measure current route and tunnel responsiveness.</string>

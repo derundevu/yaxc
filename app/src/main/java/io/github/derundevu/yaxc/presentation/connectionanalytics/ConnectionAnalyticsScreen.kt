@@ -188,10 +188,16 @@ fun ConnectionAnalyticsScreen(
                     )
                     if (query.selection == null) {
                         Box(
-                            modifier = Modifier.weight(1f).fillMaxHeight().padding(YaxcTheme.spacing.md),
-                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            contentAlignment = Alignment.TopStart,
                         ) {
-                            YaxcCard(modifier = Modifier.widthIn(max = 440.dp).testTag("analytics:select-group")) {
+                            YaxcCard(
+                                modifier = Modifier.fillMaxWidth().padding(
+                                    start = YaxcTheme.spacing.md,
+                                    end = YaxcTheme.spacing.md,
+                                    top = YaxcTheme.spacing.sm,
+                                ).testTag("analytics:select-group"),
+                            ) {
                                 Text(
                                     stringResource(R.string.ca_select_group),
                                     style = MaterialTheme.typography.bodyMedium,

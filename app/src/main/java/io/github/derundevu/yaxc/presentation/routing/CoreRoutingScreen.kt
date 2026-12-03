@@ -41,6 +41,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Public
@@ -95,6 +96,7 @@ import io.github.derundevu.yaxc.helper.CoreRoutingRule
 import io.github.derundevu.yaxc.helper.CoreRoutingTransport
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionBubble
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionLabel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcJsonEditor
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcIconButton
@@ -182,16 +184,16 @@ fun CoreRoutingScreen(
         onBack = onBack,
         actions = {
             if (!television) {
-                if (embedded) {
-                    TextButton(onClick = onSave, enabled = !isLoading && !isBusy) {
-                        Text(textResource(R.string.save))
-                    }
-                }
                 YaxcIconButton(onClick = { helpVisible = true }) {
                     Icon(
                         imageVector = Icons.Outlined.HelpOutline,
                         contentDescription = textResource(R.string.coreRoutingHelp),
                     )
+                }
+                if (embedded) {
+                    TextButton(onClick = onSave, enabled = !isLoading && !isBusy) {
+                        YaxcActionLabel(Icons.Outlined.Done, textResource(R.string.save))
+                    }
                 }
                 Box {
                     YaxcIconButton(

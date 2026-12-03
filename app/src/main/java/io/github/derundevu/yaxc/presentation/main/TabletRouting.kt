@@ -3,6 +3,8 @@ package io.github.derundevu.yaxc.presentation.main
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,26 +64,32 @@ internal fun TabletRouting(onBack: () -> Unit) {
                 modifier = Modifier.padding(horizontal = spacing.md).testTag("routing:tablet:tabs"),
             )
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                editors.SaveableStateProvider(tab.key) {
-                    when (tab) {
-                        RoutingTab.Live -> LiveRoutingEditor(
-                            draft = viewModels[RoutingTab.Live.key, LiveRoutingViewModel::class.java],
-                            onBack = onBack,
-                            onOpenConnection = onBack,
-                            embedded = true,
-                        )
-                        RoutingTab.Apps -> AppsRoutingEditor(
-                            draft = viewModels[RoutingTab.Apps.key, AppsRoutingEditorViewModel::class.java],
-                            onBack = onBack,
-                            onSaved = { feedback.show(host.getString(R.string.routingSaved), FeedbackKind.Success) },
-                            embedded = true,
-                        )
-                        RoutingTab.Core -> CoreRoutingEditor(
-                            host = host,
-                            draft = viewModels[RoutingTab.Core.key, CoreRoutingEditorViewModel::class.java],
-                            onBack = onBack,
-                            embedded = true,
-                        )
+                Crossfade(
+                    targetState = tab,
+                    animationSpec = tween(180),
+                    label = "tablet_routing_tab",
+                ) { currentTab ->
+                    editors.SaveableStateProvider(currentTab.key) {
+                        when (currentTab) {
+                            RoutingTab.Live -> LiveRoutingEditor(
+                                draft = viewModels[RoutingTab.Live.key, LiveRoutingViewModel::class.java],
+                                onBack = onBack,
+                                onOpenConnection = onBack,
+                                embedded = true,
+                            )
+                            RoutingTab.Apps -> AppsRoutingEditor(
+                                draft = viewModels[RoutingTab.Apps.key, AppsRoutingEditorViewModel::class.java],
+                                onBack = onBack,
+                                onSaved = { feedback.show(host.getString(R.string.routingSaved), FeedbackKind.Success) },
+                                embedded = true,
+                            )
+                            RoutingTab.Core -> CoreRoutingEditor(
+                                host = host,
+                                draft = viewModels[RoutingTab.Core.key, CoreRoutingEditorViewModel::class.java],
+                                onBack = onBack,
+                                embedded = true,
+                            )
+                        }
                     }
                 }
             }
