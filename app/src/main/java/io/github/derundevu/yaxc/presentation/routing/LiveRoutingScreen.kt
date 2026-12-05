@@ -97,6 +97,7 @@ import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.helper.AppDomainRule
 import io.github.derundevu.yaxc.helper.LiveRoutingGroupStatus
 import io.github.derundevu.yaxc.helper.LiveRoutingMemberStatus
+import io.github.derundevu.yaxc.helper.LiveRoutingProbeFailure
 import io.github.derundevu.yaxc.helper.ProxyGroup
 import io.github.derundevu.yaxc.helper.ProxyGroupStrategy
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
@@ -741,11 +742,41 @@ private fun RuntimeMember(member: LiveRoutingMemberStatus?, active: Boolean, eli
         color = if (member?.state == "unavailable") MaterialTheme.colorScheme.error else YaxcTheme.extendedColors.textMuted,
         style = MaterialTheme.typography.bodySmall,
     )
+    if (member != null && member.state != "available") {
+        val primary = member.primaryFailure
+        val fallback = member.fallbackFailure
+        if (primary != null) {
+            val reason = probeFailureLabel(primary)
+            ProbeDiagnostic(
+                if (primary == LiveRoutingProbeFailure.Stale) reason
+                else stringResource(R.string.liveRoutingProbePrimaryReason, reason),
+            )
+        }
+        if (fallback != null) {
+            ProbeDiagnostic(stringResource(R.string.liveRoutingProbeFallbackReason, probeFailureLabel(fallback)))
+        }
+        if (member.state == "unavailable" && primary == null && fallback == null) {
+            ProbeDiagnostic(stringResource(R.string.liveRoutingProbeAwaitingRecovery))
+        }
+    }
     if (active || eligible) Text(
         stringResource(if (active) R.string.liveRoutingMemberActive else R.string.liveRoutingMemberEligible),
         color = MaterialTheme.colorScheme.primary,
         style = MaterialTheme.typography.bodySmall,
     )
+}
+
+@Composable
+private fun ProbeDiagnostic(label: String) {
+    Text(label, color = YaxcTheme.extendedColors.textMuted, style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun probeFailureLabel(failure: LiveRoutingProbeFailure): String = when (failure) {
+    is LiveRoutingProbeFailure.Http -> stringResource(R.string.liveRoutingProbeHttpStatus, failure.status)
+    LiveRoutingProbeFailure.Timeout -> stringResource(R.string.liveRoutingProbeTimeout)
+    LiveRoutingProbeFailure.Connection -> stringResource(R.string.liveRoutingProbeConnection)
+    LiveRoutingProbeFailure.Stale -> stringResource(R.string.liveRoutingProbeStale)
 }
 
 @Composable

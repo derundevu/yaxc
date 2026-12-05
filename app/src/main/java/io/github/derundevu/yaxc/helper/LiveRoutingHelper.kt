@@ -57,12 +57,21 @@ data class LiveRoutingGroupStatus(
     val members: List<LiveRoutingMemberStatus>,
 )
 
+sealed interface LiveRoutingProbeFailure {
+    data class Http(val status: Int) : LiveRoutingProbeFailure
+    data object Timeout : LiveRoutingProbeFailure
+    data object Connection : LiveRoutingProbeFailure
+    data object Stale : LiveRoutingProbeFailure
+}
+
 data class LiveRoutingMemberStatus(
     val profileId: Long,
     val fingerprint: String,
     val state: String,
     val lastCheckedAt: Long,
     val delayMs: Long,
+    val primaryFailure: LiveRoutingProbeFailure? = null,
+    val fallbackFailure: LiveRoutingProbeFailure? = null,
 )
 
 /** Pure compilation: the caller supplies one coherent database/package snapshot. */
@@ -181,6 +190,8 @@ object LiveRoutingHelper {
                         state = memberState,
                         lastCheckedAt = long(member.get("lastCheckedAt"), "lastCheckedAt"),
                         delayMs = long(member.get("delayMs"), "delayMs"),
+                        primaryFailure = decodeProbeFailure(member.optJSONObject("primaryFailure"), allowStale = true),
+                        fallbackFailure = decodeProbeFailure(member.optJSONObject("fallbackFailure"), allowStale = false),
                     )
                 },
             )
@@ -188,6 +199,19 @@ object LiveRoutingHelper {
         require(running || groups.isEmpty()) { "Stopped live routing status must not contain groups." }
         require(groups.map { it.id }.distinct().size == groups.size) { "Duplicate runtime group ID." }
         return LiveRoutingRuntimeStatus(running, groups)
+    }
+
+    private fun decodeProbeFailure(value: JSONObject?, allowStale: Boolean): LiveRoutingProbeFailure? {
+        value ?: return null
+        return when (value.opt("kind")) {
+            "http" -> (value.opt("httpStatus") as? Long)
+                ?.takeIf { it in 100L..599L && it !in 200L..299L }
+                ?.let { LiveRoutingProbeFailure.Http(it.toInt()) }
+            "timeout" -> LiveRoutingProbeFailure.Timeout
+            "connection" -> LiveRoutingProbeFailure.Connection
+            "stale" -> if (allowStale) LiveRoutingProbeFailure.Stale else null
+            else -> null
+        }
     }
 
     fun validate(plan: LiveRoutingPlan) {
@@ -250,13 +274,14 @@ object LiveRoutingHelper {
         val root = parseObject(base, "Base config")
         require(!root.has("_yaxcLiveHealth")) { "Base config uses reserved live-health metadata." }
         val healthGroups = JSONArray()
-        if (plan.groups.any(ProxyGroup::checkAvailability)) {
+        val fallbackUrl = if (plan.groups.any(ProxyGroup::checkAvailability)) {
             val url = try { URI(pingAddress) } catch (_: Exception) { null }
             require(url != null && url.scheme in setOf("http", "https") && !url.host.isNullOrEmpty() &&
                 url.rawUserInfo == null && url.rawFragment == null) {
                 "Availability checks need an HTTP(S) ping URL without credentials or a fragment; configure Ping Address in Settings."
             }
-        }
+            PingAddressPresets.fallbackFor(url)
+        } else null
         val outbounds = array(root, "outbounds")
         val baseOutbounds = (0 until outbounds.length()).map { index ->
             outbounds.get(index) as? JSONObject
@@ -419,8 +444,9 @@ object LiveRoutingHelper {
         }
         if (outbounds.length() > baseOutbounds.size) root.put("outbounds", outbounds)
         if (managedRules.length() > 0 || managedBalancers.length() > 0) root.put("routing", routing)
-        if (healthGroups.length() > 0) {
+        if (fallbackUrl != null) {
             root.put("_yaxcLiveHealth", JSONObject().put("url", pingAddress)
+                .put("fallbackUrl", fallbackUrl)
                 .put("intervalSeconds", healthIntervalSeconds).put("groups", healthGroups))
         }
         root.put(ConnectionConfigHelper.PROFILE_METADATA_KEY, connectionProfiles)

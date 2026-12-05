@@ -209,19 +209,22 @@ API overrides cannot bypass a managed candidate source.
 The managed controller reuses Observatory's exact-tag HTTP GET probe. Stock Observatory/Burst cannot provide its
 contract: their selectors are immutable, observations are logical-tag based, and existing strategies can admit
 unknown members or retain ordinary candidates on observer errors. Stock observed-balancer restrictions below remain.
-The controller has four workers, a configurable 5–3600-second per-member start cadence (default 10), a five-second
-request timeout, two-failure eviction and three-success recovery; an untested graph qualifies after its first success.
+The controller has four workers and a configurable 5–3600-second per-member start cadence (default 10).
+Each worker checks `url` first and only on failure checks `fallbackUrl` through the same exact outbound, with a
+separate five-second deadline for each request. Only HTTP 2xx qualifies; neither redirects nor a direct route are
+used. The successful attempt supplies the measured latency. Two failed rounds evict a member; three successful
+rounds restore it. An untested graph qualifies after its first successful round.
 Immutable per-plan options come from optional strict integer `intervalSeconds` metadata; omission retains defaults.
 Accepted interval changes reschedule from the last probe start without discarding matching in-flight probes.
 The staleness bound is `3 * interval + timeout` (35 seconds by default); expiry requires three successes again.
-Queueing can delay large groups. A transient failure retains the last successful latency while health hysteresis
-controls eligibility. Only HTTP 2xx qualifies; redirects/direct fallback are disabled. Ping Address supplies the HTTP(S) URL.
+Failed rounds retain the last successful latency and publish only structured failure kinds and HTTP codes, never
+raw error text, URLs, or credentials.
 
-Observation identity is the immutable native root-handler version, including changed dialer dependencies, and probe
-URL. Source/profile ID or a supplied UI fingerprint cannot transfer health to another graph. Hot priority/rule changes
-reuse matching observations. Staged sources are populated and committed with the router under the observation lock,
-so a healthy rules-only update exposes neither an empty source nor stale observations. Removed/replaced probes are
-canceled; Stop joins all four workers before closing core resources. Managed probes opt into cancellation propagation
+Observation identity is the immutable native root-handler version, including changed dialer dependencies, and both
+probe URLs. Source/profile ID or a supplied UI fingerprint cannot transfer health to another graph. Hot priority/rule
+changes reuse matching observations. Staged sources are populated and committed with the router under the observation
+lock, so a healthy rules-only update exposes neither an empty source nor stale observations. Removed/replaced probes
+are canceled; Stop joins all four workers before closing core resources. Managed probes opt into cancellation propagation
 through `dialerProxy` and cancellation-bound private outbound connections, including synchronous proxy handshakes.
 Ordinary traffic keeps its detached response-draining lifetime; shared mux physical workers do not inherit this flag.
 Health transitions only publish immutable candidate sets, without reloading handlers/router, restarting Xray/TUN,

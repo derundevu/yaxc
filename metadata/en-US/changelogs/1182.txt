@@ -16,6 +16,8 @@
 
 - Opening the editor no longer flashes the app-rules warning before the environment check finishes. Real limitations and load errors are still shown.
 - **Choose profiles** lists checked members first. The primary node and backup order stay as configured.
+- If a node fails its primary availability check, Live Routing checks a second address through the same node before counting a failure. The profile picker shows why each check failed.
+- Preferences offers ping address presets from Google, Cloudflare, Apple and Mozilla. You can still enter your own URL.
 
 ### Logs
 

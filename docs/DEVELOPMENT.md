@@ -624,16 +624,17 @@ same group target for rules, independent defaults, Default route and Core Routin
 `Settings.liveRoutingHealthIntervalSeconds` is persisted separately from the plan, defaults to 10 and supports 5–3600.
 The Basic settings Live Routing section validates before writing any settings and retains unsaved input across recreation.
 Ping Address/interval changes hot-apply for health-enabled Live Routing sessions; metadata is excluded from restart
-keys. The compiler emits integer `intervalSeconds`; the strict native parser rejects invalid values before runtime
-publication. Native options
-are immutable per plan; an accepted interval update reschedules from each last probe start without canceling matching probes.
+keys. The compiler emits integer `intervalSeconds` plus the primary and fallback probe URLs; the strict native parser
+rejects invalid values before runtime publication. The Basic Resources preset picker edits the same Ping Address draft
+as the manual field. The fallback is derived from the primary when compiling a health-enabled plan.
+An accepted interval update reschedules from each last probe start without canceling matching probes.
 
-The native controller reuses Observatory exact-outbound HTTP GET/2xx with bounded cancellation, not direct TCP probes.
-Starts are immediate, then per configured interval when one of four workers is available, with a fixed 5s timeout.
-Initial success admits, two failures remove, three successes restore; observations expire at `3 * interval + timeout`.
-At the default interval, unqueued detection/recovery is about 10–25s/20–35s, plus up to 1s UI polling.
-Controller error/no eligible member chooses an explicit blackhole. Health transitions only publish candidates:
-no Xray/TUN restart, request retry or established-flow migration.
+The native controller reuses Observatory exact-outbound HTTP GET with bounded cancellation, not direct TCP probes.
+Four workers check the primary URL, then the fallback only on failure; each request gets up to 5s and requires 2xx.
+Initial success admits, two failed rounds remove, three successful rounds restore. Observations expire at
+`3 * interval + timeout`. Changing either URL invalidates the observation. The member status exposes only
+sanitized failure categories and HTTP codes. A controller error or no eligible member selects an explicit blackhole.
+Health transitions do not restart Xray/TUN, retry user requests, or move established flows.
 
 The editor's **?** action beside Save opens the bilingual guide rather than occupying the main list. Runtime labels
 require a matching saved group and source fingerprints. Source reordering preserves logical profile IDs; deleted or
@@ -668,8 +669,8 @@ ownership/live-flow cases; require the final all-passing result, not merely inst
 failure/recovery thresholds, all-down isolation, same-ID endpoint replacement, least-ping winner changes and supported
 5→8-second interval hot apply. Exact response recipients, retained framed TCP and unchanged TUN are checked across
 independent/default/rule/Core Routing proxy targets. Fixtures restore only their own state and reject an existing emulator
-VPN. Native regressions also exercise 3600→5→3600 intervals, expiry, in-flight retention, tie priority, concurrency,
-cancellation and continuous new traffic during healthy hot applies.
+VPN. Native regressions also exercise HTTP fallback through the exact member, per-address failures, fallback-only
+updates, 3600→5→3600 intervals, expiry, in-flight retention, tie priority, concurrency, and healthy hot applies.
 
 The 2026-11-06 JDK 21/all-ABI check passed **414 JVM tests**, with no failures/errors/skips.
 Debug lint reported **0 errors, 141 warnings, 2 hints**. Current facade/library Go race tests passed.

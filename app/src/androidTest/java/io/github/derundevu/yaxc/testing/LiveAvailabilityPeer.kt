@@ -29,6 +29,7 @@ internal class LiveAvailabilityPeer(name: String, initialProbeStatus: Int = 204)
     val requests = LinkedBlockingQueue<Request>()
     val probeRequests = LinkedBlockingQueue<ProbeRequest>()
     val probeResponses = LinkedBlockingQueue<ProbeResponse>()
+    val rejectedTlsProbes = AtomicInteger()
     val frames = LinkedBlockingQueue<ByteArray>()
     val streamConnections = AtomicInteger()
     val failures = LinkedBlockingQueue<Throwable>()
@@ -69,7 +70,15 @@ internal class LiveAvailabilityPeer(name: String, initialProbeStatus: Int = 204)
         try {
             socket.use {
                 socket.soTimeout = 10_000
-                val input = socket.getInputStream()
+                val input = socket.getInputStream().buffered()
+                input.mark(2)
+                // The fallback HTTPS probe is redirected here, through the same fixture
+                // outbound as the primary. Refuse TLS immediately without reaching the Internet.
+                if (input.read() == 0x16 && input.read() == 0x03) {
+                    rejectedTlsProbes.incrementAndGet()
+                    return
+                }
+                input.reset()
                 val first = input.readHttpLine() ?: return
                 val parts = first.split(' ', limit = 3)
                 check(parts.size == 3 && parts[0] == "GET") { "Unexpected member request: $first" }

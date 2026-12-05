@@ -210,6 +210,20 @@ func healthTestConfig(t *testing.T, port int, url, strategy string, nodes []*hea
 	return string(encoded)
 }
 
+func withHealthTestFallback(t *testing.T, config, fallback string) string {
+	t.Helper()
+	var document map[string]any
+	if err := json.Unmarshal([]byte(config), &document); err != nil {
+		t.Fatal(err)
+	}
+	document[liveHealthMetadata].(map[string]any)["fallbackUrl"] = fallback
+	encoded, err := json.Marshal(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(encoded)
+}
+
 func healthTestListenAddress(t *testing.T) (string, int) {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -242,11 +256,13 @@ func startHealthTestCore(t *testing.T, config string) {
 }
 
 type healthTestMemberStatus struct {
-	ProfileID     int64  `json:"profileId"`
-	Fingerprint   string `json:"fingerprint"`
-	State         string `json:"state"`
-	LastCheckedAt int64  `json:"lastCheckedAt"`
-	DelayMS       int64  `json:"delayMs"`
+	ProfileID       int64               `json:"profileId"`
+	Fingerprint     string              `json:"fingerprint"`
+	State           string              `json:"state"`
+	LastCheckedAt   int64               `json:"lastCheckedAt"`
+	DelayMS         int64               `json:"delayMs"`
+	PrimaryFailure  *healthProbeFailure `json:"primaryFailure"`
+	FallbackFailure *healthProbeFailure `json:"fallbackFailure"`
 }
 
 type healthTestGroupStatus struct {
@@ -313,6 +329,24 @@ func nextHealthTestProbe(t *testing.T, node *healthTestNode) *healthTestProbe {
 	case <-time.After(3 * time.Second):
 		t.Fatal("no health request reached the configured member outbound")
 		return nil
+	}
+}
+
+func nextHealthTestProbeAt(t *testing.T, node *healthTestNode, path string) *healthTestProbe {
+	t.Helper()
+	event := nextHealthTestProbe(t, node)
+	if event.path != path {
+		t.Fatalf("health probe path = %q, want %q", event.path, path)
+	}
+	return event
+}
+
+func requireHealthTestProbeCanceled(t *testing.T, event *healthTestProbe) {
+	t.Helper()
+	select {
+	case <-event.canceled:
+	case <-time.After(time.Second):
+		t.Fatalf("request at %q was not canceled", event.path)
 	}
 }
 
@@ -418,6 +452,150 @@ func requireHealthTestBlocked(t *testing.T, address string, defaultNode *healthT
 	if after := defaultNode.streams.Load(); after != before {
 		t.Fatalf("all-down group leaked to the default outbound: before=%d after=%d", before, after)
 	}
+}
+
+func TestLiveHealthFallbackUsesSameOutboundAndSkipsOnPrimarySuccess(t *testing.T) {
+	useFastHealthTestOptions(t)
+	node := newHealthTestNode(t, 'A', 503, true)
+	defaultNode := newHealthTestNode(t, 'D', 204, false)
+	address, port := healthTestListenAddress(t)
+	config := healthTestConfig(t, port, "http://primary.invalid/primary", "LeastPing", []*healthTestNode{node}, []int64{1}, true, defaultNode)
+	startHealthTestCore(t, withHealthTestFallback(t, config, "http://fallback.invalid/fallback"))
+
+	nextHealthTestProbeAt(t, node, "/primary").reply <- 204
+	initial := waitHealthTestGroup(t, "primary success", func(group healthTestGroupStatus) bool { return healthTestActive(group, 1) })
+	primary := nextHealthTestProbeAt(t, node, "/primary")
+	// Deliberately hold the failed primary before starting the fallback so the
+	// reported delay can be distinguished from the duration of the entire round.
+	start := time.Now()
+	time.Sleep(110 * time.Millisecond)
+	primary.reply <- 403
+	nextHealthTestProbeAt(t, node, "/fallback").reply <- 204
+	group := waitHealthTestGroup(t, "fallback success", func(group healthTestGroupStatus) bool {
+		return healthTestMember(group, 1).LastCheckedAt > healthTestMember(initial, 1).LastCheckedAt
+	})
+	member := healthTestMember(group, 1)
+	elapsed := member.LastCheckedAt - start.UnixMilli()
+	if !healthTestActive(group, 1) || member.DelayMS < 0 || elapsed-member.DelayMS < 100 ||
+		member.PrimaryFailure != nil || member.FallbackFailure != nil {
+		t.Fatalf("fallback did not publish only its successful observation: %+v (elapsed %d ms)", member, elapsed)
+	}
+	requireHealthTestTarget(t, address, 'A')
+	if defaultNode.probes.Load() != 0 {
+		t.Fatal("health probes escaped the tagged member outbound")
+	}
+}
+
+func TestLiveHealthProbeFailureRejectsUnrecognizedErrorText(t *testing.T) {
+	for _, test := range []struct {
+		reason string
+		want   healthProbeFailure
+	}{
+		{"probe returned HTTP status 403 synthetic reason", healthProbeFailure{Kind: "http", HTTPStatus: 403}},
+		{"probe returned HTTP status 503", healthProbeFailure{Kind: "http", HTTPStatus: 503}},
+		{"relay: probe returned HTTP status 403", healthProbeFailure{Kind: "connection"}},
+		{"probe returned HTTP status 4030", healthProbeFailure{Kind: "connection"}},
+		{"probe returned HTTP status 4x3", healthProbeFailure{Kind: "connection"}},
+		{"relay error includes https://synthetic.invalid and timeout text", healthProbeFailure{Kind: "connection"}},
+	} {
+		if got := probeFailure(context.Background(), test.reason); got != test.want {
+			t.Errorf("probeFailure(%q) = %+v, want %+v", test.reason, got, test.want)
+		}
+	}
+}
+
+func TestLiveHealthFallbackBothFailClosedWithSanitizedReasons(t *testing.T) {
+	useFastHealthTestOptions(t)
+	lifecycleMu.Lock()
+	liveHealthDefaults.timeout = 750 * time.Millisecond
+	lifecycleMu.Unlock()
+	node := newHealthTestNode(t, 'A', 503, true)
+	defaultNode := newHealthTestNode(t, 'D', 204, false)
+	address, port := healthTestListenAddress(t)
+	config := healthTestConfig(t, port, "http://primary.invalid/primary", "Select", []*healthTestNode{node}, []int64{1}, true, defaultNode)
+	startHealthTestCore(t, withHealthTestFallback(t, config, "http://fallback.invalid/fallback?secret=synthetic"))
+
+	previous := int64(0)
+	for round := 1; round <= 2; round++ {
+		primary := nextHealthTestProbeAt(t, node, "/primary")
+		wantPrimary := healthProbeFailure{Kind: "http", HTTPStatus: 403}
+		wantFallback := healthProbeFailure{Kind: "timeout"}
+		if round == 1 {
+			// A full primary timeout must leave the fallback its own budget.
+			requireHealthTestProbeCanceled(t, primary)
+			nextHealthTestProbeAt(t, node, "/fallback").reply <- 503
+			wantPrimary = healthProbeFailure{Kind: "timeout"}
+			wantFallback = healthProbeFailure{Kind: "http", HTTPStatus: 503}
+		} else {
+			primary.reply <- 403
+			requireHealthTestProbeCanceled(t, nextHealthTestProbeAt(t, node, "/fallback"))
+		}
+		group := waitHealthTestGroup(t, "failed probe pair", func(group healthTestGroupStatus) bool {
+			return healthTestMember(group, 1).LastCheckedAt > previous
+		})
+		member := healthTestMember(group, 1)
+		want := "checking"
+		if round == 2 {
+			want = "unavailable"
+		}
+		if member.State != want || len(group.EligibleIDs) != 0 || member.PrimaryFailure == nil ||
+			*member.PrimaryFailure != wantPrimary || member.FallbackFailure == nil || *member.FallbackFailure != wantFallback {
+			t.Fatalf("round %d did not fail closed with distinct reasons: %+v (%+v, %+v)", round, member, member.PrimaryFailure, member.FallbackFailure)
+		}
+		previous = member.LastCheckedAt
+	}
+	if status := LiveRoutingStatus(); strings.Contains(status, ".invalid") || strings.Contains(status, "secret=") || strings.Contains(status, "Forbidden") {
+		t.Fatalf("raw probe endpoint or error leaked in status: %s", status)
+	}
+	requireHealthTestBlocked(t, address, defaultNode)
+	for success := 1; success <= 3; success++ {
+		nextHealthTestProbeAt(t, node, "/primary").reply <- 503
+		nextHealthTestProbeAt(t, node, "/fallback").reply <- 204
+		group := waitHealthTestGroup(t, "successful recovery round", func(group healthTestGroupStatus) bool {
+			return healthTestMember(group, 1).LastCheckedAt > previous
+		})
+		member := healthTestMember(group, 1)
+		if member.PrimaryFailure != nil || member.FallbackFailure != nil || healthTestActive(group, 1) != (success == 3) {
+			t.Fatalf("fallback recovery round %d did not clear failures and retain thresholds: %+v", success, group)
+		}
+		previous = member.LastCheckedAt
+	}
+	requireHealthTestTarget(t, address, 'A')
+}
+
+func TestLiveHealthFallbackOnlyRevisionCancelsOldRound(t *testing.T) {
+	useFastHealthTestOptions(t)
+	node := newHealthTestNode(t, 'A', 503, true)
+	defaultNode := newHealthTestNode(t, 'D', 204, false)
+	address, port := healthTestListenAddress(t)
+	config := healthTestConfig(t, port, "http://primary.invalid/primary", "Select", []*healthTestNode{node}, []int64{1}, true, defaultNode)
+	startHealthTestCore(t, withHealthTestFallback(t, config, "http://fallback.invalid/fallback-v1"))
+
+	nextHealthTestProbeAt(t, node, "/primary").reply <- 204
+	waitHealthTestGroup(t, "initial healthy round", func(group healthTestGroupStatus) bool { return healthTestActive(group, 1) })
+	nextHealthTestProbeAt(t, node, "/primary").reply <- 403
+	oldFallback := nextHealthTestProbeAt(t, node, "/fallback-v1")
+	if err := ApplyRouting(withHealthTestFallback(t, config, "http://fallback.invalid/fallback-v2")); err != nil {
+		t.Fatal(err)
+	}
+	requireHealthTestProbeCanceled(t, oldFallback)
+	oldFallback.reply <- 204
+	waitHealthTestGroup(t, "fallback-only revision requires fresh observation", func(group healthTestGroupStatus) bool {
+		member := healthTestMember(group, 1)
+		return member.State == "checking" && member.LastCheckedAt == 0 && len(group.EligibleIDs) == 0
+	})
+	requireHealthTestBlocked(t, address, defaultNode)
+
+	oldPrimary := nextHealthTestProbeAt(t, node, "/primary")
+	if err := ApplyRouting(withHealthTestFallback(t, config, "http://fallback.invalid/fallback-v3")); err != nil {
+		t.Fatal(err)
+	}
+	requireHealthTestProbeCanceled(t, oldPrimary)
+	oldPrimary.reply <- 403
+	nextHealthTestProbeAt(t, node, "/primary").reply <- 403
+	nextHealthTestProbeAt(t, node, "/fallback-v3").reply <- 204
+	waitHealthTestGroup(t, "current fallback makes member eligible", func(group healthTestGroupStatus) bool { return healthTestActive(group, 1) })
+	requireHealthTestTarget(t, address, 'A')
 }
 
 func TestLiveHealthSelectTransitionsPreserveRealStreams(t *testing.T) {
@@ -888,6 +1066,21 @@ func TestLiveHealthInvalidMetadataCannotReplaceHealthyRuntime(t *testing.T) {
 		{"unsupported URL", func(_ map[string]any, metadata, _ map[string]any, _ map[string]any) {
 			metadata["url"] = "ftp://probe.invalid/probe"
 		}},
+		{"fallback URL is relative", func(_ map[string]any, metadata, _ map[string]any, _ map[string]any) {
+			metadata["fallbackUrl"] = "/fallback"
+		}},
+		{"fallback URL equals primary", func(_ map[string]any, metadata, _ map[string]any, _ map[string]any) {
+			metadata["fallbackUrl"] = metadata["url"]
+		}},
+		{"fallback URL has credentials", func(_ map[string]any, metadata, _ map[string]any, _ map[string]any) {
+			metadata["fallbackUrl"] = "https://synthetic@fallback.invalid/probe"
+		}},
+		{"fallback URL has a fragment", func(_ map[string]any, metadata, _ map[string]any, _ map[string]any) {
+			metadata["fallbackUrl"] = "https://fallback.invalid/probe#synthetic"
+		}},
+		{"fallback URL null", func(_ map[string]any, metadata, _ map[string]any, _ map[string]any) {
+			metadata["fallbackUrl"] = nil
+		}},
 		{"interval too short", func(_ map[string]any, metadata, _ map[string]any, _ map[string]any) { metadata["intervalSeconds"] = 4 }},
 		{"interval too long", func(_ map[string]any, metadata, _ map[string]any, _ map[string]any) {
 			metadata["intervalSeconds"] = 3601
@@ -1213,9 +1406,14 @@ func TestLiveHealthIntervalPlansAndStaleness(t *testing.T) {
 			t.Fatalf("interval %d prematurely expired a fresh observation: %v", seconds, got)
 		}
 		record.checkedAt = now.Add(-plan.options.staleAfter)
+		record.primaryFailure = healthProbeFailure{Kind: "http", HTTPStatus: 403}
+		record.fallbackFailure = healthProbeFailure{Kind: "connection"}
 		monitor.publishLocked(now)
 		if got := plan.groups[0].candidates.Candidates(); len(got) != 0 || record.state != "checking" || !record.recovering || record.successes != 0 {
 			t.Fatalf("interval %d did not expire at its staleness boundary: record=%+v candidates=%v", seconds, record, got)
+		}
+		if record.primaryFailure != (healthProbeFailure{Kind: "stale"}) || record.fallbackFailure != (healthProbeFailure{}) {
+			t.Fatalf("expiry did not replace previous reasons with a primary stale marker: %+v", record)
 		}
 	}
 	if monitor.options.interval != 10*time.Second || initial.options.interval != 10*time.Second {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -53,8 +54,20 @@ type healthGroupConfig struct {
 
 type healthConfig struct {
 	URL             string              `json:"url"`
+	FallbackURL     string              `json:"fallbackUrl"`
 	IntervalSeconds *int                `json:"intervalSeconds"`
 	Groups          []healthGroupConfig `json:"groups"`
+}
+
+type healthProbeFailure struct {
+	Kind       string `json:"kind"`
+	HTTPStatus int    `json:"httpStatus,omitempty"`
+}
+
+type healthRoundResult struct {
+	alive             bool
+	delay             int64
+	primary, fallback healthProbeFailure
 }
 
 type healthRecord struct {
@@ -64,6 +77,8 @@ type healthRecord struct {
 	recovering          bool
 	checkedAt           time.Time
 	delayMs             int64
+	primaryFailure      healthProbeFailure
+	fallbackFailure     healthProbeFailure
 	next                time.Time
 	lastStarted         time.Time
 	inFlight            bool
@@ -96,10 +111,10 @@ type healthGroup struct {
 }
 
 type healthPlan struct {
-	url     string
-	options liveHealthOptions
-	groups  []*healthGroup
-	records map[string]*healthRecord
+	url, fallbackURL string
+	options          liveHealthOptions
+	groups           []*healthGroup
+	records          map[string]*healthRecord
 }
 
 // The stock observers have immutable prefix selectors and legacy unknown/error
@@ -120,12 +135,21 @@ type liveHealth struct {
 	started    bool
 }
 
+func parseHealthProbeURL(raw string) *url.URL {
+	parsed, err := url.Parse(raw)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" || parsed.User != nil || strings.Contains(raw, "#") {
+		return nil
+	}
+	return parsed
+}
+
 func parseHealthConfig(document map[string]any, entries map[string]*liveOutbound) (*healthConfig, error) {
 	value, exists := document[liveHealthMetadata]
 	if !exists {
 		return nil, nil
 	}
-	if interval, exists := object(value)["intervalSeconds"]; exists && interval == nil {
+	metadata := object(value)
+	if interval, exists := metadata["intervalSeconds"]; exists && interval == nil {
 		return nil, errors.New("managed availability intervalSeconds must be an integer from 5 to 3600")
 	}
 	encoded, err := json.Marshal(value)
@@ -144,9 +168,15 @@ func parseHealthConfig(document map[string]any, entries map[string]*liveOutbound
 	if config.IntervalSeconds != nil && (*config.IntervalSeconds < 5 || *config.IntervalSeconds > 3600) {
 		return nil, errors.New("managed availability intervalSeconds must be an integer from 5 to 3600")
 	}
-	probeURL, err := url.Parse(config.URL)
-	if err != nil || (probeURL.Scheme != "http" && probeURL.Scheme != "https") || probeURL.Hostname() == "" || probeURL.User != nil || probeURL.Fragment != "" || len(config.Groups) == 0 {
+	primary := parseHealthProbeURL(config.URL)
+	if primary == nil || len(config.Groups) == 0 {
 		return nil, errors.New("managed availability requires an absolute HTTP(S) probe URL and groups")
+	}
+	if _, exists := metadata["fallbackUrl"]; exists || config.FallbackURL != "" {
+		fallback := parseHealthProbeURL(config.FallbackURL)
+		if fallback == nil || fallback.String() == primary.String() {
+			return nil, errors.New("managed availability requires a distinct absolute HTTP(S) fallback probe URL")
+		}
 	}
 	balancers := make(map[string]map[string]any)
 	values, _ := object(document["routing"])["balancers"].([]any)
@@ -240,7 +270,8 @@ func prepareLiveHealth(server *core.Instance, document map[string]any, entries m
 		options.interval = time.Duration(*config.IntervalSeconds) * time.Second
 		options.staleAfter = 3*options.interval + options.timeout
 	}
-	plan := &healthPlan{url: config.URL, options: options, records: make(map[string]*healthRecord)}
+	plan := &healthPlan{url: config.URL, fallbackURL: config.FallbackURL, options: options, records: make(map[string]*healthRecord)}
+	endpoints := plan.url + "\x00" + plan.fallbackURL + "\x00"
 	for _, config := range config.Groups {
 		group := &healthGroup{config: config, rejectTag: outboundRuntimeTag(entries[config.BlockTag]), candidates: &healthCandidates{}}
 		for _, member := range config.Members {
@@ -249,7 +280,7 @@ func prepareLiveHealth(server *core.Instance, document map[string]any, entries m
 			if version == "" {
 				version = outboundRuntimeTag(entry)
 			}
-			key := plan.url + "\x00" + version
+			key := endpoints + version
 			record := plan.records[key]
 			if record == nil && monitor.plan != nil && !monitor.failed {
 				record = monitor.plan.records[key]
@@ -338,6 +369,8 @@ func (h *liveHealth) publishPlanLocked(plan *healthPlan, now time.Time) {
 	for _, record := range plan.records {
 		if record.state == "available" && !now.Before(record.checkedAt.Add(plan.options.staleAfter)) {
 			record.state, record.recovering, record.successes = "checking", true, 0
+			record.primaryFailure = healthProbeFailure{Kind: "stale"}
+			record.fallbackFailure = healthProbeFailure{}
 		}
 	}
 	for _, group := range plan.groups {
@@ -442,6 +475,46 @@ func (h *liveHealth) probe(ctx context.Context, tag, probeURL string, timeout ti
 	return observatory.Probe(ctx, h.dispatcher, tag, probeURL, timeout), false
 }
 
+func probeFailure(ctx context.Context, reason string) healthProbeFailure {
+	if status, ok := strings.CutPrefix(reason, "probe returned HTTP status "); ok &&
+		len(status) >= 3 && (len(status) == 3 || status[3] == ' ') && status[0] >= '1' && status[0] <= '9' {
+		if code, err := strconv.Atoi(status[:3]); err == nil {
+			return healthProbeFailure{Kind: "http", HTTPStatus: code}
+		}
+	}
+	if ctx.Err() == context.DeadlineExceeded {
+		return healthProbeFailure{Kind: "timeout"}
+	}
+	return healthProbeFailure{Kind: "connection"}
+}
+
+func (h *liveHealth) probeAttempt(ctx context.Context, tag, url string, timeout time.Duration) (observatory.ProbeResult, healthProbeFailure, bool) {
+	// Set our deadline before Observatory's own timer so a timeout can be
+	// classified without inspecting or publishing its raw connection errors.
+	attempt, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	result, panicked := h.probe(attempt, tag, url, timeout)
+	if result.Alive || panicked {
+		return result, healthProbeFailure{}, panicked
+	}
+	return result, probeFailure(attempt, result.LastErrorReason), false
+}
+
+func (h *liveHealth) probeRound(ctx context.Context, tag, primaryURL, fallbackURL string, timeout time.Duration) (healthRoundResult, bool) {
+	result, primary, panicked := h.probeAttempt(ctx, tag, primaryURL, timeout)
+	if result.Alive || panicked {
+		return healthRoundResult{alive: result.Alive, delay: result.Delay}, panicked
+	}
+	if fallbackURL == "" || ctx.Err() != nil {
+		return healthRoundResult{primary: primary}, false
+	}
+	result, fallback, panicked := h.probeAttempt(ctx, tag, fallbackURL, timeout)
+	if result.Alive || panicked {
+		return healthRoundResult{alive: result.Alive, delay: result.Delay}, panicked
+	}
+	return healthRoundResult{primary: primary, fallback: fallback}, false
+}
+
 func (h *liveHealth) worker() {
 	defer h.workers.Done()
 	for {
@@ -500,9 +573,9 @@ func (h *liveHealth) worker() {
 		selected.inFlight, selected.cancel = true, cancel
 		options := h.plan.options
 		selected.lastStarted, selected.next = now, now.Add(options.interval)
-		probeURL := h.plan.url
+		primaryURL, fallbackURL := h.plan.url, h.plan.fallbackURL
 		h.mu.Unlock()
-		result, failed := h.probe(probeCtx, selected.tag, probeURL, options.timeout)
+		result, failed := h.probeRound(probeCtx, selected.tag, primaryURL, fallbackURL, options.timeout)
 		cancel()
 		h.mu.Lock()
 		selected.inFlight, selected.cancel = false, nil
@@ -519,8 +592,9 @@ func (h *liveHealth) worker() {
 				continue
 			}
 			selected.checkedAt = time.Now()
-			if result.Alive {
-				selected.delayMs = result.Delay
+			selected.primaryFailure, selected.fallbackFailure = result.primary, result.fallback
+			if result.alive {
+				selected.delayMs = result.delay
 				selected.failures = 0
 				selected.successes++
 				if selected.state == "available" || (!selected.recovering && selected.state == "checking") || selected.successes >= h.plan.options.recoveryThreshold {
@@ -541,11 +615,13 @@ func (h *liveHealth) worker() {
 }
 
 type liveHealthMemberStatus struct {
-	ProfileID     int64  `json:"profileId"`
-	Fingerprint   string `json:"fingerprint"`
-	State         string `json:"state"`
-	LastCheckedAt int64  `json:"lastCheckedAt"`
-	DelayMs       int64  `json:"delayMs"`
+	ProfileID       int64              `json:"profileId"`
+	Fingerprint     string             `json:"fingerprint"`
+	State           string             `json:"state"`
+	LastCheckedAt   int64              `json:"lastCheckedAt"`
+	DelayMs         int64              `json:"delayMs"`
+	PrimaryFailure  healthProbeFailure `json:"primaryFailure,omitzero"`
+	FallbackFailure healthProbeFailure `json:"fallbackFailure,omitzero"`
 }
 
 type liveHealthGroupStatus struct {
@@ -582,7 +658,11 @@ func LiveRoutingStatus() string {
 					if !record.checkedAt.IsZero() {
 						checkedAt = record.checkedAt.UnixMilli()
 					}
-					row.Members = append(row.Members, liveHealthMemberStatus{ProfileID: member.ProfileID, Fingerprint: member.Fingerprint, State: record.state, LastCheckedAt: checkedAt, DelayMs: record.delayMs})
+					row.Members = append(row.Members, liveHealthMemberStatus{
+						ProfileID: member.ProfileID, Fingerprint: member.Fingerprint, State: record.state,
+						LastCheckedAt: checkedAt, DelayMs: record.delayMs,
+						PrimaryFailure: record.primaryFailure, FallbackFailure: record.fallbackFailure,
+					})
 					checking = checking || record.state == "checking"
 					if record.state == "available" && !h.failed && (group.config.Strategy != "LeastPing" || record.delayMs >= 0) {
 						row.EligibleProfileIDs = append(row.EligibleProfileIDs, member.ProfileID)

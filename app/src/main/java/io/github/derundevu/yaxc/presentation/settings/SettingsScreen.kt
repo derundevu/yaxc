@@ -89,6 +89,7 @@ import io.github.derundevu.yaxc.Settings
 import io.github.derundevu.yaxc.activity.ConfigsActivity
 import io.github.derundevu.yaxc.helper.ConfigHelper
 import io.github.derundevu.yaxc.helper.LiveRoutingHelper
+import io.github.derundevu.yaxc.helper.PingAddressPresets
 import io.github.derundevu.yaxc.helper.SubscriptionRefreshScheduler
 import io.github.derundevu.yaxc.helper.TransparentProxyHelper
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
@@ -670,6 +671,7 @@ fun SettingsScreen(
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var showPingTypeDialog by rememberSaveable { mutableStateOf(false) }
+    var showPingPresetDialog by rememberSaveable { mutableStateOf(false) }
     var showDnsPresetDialog by rememberSaveable { mutableStateOf(false) }
     var tunRoutesDraft by rememberSaveable { mutableStateOf(tunRoutes.joinToString("\n")) }
 
@@ -835,6 +837,7 @@ fun SettingsScreen(
                             onFormStateChange = onFormStateChange,
                             onLanguageClick = { showLanguageDialog = true },
                             onThemeClick = { showThemeDialog = true },
+                            onPingPresetClick = { showPingPresetDialog = true },
                             onPingTypeClick = { showPingTypeDialog = true },
                             onSystemVpnSettings = onSystemVpnSettings,
                         )
@@ -949,6 +952,54 @@ fun SettingsScreen(
         )
     }
 
+    if (showPingPresetDialog) {
+        val selectedPreset = PingAddressPresets.matching(formState.pingAddress)
+        AlertDialog(
+            onDismissRequest = { showPingPresetDialog = false },
+            title = { Text(text = textResource(R.string.settingsPingPresetTitle)) },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)
+                        .testTag("settings:ping-preset-list"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(PingAddressPresets.popular, key = { it.id }) { preset ->
+                        val selected = selectedPreset == preset
+                        YaxcDialogOption(
+                            selected = selected,
+                            onClick = {
+                                onFormStateChange(formState.copy(pingAddress = preset.url))
+                                showPingPresetDialog = false
+                            },
+                            modifier = Modifier.testTag("settings:ping-preset:${preset.id}"),
+                            initialFocus = false,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(text = preset.provider, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = preset.url,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (selected) LocalContentColor.current else YaxcTheme.extendedColors.textMuted,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showPingPresetDialog = false },
+                    modifier = Modifier.yaxcDialogAction(initialFocus = true),
+                ) {
+                    Text(text = textResource(R.string.close))
+                }
+            },
+        )
+    }
+
     if (showPingTypeDialog) {
         AlertDialog(
             onDismissRequest = { showPingTypeDialog = false },
@@ -998,6 +1049,7 @@ private fun BasicSettingsTab(
     onFormStateChange: (SettingsFormState) -> Unit,
     onLanguageClick: () -> Unit,
     onThemeClick: () -> Unit,
+    onPingPresetClick: () -> Unit,
     onPingTypeClick: () -> Unit,
     onSystemVpnSettings: () -> Unit,
 ) {
@@ -1143,6 +1195,16 @@ private fun BasicSettingsTab(
                         )
                     }
                 },
+            )
+            SettingsDivider()
+            SettingsRow(
+                title = textResource(R.string.settingsPingPresetTitle),
+                subtitle = textResource(R.string.settingsPingPresetLead),
+                value = PingAddressPresets.matching(formState.pingAddress)?.provider
+                    ?: textResource(R.string.settingsDnsPresetCustom),
+                icon = Icons.Outlined.Speed,
+                modifier = Modifier.testTag("settings:ping-preset"),
+                onClick = onPingPresetClick,
             )
             SettingsDivider()
             SettingsTextField(

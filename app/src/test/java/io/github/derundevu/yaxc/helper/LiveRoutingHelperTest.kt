@@ -14,6 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.net.URI
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -85,6 +86,9 @@ class LiveRoutingHelperTest : HelperSettingsTest() {
             val built = compile(plan, profiles, base, uids = mapOf("com.example.member" to 10001), pingAddress = "https://probe.test/204?q=one")
             val health = built.getJSONObject("_yaxcLiveHealth")
             assertEquals("https://probe.test/204?q=one", health.getString("url"))
+            val fallback = URI(health.getString("fallbackUrl"))
+            assertEquals("https", fallback.scheme)
+            assertFalse(URI(health.getString("url")).host.equals(fallback.host, ignoreCase = true))
             assertEquals(10, health.getInt("intervalSeconds"))
             val metadata = health.getJSONArray("groups").getJSONObject(0)
             assertEquals(group.id, metadata.getString("id"))
@@ -208,6 +212,34 @@ class LiveRoutingHelperTest : HelperSettingsTest() {
             raw.replace("\"running\":true", "\"running\":false")).forEach { invalid ->
             expectError("") { LiveRoutingHelper.decodeRuntimeStatus(invalid) }
         }
+    }
+
+    @Test
+    fun runtimeProbeFailuresKeepOnlyTypedReasonsAndValidFailureStatuses() {
+        fun member(primary: String, fallback: String) = LiveRoutingHelper.decodeRuntimeStatus(
+            """{"running":true,"groups":[{"id":"health","strategy":"Select","selectedProfileId":1,
+                "state":"unavailable","activeProfileId":null,"eligibleProfileIds":[],"members":[
+                {"profileId":1,"fingerprint":"source-hash","state":"unavailable","lastCheckedAt":1760000000123,
+                 "delayMs":0,"primaryFailure":$primary,"fallbackFailure":$fallback}]}]}""",
+        ).groups.single().members.single()
+
+        val failed = member("""{"kind":"http","httpStatus":403,"error":"https://user:pass@example.test"}""",
+            """{"kind":"timeout"}""")
+        assertEquals(LiveRoutingProbeFailure.Http(403), failed.primaryFailure)
+        assertEquals(LiveRoutingProbeFailure.Timeout, failed.fallbackFailure)
+
+        val expired = member("""{"kind":"stale"}""", """{"kind":"stale"}""")
+        assertEquals(LiveRoutingProbeFailure.Stale, expired.primaryFailure)
+        assertEquals(null, expired.fallbackFailure)
+
+        for (invalid in listOf("99", "204", "600", "403.0", "4294967699", "\"403\"", "null")) {
+            val degraded = member("""{"kind":"http","httpStatus":$invalid}""", """{"kind":"connection"}""")
+            assertEquals(null, degraded.primaryFailure)
+            assertEquals(LiveRoutingProbeFailure.Connection, degraded.fallbackFailure)
+        }
+        val unknown = member("""{"kind":"https://user:pass@example.test"}""", "\"raw error\"")
+        assertEquals(null, unknown.primaryFailure)
+        assertEquals(null, unknown.fallbackFailure)
     }
 
     @Test

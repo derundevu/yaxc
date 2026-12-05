@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import androidx.core.os.LocaleListCompat
 import io.github.derundevu.yaxc.BuildConfig
 import io.github.derundevu.yaxc.helper.AntifilterHelper
+import io.github.derundevu.yaxc.helper.PingAddressPresets.DEFAULT_URL as DEFAULT_PING_ADDRESS
 import io.github.derundevu.yaxc.helper.SubscriptionRefreshHelper
 import org.json.JSONArray
 import org.json.JSONObject
@@ -85,8 +86,6 @@ class Settings private constructor(private val context: Context, private val ini
         private const val LEGACY_DEFAULT_USER_AGENT = "${BuildConfig.APPLICATION_ID}/${BuildConfig.VERSION_NAME}"
         private const val DEFAULT_USER_AGENT = "yaxc/${BuildConfig.VERSION_NAME}"
         private const val PREVIOUS_DEFAULT_PING_ADDRESS = "https://www.google.com"
-        private const val DEFAULT_PING_ADDRESS =
-            "https://connectivitycheck.gstatic.com/generate_204"
         private const val DEFAULT_PING_TYPE = "get"
         private const val DEFAULT_ENCRYPTED_DNS = "https://1.1.1.1/dns-query"
         private const val SYSTEM_LANGUAGE_TAG = "system"

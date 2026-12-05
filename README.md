@@ -406,19 +406,23 @@ not block ordinary profile connections. The saved plan need not be edited or del
 All group members stay loaded in Live Routing, so changing the default group, selected member or strategy alone
 does not allocate new native handlers.
 
-Availability checks perform an HTTP GET to the existing **Ping Address** setting through each member's complete
-outbound graph, not a direct server-port test. The URL must be HTTP(S); only 2xx succeeds and redirects are not
-followed. The manual ping type/timeout do not change these background checks.
+Availability checks send an HTTP GET to **Ping Address** through each member's outbound graph. If that request
+fails, Live Routing tries Cloudflare through the same member (or Google if the primary is a Cloudflare address).
+Either address can pass with HTTP 2xx; redirects are not followed. Manual ping type and timeout do not affect
+these checks.
+
+Under **Settings → Preferences → Basic → Resources**, choose a ping address preset from Google, Cloudflare,
+Apple or Mozilla, or edit the URL by hand. Unavailable members show separate reasons for the two attempts,
+such as an HTTP status or timeout, in the group's profile picker.
 
 - Checks start immediately. Set **Settings → Preferences → Basic → Live Routing → Availability check interval**
   to **5–3600 seconds**, default **10**. Saving updates only an active health-enabled Live Routing session without reconnecting.
-  The timeout remains **5 seconds**, with at most **4 concurrent probes** across groups. Large groups can queue.
-- An untested member is **checking**, not healthy. Its first success admits it; **2 consecutive failures** remove
-  it, and **3 consecutive successes** restore it. Observations expire after **3 × interval + 5 seconds** (35 by default)
-  and need three successes again. Endpoint/graph or probe-URL changes cannot inherit old observations.
-- At the default interval and without queueing, failure detection is approximately **10–25 seconds**; recovery is
-  approximately **20–35 seconds** after service returns. Longer intervals slow both. The UI refreshes status about
-  once a second. These are not user-request timeouts.
+  Each request gets up to **5 seconds**, with at most **4 members checked concurrently** across groups.
+  Large groups can queue.
+- An untested member is **checking**, not healthy. Its first successful round admits it. **2 consecutive failed
+  rounds** remove it, and **3 consecutive successful rounds** restore it. Observations expire after
+  **3 × interval + 5 seconds** (35 by default) and need three successes again. Graph or probe-address changes
+  cannot inherit old observations. The UI refreshes status about once a second.
 - Select returns new connections to the highest-priority eligible node. Least ping uses the lowest last successful
   measured delay; a transient failure retains that delay until health thresholds remove the member. Random/Round robin
   have multiple eligible participants, not one active node. The editor distinguishes configuration, runtime and unsaved edits.
@@ -426,9 +430,8 @@ followed. The manual ping type/timeout do not change these background checks.
   controller error. It never escapes through the ordinary profile, another group, default outbound or direct route.
   This also applies when that group is the independent default or is reached through Default route/Core Routing.
 
-The check proves only this HTTP request through that graph at that time, not every site, DNS request or TCP/UDP
-protocol. A broken probe endpoint can mark otherwise usable members unavailable; choose an endpoint suitable for
-your network. Checks consume network traffic and battery while the core is running.
+The check confirms only that one HTTP request worked through that graph. A usable node can still be marked
+unavailable if neither address works. Checks consume network traffic and battery while the core is running.
 
 Accepted changes affect **new flows** without restarting Xray or the TUN, changing the selected connection or
 interrupting established streams. Validation/live-update errors keep the previous runtime. Endpoint or graph changes

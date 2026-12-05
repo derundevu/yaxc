@@ -18,10 +18,22 @@ import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.OsConstants
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.core.content.ContextCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.derundevu.yaxc.activity.LiveRoutingActivity
 import io.github.derundevu.yaxc.database.Config
 import io.github.derundevu.yaxc.database.Link
 import io.github.derundevu.yaxc.database.Profile
@@ -32,6 +44,7 @@ import io.github.derundevu.yaxc.helper.LiveRoutingGroupStatus
 import io.github.derundevu.yaxc.helper.LiveRoutingHelper
 import io.github.derundevu.yaxc.helper.LiveRoutingMemberStatus
 import io.github.derundevu.yaxc.helper.LiveRoutingPlan
+import io.github.derundevu.yaxc.helper.LiveRoutingProbeFailure
 import io.github.derundevu.yaxc.helper.ProxyGroup
 import io.github.derundevu.yaxc.service.TProxyService
 import io.github.derundevu.yaxc.testing.DeadlineInputStream
@@ -40,6 +53,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.Closeable
@@ -64,6 +78,8 @@ import java.util.concurrent.TimeUnit
  */
 @RunWith(AndroidJUnit4::class)
 class LiveRoutingAvailabilityIntegrationTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
     private lateinit var context: Context
     private lateinit var settings: Settings
     private lateinit var db: YaxcDatabase
@@ -242,8 +258,13 @@ class LiveRoutingAvailabilityIntegrationTest {
             val firstFailure = awaitProbe(primaryPeer, 0, 503)
             val secondFailure = awaitProbe(primaryPeer, 0, 503)
             assertProductionInterval(firstFailure, secondFailure)
-            awaitObserved(primary, secondFailure) { it.state == "unavailable" }
+            awaitObserved(primary, secondFailure) {
+                it.state == "unavailable" && it.primaryFailure == LiveRoutingProbeFailure.Http(503) &&
+                    it.fallbackFailure == LiveRoutingProbeFailure.Connection
+            }
+            assertTrue("Both failed rounds must try TLS through the primary member", primaryPeer.rejectedTlsProbes.get() >= 2)
             assertEquals(backup.id, health().activeProfileId)
+            requireVisibleProbeFailures(primary)
 
             val recovery = primaryPeer.configureProbes(204)
             var previous: LiveAvailabilityPeer.ProbeResponse? = null
@@ -252,7 +273,8 @@ class LiveRoutingAvailabilityIntegrationTest {
                 previous?.let { assertProductionInterval(it, observation) }
                 previous = observation
                 awaitObserved(primary, observation) {
-                    it.state == if (index == 2) "available" else "unavailable"
+                    it.state == (if (index == 2) "available" else "unavailable") &&
+                        it.primaryFailure == null && it.fallbackFailure == null
                 }
                 val expected = if (index == 2) primaryPeer else backupPeer
                 assertEquals(if (index == 2) primary.id else backup.id, health().activeProfileId)
@@ -322,12 +344,14 @@ class LiveRoutingAvailabilityIntegrationTest {
             flow.exchange("old-established-primary-during-new-endpoint-check")
             networkObserver!!.assertUnchanged(network)
 
-            // Withhold the real HTTP reply; one native five-second timeout must not inherit
-            // the previous endpoint's healthy state, nor make the first-failure member eligible.
+            // Withhold the HTTP reply. The five-second primary timeout and immediate TLS
+            // refusal must not inherit the previous endpoint's state or make it eligible.
             val timedOut = awaitHealth(timeoutMillis = 12_000) {
                 val replaced = member(it, primary)
                 replaced.fingerprint == fingerprint && replaced.lastCheckedAt >= heldProbe.startedAt &&
-                    replaced.state == "checking" && it.activeProfileId == backup.id
+                    replaced.state == "checking" && it.activeProfileId == backup.id &&
+                    replaced.primaryFailure == LiveRoutingProbeFailure.Timeout &&
+                    replaced.fallbackFailure == LiveRoutingProbeFailure.Connection
             }
             val timeoutDuration = member(timedOut, primary).lastCheckedAt - heldProbe.startedAt
             assertTrue("Expected production 5s timeout, observed ${timeoutDuration}ms", timeoutDuration in 4_000L..9_000L)
@@ -400,6 +424,36 @@ class LiveRoutingAvailabilityIntegrationTest {
             flow.exchange("least-ping-held-after-interval")
         }
         assertPeerHealth()
+    }
+
+    private fun requireVisibleProbeFailures(profile: Profile) {
+        ActivityScenario.launch(LiveRoutingActivity::class.java).use { editor ->
+            lateinit var chooseProfiles: String
+            lateinit var primaryReason: String
+            lateinit var fallbackReason: String
+            editor.onActivity {
+                chooseProfiles = it.getString(R.string.liveRoutingChooseProfiles, 2)
+                primaryReason = it.getString(R.string.liveRoutingProbePrimaryReason,
+                    it.getString(R.string.liveRoutingProbeHttpStatus, 503))
+                fallbackReason = it.getString(R.string.liveRoutingProbeFallbackReason,
+                    it.getString(R.string.liveRoutingProbeConnection))
+            }
+            val header = "live-routing:group-header:$GROUP_ID"
+            val memberTag = "live-routing:profile:${profile.id}"
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithTag(header).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+            compose.onNodeWithTag(header).performScrollTo().performClick()
+            compose.onNodeWithText(chooseProfiles).performScrollTo().performClick()
+            val list = compose.onNodeWithTag("live-routing:profiles-list")
+            compose.waitUntil(5_000) {
+                runCatching { list.performScrollToNode(hasTestTag(memberTag)) }.isSuccess
+            }
+            for (reason in listOf(primaryReason, fallbackReason)) {
+                compose.onNode(hasText(reason) and hasAnyAncestor(hasTestTag(memberTag)), useUnmergedTree = true)
+                    .assertIsDisplayed()
+            }
+        }
     }
 
     private fun peer(name: String, status: Int = 204) = LiveAvailabilityPeer(name, status).also { peers += it }
