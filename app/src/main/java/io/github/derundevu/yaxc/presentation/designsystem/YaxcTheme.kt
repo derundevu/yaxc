@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -211,27 +212,33 @@ fun yaxcSoftOnSurface(darkAlpha: Float, lightAlpha: Float = darkAlpha): Color {
 }
 
 @Composable
+private fun YaxcThemeStyle.resolve(): YaxcThemeStyle = when (this) {
+    YaxcThemeStyle.System -> if (isSystemInDarkTheme()) YaxcThemeStyle.MidnightBlue else YaxcThemeStyle.LightSlate
+    else -> this
+}
+
+private fun YaxcThemeStyle.colorScheme(): ColorScheme = when (this) {
+    YaxcThemeStyle.System -> error("System theme must be resolved before color selection")
+    YaxcThemeStyle.MidnightBlue -> midnightBlueColorScheme()
+    YaxcThemeStyle.Graphite -> graphiteColorScheme()
+    YaxcThemeStyle.Mint -> mintColorScheme()
+    YaxcThemeStyle.LightSlate -> lightSlateColorScheme()
+}
+
+@Composable
+internal fun yaxcThemePreviewColors(style: YaxcThemeStyle): ColorScheme {
+    val resolvedStyle = style.resolve()
+    return remember(resolvedStyle) { resolvedStyle.colorScheme() }
+}
+
+@Composable
 fun YaxcTheme(
     style: YaxcThemeStyle = YaxcThemeStyle.System,
     feedback: YaxcFeedbackState = remember { YaxcFeedbackState() },
     content: @Composable () -> Unit,
 ) {
-    val resolvedStyle = when (style) {
-        YaxcThemeStyle.System -> if (isSystemInDarkTheme()) {
-            YaxcThemeStyle.MidnightBlue
-        } else {
-            YaxcThemeStyle.LightSlate
-        }
-        else -> style
-    }
-
-    val colorScheme = when (resolvedStyle) {
-        YaxcThemeStyle.System -> error("System theme must be resolved before color selection")
-        YaxcThemeStyle.MidnightBlue -> midnightBlueColorScheme()
-        YaxcThemeStyle.Graphite -> graphiteColorScheme()
-        YaxcThemeStyle.Mint -> mintColorScheme()
-        YaxcThemeStyle.LightSlate -> lightSlateColorScheme()
-    }
+    val resolvedStyle = style.resolve()
+    val colorScheme = resolvedStyle.colorScheme()
 
     val extendedColors = when (resolvedStyle) {
         YaxcThemeStyle.System -> error("System theme must be resolved before color selection")

@@ -10,8 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,21 +32,28 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -66,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -81,6 +89,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.R
@@ -94,6 +103,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppB
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcClickable
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
 import io.github.derundevu.yaxc.repository.ConnectionCaptureStatus
 import java.text.DateFormat
 import java.util.Date
@@ -160,7 +170,15 @@ fun ConnectionAnalyticsScreen(
                 backLabel = stringResource(R.string.ca_back),
                 backModifier = Modifier.testTag("analytics:back"),
                 actions = {
-                    TextButton(onClick = { historyOpen = true }, modifier = Modifier.testTag("analytics:history")) {
+                    OutlinedButton(
+                        onClick = { historyOpen = true },
+                        modifier = Modifier
+                            .padding(end = YaxcTheme.spacing.md)
+                            .testTag("analytics:history")
+                            .yaxcTvFocus(CircleShape),
+                        border = analyticsControlBorder(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                    ) {
                         Text(stringResource(R.string.ca_history))
                     }
                 },
@@ -213,6 +231,7 @@ fun ConnectionAnalyticsScreen(
                             onQuery = changeQuery,
                             onShowFilters = showFilters,
                             onShowFlow = showFlow,
+                            selectedFlowId = detailId,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -243,6 +262,7 @@ fun ConnectionAnalyticsScreen(
                         onQuery = { if (active) changeQuery(it) },
                         onShowFilters = { if (active) showFilters() },
                         onShowFlow = { if (active) showFlow(it) },
+                        selectedFlowId = detailId,
                         active = active,
                     )
                 }
@@ -309,6 +329,7 @@ private fun AnalyticsList(
     onShowFilters: () -> Unit,
     onShowFlow: (ConnectionFlow) -> Unit,
     modifier: Modifier = Modifier,
+    selectedFlowId: String? = null,
     isRoot: Boolean = state.query.selection == null,
     active: Boolean = true,
 ) {
@@ -339,9 +360,9 @@ private fun AnalyticsList(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     if (isRoot) {
-                        ChipRow {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                             ConnectionGrouping.entries.forEach { group ->
-                                FilterChip(
+                                AnalyticsFilterChip(
                                     selected = query.grouping == group,
                                     onClick = { if (group != query.grouping) onQuery(query.copy(grouping = group, selection = null)) },
                                     label = {
@@ -376,7 +397,7 @@ private fun AnalyticsList(
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                         ConnectionFilter.entries.forEach { filter ->
-                            FilterChip(
+                            AnalyticsFilterChip(
                                 selected = (if (isRoot) query.rootFilter else query.filter) == filter,
                                 onClick = {
                                     onQuery(
@@ -458,9 +479,38 @@ private fun AnalyticsList(
             }
         }
         items(flows, key = { it.key }, contentType = { "flow" }) { flow ->
-            FlowRow(flow, query.grouping, iconCache) { onShowFlow(flow) }
+            FlowRow(flow, query.grouping, iconCache, flow.record.id == selectedFlowId) { onShowFlow(flow) }
         }
     }
+}
+
+@Composable
+private fun analyticsControlBorder() = BorderStroke(
+    1.dp,
+    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+)
+
+@Composable
+private fun AnalyticsFilterChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = label,
+        modifier = modifier,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = colors.surface,
+            labelColor = colors.onSurface,
+            selectedContainerColor = colors.primary,
+            selectedLabelColor = colors.onPrimary,
+        ),
+        border = if (selected) null else analyticsControlBorder(),
+    )
 }
 
 private fun ConnectionAnalyticsQuery.advancedFilterCount(): Int =
@@ -478,14 +528,23 @@ private fun FilterButton(query: ConnectionAnalyticsQuery, onClick: () -> Unit) {
     } else {
         stringResource(R.string.ca_filters_count, count)
     }
-    IconButton(onClick = onClick, modifier = Modifier.testTag("analytics:filters")) {
+    val colors = MaterialTheme.colorScheme
+    OutlinedIconButton(
+        onClick = onClick,
+        modifier = Modifier.testTag("analytics:filters").yaxcTvFocus(CircleShape),
+        colors = IconButtonDefaults.outlinedIconButtonColors(
+            containerColor = if (count > 0) colors.primary else colors.surface,
+            contentColor = if (count > 0) colors.onPrimary else colors.onSurface,
+        ),
+        border = if (count > 0) null else analyticsControlBorder(),
+    ) {
         BadgedBox(
             badge = {
                 if (count > 0) {
                     Badge(
                         modifier = Modifier.clearAndSetSemantics {},
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = colors.onPrimary,
+                        contentColor = colors.primary,
                     ) { Text(count.toString()) }
                 }
             },
@@ -493,19 +552,9 @@ private fun FilterButton(query: ConnectionAnalyticsQuery, onClick: () -> Unit) {
             Icon(
                 Icons.Outlined.FilterList,
                 contentDescription = description,
-                tint = YaxcTheme.extendedColors.textMuted,
             )
         }
     }
-}
-
-@Composable
-private fun ChipRow(content: @Composable () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) { content() }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -681,97 +730,110 @@ private fun <T> Choice(
 
 @Composable
 private fun SummaryRow(summary: ConnectionSummary, cache: ConnectionIconCache, isSelected: Boolean?, onClick: () -> Unit) {
-    YaxcCard(
-        modifier = Modifier
-            .yaxcClickable(shape = MaterialTheme.shapes.large, onClick = onClick)
-            .then(if (isSelected != null) Modifier.semantics { selected = isSelected } else Modifier)
-            .then(if (isSelected == true) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.large) else Modifier)
-            .testTag(summary.key),
-        contentPadding = YaxcTheme.paddings.card,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            ConnectionAppIcon(summary.identity, cache)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    AnalyticsRecordCard(summary.key, isSelected, onClick) {
+        ConnectionAppIcon(summary.identity, cache)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                identityTitle(summary.identity),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val metadata = listOfNotNull(
+                summary.identity.detail.takeIf { it.isNotEmpty() },
+                if (summary.identity.sharedUid) stringResource(R.string.connectionAnalyticsSharedUid) else null,
+            ).joinToString(" · ")
+            if (metadata.isNotBlank()) {
                 Text(
-                    identityTitle(summary.identity),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    metadata,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val metadata = listOfNotNull(
-                    summary.identity.detail.takeIf { it.isNotEmpty() },
-                    if (summary.identity.sharedUid) stringResource(R.string.connectionAnalyticsSharedUid) else null,
-                ).joinToString(" · ")
-                if (metadata.isNotBlank()) {
-                    Text(
-                        metadata,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = YaxcTheme.extendedColors.textMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(
-                    stringResource(
-                        R.string.ca_summary,
-                        summary.activeCount,
-                        summary.totals.count - summary.activeCount,
-                        summary.totals.upload,
-                        summary.totals.download,
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = YaxcTheme.extendedColors.textMuted,
-                )
             }
+            Text(
+                stringResource(
+                    R.string.ca_summary,
+                    summary.activeCount,
+                    summary.totals.count - summary.activeCount,
+                    summary.totals.upload,
+                    summary.totals.download,
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
 @Composable
-private fun FlowRow(flow: ConnectionFlow, grouping: ConnectionGrouping, cache: ConnectionIconCache, onClick: () -> Unit) {
+private fun FlowRow(
+    flow: ConnectionFlow,
+    grouping: ConnectionGrouping,
+    cache: ConnectionIconCache,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
     val opposite = if (grouping == ConnectionGrouping.App) flow.config else flow.app
+    AnalyticsRecordCard(flow.key, isSelected, onClick, minHeight = 52.dp) {
+        if (opposite.kind == ConnectionIdentityKind.App) {
+            ConnectionAppIcon(opposite, cache, 28.dp)
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                flow.endpoint.ifBlank { stringResource(R.string.connectionAnalyticsUnknownDestination) },
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${stateTitle(flow.record.state)} · ${flow.record.protocol.uppercase()} · ${identityTitle(opposite)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${flow.started} · ↑ ${flow.upload} · ↓ ${flow.download}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnalyticsRecordCard(
+    key: String,
+    isSelected: Boolean?,
+    onClick: () -> Unit,
+    minHeight: Dp = 0.dp,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
     YaxcCard(
-        modifier = Modifier
-            .yaxcClickable(shape = MaterialTheme.shapes.large, onClick = onClick)
-            .testTag(flow.key),
-        contentPadding = YaxcTheme.paddings.card,
+        modifier = Modifier.testTag(key)
+            .then(if (isSelected != null) Modifier.semantics { selected = isSelected } else Modifier),
+        onClick = onClick,
+        containerColor = if (isSelected == true) lerp(colors.surface, colors.primary, 0.22f) else Color.Unspecified,
+        border = if (isSelected == true) BorderStroke(2.dp, colors.primary) else null,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = minHeight),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (opposite.kind == ConnectionIdentityKind.App) {
-                ConnectionAppIcon(opposite, cache, 28.dp)
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    flow.endpoint.ifBlank { stringResource(R.string.connectionAnalyticsUnknownDestination) },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    "${stateTitle(flow.record.state)} · ${flow.record.protocol.uppercase()} · ${identityTitle(opposite)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = YaxcTheme.extendedColors.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    "${flow.started} · ↑ ${flow.upload} · ↓ ${flow.download}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = YaxcTheme.extendedColors.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            content()
+            Icon(
+                imageVector = if (isSelected == true) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = if (isSelected == true) colors.primary else colors.onSurfaceVariant,
+            )
         }
     }
 }

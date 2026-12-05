@@ -68,7 +68,6 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcAppTheme
@@ -94,7 +93,7 @@ class DeviceTransferActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.enableYaxcEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         if (savedInstanceState == null) intent.getStringExtra(EXTRA_TRANSFER_CODE)?.let(model::scanned)
@@ -102,6 +101,7 @@ class DeviceTransferActivity : AppCompatActivity() {
         val canScan = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA)
         setContent {
             YaxcAppTheme {
+                window.YaxcSystemBarAppearance()
                 val state by model.state.collectAsStateWithLifecycle()
                 val onBack = if (state == DeviceTransferState.Home) ::finish else model::reset
                 BackHandler(enabled = state != DeviceTransferState.Home, onBack = onBack)

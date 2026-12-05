@@ -2,12 +2,9 @@ package io.github.derundevu.yaxc.activity
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.WindowCompat
 import io.github.derundevu.yaxc.dto.SubscriptionMetadata
 import io.github.derundevu.yaxc.presentation.connection.ConnectionInfoScreen
 import io.github.derundevu.yaxc.presentation.connection.ConnectionInfoScreenState
@@ -54,12 +51,7 @@ class ConnectionInfoActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-        }
+        window.enableYaxcEdgeToEdge()
 
         val state = ConnectionInfoScreenState(
             selectedSourceName = intent.getStringExtra(EXTRA_SELECTED_SOURCE_NAME).orEmpty(),
@@ -77,6 +69,7 @@ class ConnectionInfoActivity : AppCompatActivity() {
 
         setContent {
             YaxcAppTheme {
+                window.YaxcSystemBarAppearance()
                 ConnectionInfoScreen(
                     state = state,
                     onBack = ::finish,

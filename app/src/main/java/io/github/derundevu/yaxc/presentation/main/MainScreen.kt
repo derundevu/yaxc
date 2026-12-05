@@ -2457,7 +2457,7 @@ private fun ProfileCard(
     )
     val borderColor by animateColorAsState(
         targetValue = if (isSelected) {
-            YaxcTheme.extendedColors.success.copy(alpha = 0.46f)
+            YaxcTheme.extendedColors.success.copy(alpha = 0.82f)
         } else {
             yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.92f)
         },
@@ -2465,7 +2465,7 @@ private fun ProfileCard(
         label = "profile_card_border",
     )
     val accentAlpha by animateFloatAsState(
-        targetValue = if (isSelected) 0.22f else 0.08f,
+        targetValue = if (isSelected) 0.38f else 0.08f,
         animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
         label = "profile_card_accent_alpha",
     )

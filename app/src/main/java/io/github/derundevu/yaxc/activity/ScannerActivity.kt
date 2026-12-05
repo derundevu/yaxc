@@ -55,7 +55,7 @@ class ScannerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableYaxcEdgeToEdge()
+        window.enableYaxcEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         cameraError = savedInstanceState?.getString(STATE_CAMERA_ERROR)
         val transferring = intent.getBooleanExtra(EXTRA_DEVICE_TRANSFER, false)
@@ -63,7 +63,7 @@ class ScannerActivity : AppCompatActivity() {
 
         setContent {
             YaxcAppTheme(feedback = feedback) {
-                YaxcSystemBarAppearance()
+                window.YaxcSystemBarAppearance()
                 ScannerScreen(
                     title = title,
                     lead = if (transferring) R.string.deviceTransferScanHelp else R.string.scannerScreenLead,

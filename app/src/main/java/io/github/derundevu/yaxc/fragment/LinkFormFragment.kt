@@ -70,12 +70,13 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.Settings
+import io.github.derundevu.yaxc.activity.YaxcSystemBarAppearance
+import io.github.derundevu.yaxc.activity.enableYaxcEdgeToEdge
 import io.github.derundevu.yaxc.viewmodel.LinksManagerViewModel
 import io.github.derundevu.yaxc.database.Link
 import io.github.derundevu.yaxc.helper.HttpHelper
@@ -121,7 +122,10 @@ class LinkFormFragment : DialogFragment() {
         return ComponentDialog(requireContext()).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
             setCanceledOnTouchOutside(false)
-            window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            window?.apply {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                enableYaxcEdgeToEdge()
+            }
             setContentView(
                 ComposeView(context).apply {
                     setViewCompositionStrategy(
@@ -129,6 +133,7 @@ class LinkFormFragment : DialogFragment() {
                     )
                     setContent {
                         YaxcAppTheme {
+                            window?.YaxcSystemBarAppearance()
                             val report = state.refreshResult
                             LinkFormDialogContent(
                                 link = link,
@@ -173,7 +178,6 @@ class LinkFormFragment : DialogFragment() {
     override fun onStart() {
         super.onStart()
         dialog?.window?.apply {
-            WindowCompat.setDecorFitsSystemWindows(this, false)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             setLayout(
                 WindowManager.LayoutParams.MATCH_PARENT,

@@ -4,10 +4,13 @@
 
 - **Connection details** now uses a glass overview panel, grouped cards, selectable multi-line addresses and URLs, a hidden-by-default SOCKS password with a visibility toggle, and explicit checking and error states when resolving the server and exit IP.
 - **Connection analytics** uses glass panels and grouped cards across summaries, flow rows, filter choices, the history dialog, and the connection details sheet.
+- **Connections** gives grouping, filters, and History visible button outlines, with more room between History and the screen edge. Selected filters use a contrasting fill, and the selected group or open connection has an accent border and a checkmark.
 
 ### Routing, links and settings
 
-- **Core Routing** and **Preferences** now use one rounded tab bar style across all Core Routing selectors and the Basic/Advanced switcher.
+- **Core Routing** uses shared rounded tabs. **Preferences** keeps the same Basic/Advanced tab styling in a floating overlay above the scrolling form. Theme choices show palette previews and language choices show flags.
+- Current choices in settings and profile dialogs use a contrasting fill and checkmark, distinct from TV remote focus.
+- Language and theme changes fade in without leaving Preferences or resetting its active tab.
 - **Profile editor** now includes a top **Visual / JSON** mode switcher so profiles can be edited field-by-field with known-value pickers (protocol, transport, TLS/Reality security, flow, ciphers, fingerprints, ALPN) or directly as JSON while preserving advanced fields.
 - **Links** group cards now use glass panels with compact padding and grouped edit/delete buttons, tap-to-edit cards, and source details (refresh interval, last update time, and subscription host).
 - **Preferences → Advanced → DNS** adds a **DNS Provider** preset picker (Cloudflare, Cloudflare Security, Google, Quad9, AdGuard, AdGuard Family, DNS.SB, OpenDNS, Yandex) that fills IPv4, IPv6, and encrypted DNS while keeping manual editing available.
@@ -32,7 +35,9 @@
 
 - **Device transfer** uses a temporary QR code to pair two devices over an encrypted connection on the local network. Choose which profile groups, app settings, or routing to send. The receiver merges imported groups, and both devices show the result.
 - The QR scanner for subscriptions and device transfer now supports zoom with a reset option and tap-to-focus inside the frame.
+- Device Transfer and other affected screens draw the app background behind the Android status and navigation bars instead of showing opaque strips.
 
 ### Themes
 
 - Fixed hard-to-read text and controls in dark themes and clipped shadows on **Connect** in the **Light Slate** theme.
+- Selected profiles in expanded groups have a stronger fill and border without shifting their titles.

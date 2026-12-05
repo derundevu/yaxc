@@ -141,6 +141,9 @@ The tablet Routing workspace hosts the same Live, Apps, and Core editors as the 
 Keep their drafts across tab switches, and poll Live Routing runtime status only while its editor is visible.
 Tablet Settings hosts Preferences and About beside the categories when both panes fit. The utility screens
 remain standalone destinations. In single-pane Settings, Back returns to the categories before Connect.
+Saving an appearance change keeps Preferences open in both hosts. `MainActivity` and `SettingsActivity`
+handle `locale` and `layoutDirection` in place, so use configuration-aware string resources for visible text.
+Other configuration changes keep the normal Android lifecycle. The transition frame is transient and never saved to disk.
 The Visual profile editor gives metadata and outbound selection their own pane when at least 840 dp
 remain after horizontal safe insets. Keep both panes independently scrollable and use the same draft
 as the single-column form. Center the mode switcher over the shared tablet frame with equal side gutters.

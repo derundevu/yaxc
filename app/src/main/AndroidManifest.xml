@@ -30,6 +30,7 @@
         android:theme="@style/AppTheme">
         <activity
             android:name=".activity.MainActivity"
+            android:configChanges="locale|layoutDirection"
             android:exported="true"
             android:theme="@style/AppTheme">
             <intent-filter>
@@ -106,6 +107,7 @@
             android:parentActivityName=".activity.MainActivity" />
         <activity
             android:name=".activity.SettingsActivity"
+            android:configChanges="locale|layoutDirection"
             android:parentActivityName=".activity.MainActivity" />
         <service
             android:name=".service.ValidationService"

@@ -70,6 +70,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionBubble
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcAdaptivePanes
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogOption
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSettingsRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSwitchRow
@@ -1275,7 +1276,7 @@ private fun ProfileOptionPickerDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 options.forEach { option ->
-                    ProfileDialogOption(
+                    YaxcDialogOption(
                         title = option.label,
                         selected = !customExpanded && option.value == selectedValue,
                         initialFocus = option == initialOption,
@@ -1283,7 +1284,7 @@ private fun ProfileOptionPickerDialog(
                     )
                 }
                 if (allowCustom) {
-                    ProfileDialogOption(
+                    YaxcDialogOption(
                         title = stringResource(R.string.profileVisualOptionCustom),
                         selected = customExpanded,
                         initialFocus = !isKnown,
@@ -1317,38 +1318,6 @@ private fun ProfileOptionPickerDialog(
             }
         },
     )
-}
-
-@Composable
-internal fun ProfileDialogOption(
-    title: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    initialFocus: Boolean,
-) {
-    val optionContentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    Surface(
-        modifier = Modifier.fillMaxWidth().yaxcDialogAction(initialFocus = initialFocus, shape = MaterialTheme.shapes.large),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
-        } else {
-            MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-        },
-        contentColor = optionContentColor,
-        shape = MaterialTheme.shapes.large,
-        onClick = onClick,
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = optionContentColor,
-            modifier = Modifier.padding(YaxcTheme.paddings.section),
-        )
-    }
 }
 
 @Composable

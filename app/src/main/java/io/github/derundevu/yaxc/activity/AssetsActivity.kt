@@ -90,7 +90,7 @@ class AssetsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableYaxcEdgeToEdge()
+        window.enableYaxcEdgeToEdge()
 
         selectedGeoProvider = settings.currentGeoResourcesProvider()
         customGeoIpUrl = settings.customGeoIpAddress
@@ -98,7 +98,7 @@ class AssetsActivity : AppCompatActivity() {
 
         setContent {
             YaxcAppTheme(feedback = feedback) {
-                YaxcSystemBarAppearance()
+                window.YaxcSystemBarAppearance()
                 AssetsScreen(
                     geoIpState = geoIpState,
                     geoSiteState = geoSiteState,

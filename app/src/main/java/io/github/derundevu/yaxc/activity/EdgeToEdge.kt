@@ -1,31 +1,45 @@
 package io.github.derundevu.yaxc.activity
 
-import android.graphics.Color
+import android.graphics.Color as AndroidColor
 import android.os.Build
-import androidx.appcompat.app.AppCompatActivity
+import android.view.Window
+import android.view.WindowManager
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.core.view.WindowCompat
-import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
 
-internal fun AppCompatActivity.enableYaxcEdgeToEdge() {
-    WindowCompat.setDecorFitsSystemWindows(window, false)
-    @Suppress("DEPRECATION")
-    window.statusBarColor = Color.TRANSPARENT
-    @Suppress("DEPRECATION")
-    window.navigationBarColor = Color.TRANSPARENT
+@Suppress("DEPRECATION")
+internal fun Window.enableYaxcEdgeToEdge() {
+    // Install the decor before overriding any bar colors and contrast defaults from its theme.
+    getDecorView()
+    WindowCompat.setDecorFitsSystemWindows(this, false)
+    statusBarColor = AndroidColor.TRANSPARENT
+    navigationBarColor = AndroidColor.TRANSPARENT
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        window.isNavigationBarContrastEnforced = false
+        isStatusBarContrastEnforced = false
+        isNavigationBarContrastEnforced = false
     }
 }
 
 @Composable
-internal fun AppCompatActivity.YaxcSystemBarAppearance() {
-    val light = yaxcIsLightTheme()
+internal fun Window.YaxcSystemBarAppearance(background: Color = MaterialTheme.colorScheme.background) {
     SideEffect {
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = light
-            isAppearanceLightNavigationBars = light
+        val attrs = attributes
+        val backdrop = if (attrs.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0) {
+            // A full-screen dialog's transparent bars sit over the dimmed activity.
+            Color.Black.copy(alpha = attrs.dimAmount).compositeOver(background)
+        } else {
+            background
+        }
+        // Black and white offer equal contrast at this relative luminance.
+        val lightBarBackground = backdrop.luminance() > 0.179f
+        WindowCompat.getInsetsController(this, decorView).apply {
+            isAppearanceLightStatusBars = lightBarBackground
+            isAppearanceLightNavigationBars = lightBarBackground
         }
     }
 }

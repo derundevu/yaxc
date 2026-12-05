@@ -10,7 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 
@@ -21,11 +23,13 @@ fun YaxcCard(
     contentPadding: PaddingValues? = null,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
+    containerColor: Color = Color.Unspecified,
+    border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val resolvedContentPadding = contentPadding ?: YaxcTheme.paddings.card
-    val cardColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-    val cardBorder = BorderStroke(1.dp, YaxcTheme.extendedColors.cardBorder)
+    val cardColor = containerColor.takeOrElse { MaterialTheme.colorScheme.surface.copy(alpha = 0.92f) }
+    val cardBorder = border ?: BorderStroke(1.dp, YaxcTheme.extendedColors.cardBorder)
     val body: @Composable () -> Unit = {
         Column(
             modifier = Modifier

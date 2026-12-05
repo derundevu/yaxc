@@ -2,13 +2,11 @@ package io.github.derundevu.yaxc.activity
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.configs.ConfigSection
@@ -28,14 +26,11 @@ class ConfigsActivity : AppCompatActivity() {
         if (savedInstanceState == null && intent.getBooleanExtra(OPEN_DNS, false)) {
             draft.selectedSection = ConfigSection.Dns
         }
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.enableYaxcEdgeToEdge()
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        window.navigationBarColor = Color.TRANSPARENT
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-        }
         setContent {
             YaxcAppTheme(feedback = feedback) {
+                window.YaxcSystemBarAppearance()
                 ConfigsScreen(
                     selectedSection = draft.selectedSection,
                     currentMode = draft.modes.getValue(draft.selectedSection),

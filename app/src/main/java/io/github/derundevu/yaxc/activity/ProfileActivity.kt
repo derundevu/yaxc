@@ -2,7 +2,6 @@ package io.github.derundevu.yaxc.activity
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
@@ -12,7 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.view.WindowCompat
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.lifecycleScope
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcAppTheme
@@ -55,12 +54,8 @@ class ProfileActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.enableYaxcEdgeToEdge()
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        window.navigationBarColor = Color.TRANSPARENT
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-        }
         if (savedInstanceState?.getBoolean(FILE_IMPORT_PENDING) == true && !draft.initialized) {
             // Never append a file batch again after its transaction may have committed.
             finish()
@@ -82,6 +77,7 @@ class ProfileActivity : AppCompatActivity() {
                 }
                 val report = draft.importReport
                 if (report != null) {
+                    window.YaxcSystemBarAppearance(background = Color.Black)
                     SubscriptionRefreshDialog(
                         result = report,
                         titleRes = R.string.profileImportTitle,
@@ -92,6 +88,7 @@ class ProfileActivity : AppCompatActivity() {
                         },
                     )
                 } else {
+                    window.YaxcSystemBarAppearance()
                 ProfileScreen(
                     title = getString(if (id == 0L) R.string.newProfile else R.string.editProfile),
                     editorMode = draft.editorMode,

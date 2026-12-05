@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionLabel
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogOption
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcJsonEditor
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOption
@@ -242,7 +243,7 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     availableSources.forEach { source ->
-                        ProfileDialogOption(
+                        YaxcDialogOption(
                             title = source.name,
                             selected = source.linkId == selectedSourceId,
                             initialFocus = source == initialSource,

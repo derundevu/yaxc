@@ -4,6 +4,9 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +18,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -39,9 +44,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,15 +61,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
@@ -87,6 +97,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKin
 import io.github.derundevu.yaxc.presentation.designsystem.components.LocalYaxcFeedback
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionLabel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogOption
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcFeedbackState
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSettingsRow
@@ -95,6 +106,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOpti
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
+import io.github.derundevu.yaxc.presentation.designsystem.yaxcThemePreviewColors
 import io.github.derundevu.yaxc.service.TProxyService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -297,7 +309,7 @@ private val SettingsDraftSaver = Saver<SettingsFormState?, Any>(
 @Composable
 internal fun SettingsEditor(
     onBack: (() -> Unit)? = null,
-    onApplied: ((themeChanged: Boolean) -> Unit)? = null,
+    onApplied: ((appearanceChanged: Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val feedback = LocalYaxcFeedback.current
@@ -319,32 +331,34 @@ internal fun SettingsEditor(
         }
     }
 
-    SettingsScreen(
-        formState = formState,
-        generatedXHwid = settings.generatedXHwid,
-        tunRoutes = tunRoutes,
-        onFormStateChange = { edited ->
-            if (editor.validateKillSwitch(edited)) draft = edited.takeUnless { it == savedForm }
-        },
-        onTunRoutesSave = { routes ->
-            tunRoutes = routes.sorted()
-            settings.tunRoutes = routes.toSet()
-        },
-        onBack = onBack,
-        onSave = {
-            editor.applySettings(formState, scope, embedded) { themeChanged ->
-                if (draft == null || draft == formState) {
-                    draft = null
-                    if (embedded) focus.clearFocus()
+    SettingsAppearanceHost { captureAppearance ->
+        SettingsScreen(
+            formState = formState,
+            generatedXHwid = settings.generatedXHwid,
+            tunRoutes = tunRoutes,
+            onFormStateChange = { edited ->
+                if (editor.validateKillSwitch(edited)) draft = edited.takeUnless { it == savedForm }
+            },
+            onTunRoutesSave = { routes ->
+                tunRoutes = routes.sorted()
+                settings.tunRoutes = routes.toSet()
+            },
+            onBack = onBack,
+            onSave = {
+                editor.applySettings(formState, scope, embedded, captureAppearance) { appearanceChanged ->
+                    if (draft == null || draft == formState) {
+                        draft = null
+                        if (embedded) focus.clearFocus()
+                    }
+                    savedForm = SettingsFormState.from(settings)
+                    finishApply?.invoke(appearanceChanged)
                 }
-                savedForm = SettingsFormState.from(settings)
-                finishApply?.invoke(themeChanged)
-            }
-        },
-        onSystemVpnSettings = editor::openSystemVpnSettings,
-        onOpenCoreDns = { context.startActivity(ConfigsActivity.openDns(context)) },
-        saveEnabled = !editor.isApplying && (!embedded || draft != null),
-    )
+            },
+            onSystemVpnSettings = editor::openSystemVpnSettings,
+            onOpenCoreDns = { context.startActivity(ConfigsActivity.openDns(context)) },
+            saveEnabled = !editor.isApplying && (!embedded || draft != null),
+        )
+    }
 }
 
 private class SettingsEditorActions(
@@ -367,7 +381,8 @@ private class SettingsEditorActions(
         formState: SettingsFormState,
         scope: CoroutineScope,
         embedded: Boolean,
-        onApplied: (themeChanged: Boolean) -> Unit,
+        captureAppearance: suspend (localeTag: String?) -> Unit,
+        onApplied: (appearanceChanged: Boolean) -> Unit,
     ) {
         if (isApplying || !validateKillSwitch(formState)) return
 
@@ -513,6 +528,8 @@ private class SettingsEditorActions(
                 oldTransparentProxy != formState.transparentProxy
 
         val restartService = vpnSettingsChanged && TProxyService.isActive()
+        val languageChanged = oldLanguageTag != newLanguageTag
+        val appearanceChanged = languageChanged || oldThemeStyle != newThemeStyle
 
         isApplying = true
         scope.launch {
@@ -520,6 +537,7 @@ private class SettingsEditorActions(
             if (embedded && formState.transparentProxy && !oldTransparentProxy) {
                 withContext(Dispatchers.IO) { TransparentProxyHelper(context, settings).install() }
             }
+            if (appearanceChanged) captureAppearance(newLanguageTag.takeIf { languageChanged })
             settings.socksAddress = newSocksAddress
             settings.socksPort = newSocksPort
             settings.socksUsername = newSocksUsername
@@ -563,12 +581,6 @@ private class SettingsEditorActions(
             settings.themeStyle = newThemeStyle
             SubscriptionRefreshScheduler.sync(context, settings)
 
-            if (oldLanguageTag != newLanguageTag) {
-                AppCompatDelegate.setApplicationLocales(settings.appLocales())
-            }
-
-            val themeChanged = oldThemeStyle != newThemeStyle
-
             if (restartService) {
                 TProxyService.restart(context)
             } else if ((oldPingAddress != settings.pingAddress.trim() ||
@@ -582,7 +594,9 @@ private class SettingsEditorActions(
                 if (healthEnabled && TProxyService.isActive()) TProxyService.applyRouting(context)
             }
 
-            onApplied(themeChanged)
+            onApplied(appearanceChanged)
+            // Commit the draft before the locale configuration reaches the visible editor.
+            if (languageChanged) AppCompatDelegate.setApplicationLocales(settings.appLocales())
         }.invokeOnCompletion { isApplying = false }
     }
 
@@ -709,7 +723,7 @@ fun SettingsScreen(
             title = { Text(text = textResource(R.string.settingsLanguageTitle)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SettingsDialogOption(
+                    YaxcDialogOption(
                         title = textResource(R.string.settingsLanguageSystem),
                         selected = formState.languageTag == "system",
                         initialFocus = formState.languageTag != "en" && formState.languageTag != "ru",
@@ -717,22 +731,27 @@ fun SettingsScreen(
                             onFormStateChange(formState.copy(languageTag = "system"))
                             showLanguageDialog = false
                         },
+                        leading = {
+                            Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(24.dp))
+                        },
                     )
-                    SettingsDialogOption(
+                    YaxcDialogOption(
                         title = textResource(R.string.settingsLanguageEnglish),
                         selected = formState.languageTag == "en",
                         onClick = {
                             onFormStateChange(formState.copy(languageTag = "en"))
                             showLanguageDialog = false
                         },
+                        leading = { LanguageFlag(R.drawable.ic_flag_gb) },
                     )
-                    SettingsDialogOption(
+                    YaxcDialogOption(
                         title = textResource(R.string.settingsLanguageRussian),
                         selected = formState.languageTag == "ru",
                         onClick = {
                             onFormStateChange(formState.copy(languageTag = "ru"))
                             showLanguageDialog = false
                         },
+                        leading = { LanguageFlag(R.drawable.ic_flag_ru) },
                     )
                 }
             },
@@ -753,47 +772,25 @@ fun SettingsScreen(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SettingsDialogOption(
-                        title = textResource(R.string.settingsThemeSystem),
-                        selected = formState.themeStyle == YaxcThemeStyle.System.value,
-                        initialFocus = YaxcThemeStyle.entries.none { it != YaxcThemeStyle.System && it.value == formState.themeStyle },
-                        onClick = {
-                            onFormStateChange(formState.copy(themeStyle = YaxcThemeStyle.System.value))
-                            showThemeDialog = false
-                        },
-                    )
-                    SettingsDialogOption(
-                        title = textResource(R.string.settingsThemeMidnightBlue),
-                        selected = formState.themeStyle == YaxcThemeStyle.MidnightBlue.value,
-                        onClick = {
-                            onFormStateChange(formState.copy(themeStyle = YaxcThemeStyle.MidnightBlue.value))
-                            showThemeDialog = false
-                        },
-                    )
-                    SettingsDialogOption(
-                        title = textResource(R.string.settingsThemeGraphite),
-                        selected = formState.themeStyle == YaxcThemeStyle.Graphite.value,
-                        onClick = {
-                            onFormStateChange(formState.copy(themeStyle = YaxcThemeStyle.Graphite.value))
-                            showThemeDialog = false
-                        },
-                    )
-                    SettingsDialogOption(
-                        title = textResource(R.string.settingsThemeMint),
-                        selected = formState.themeStyle == YaxcThemeStyle.Mint.value,
-                        onClick = {
-                            onFormStateChange(formState.copy(themeStyle = YaxcThemeStyle.Mint.value))
-                            showThemeDialog = false
-                        },
-                    )
-                    SettingsDialogOption(
-                        title = textResource(R.string.settingsThemeLightSlate),
-                        selected = formState.themeStyle == YaxcThemeStyle.LightSlate.value,
-                        onClick = {
-                            onFormStateChange(formState.copy(themeStyle = YaxcThemeStyle.LightSlate.value))
-                            showThemeDialog = false
-                        },
-                    )
+                    val selectedStyle = YaxcThemeStyle.fromValue(formState.themeStyle)
+                    for (style in YaxcThemeStyle.entries) {
+                        val titleRes = when (style) {
+                            YaxcThemeStyle.System -> R.string.settingsThemeSystem
+                            YaxcThemeStyle.MidnightBlue -> R.string.settingsThemeMidnightBlue
+                            YaxcThemeStyle.Graphite -> R.string.settingsThemeGraphite
+                            YaxcThemeStyle.Mint -> R.string.settingsThemeMint
+                            YaxcThemeStyle.LightSlate -> R.string.settingsThemeLightSlate
+                        }
+                        YaxcDialogOption(
+                            title = textResource(titleRes),
+                            selected = style == selectedStyle,
+                            onClick = {
+                                onFormStateChange(formState.copy(themeStyle = style.value))
+                                showThemeDialog = false
+                            },
+                            leading = { ThemeSwatch(style) },
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -805,52 +802,60 @@ fun SettingsScreen(
     }
 
     val formContent: @Composable (Modifier) -> Unit = { modifier ->
-        Column(
-            modifier = modifier.padding(top = spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(spacing.md),
-        ) {
-            YaxcTabRow(
-                options = SettingsTab.entries.map { tab ->
-                    YaxcTabOption(
-                        value = tab,
-                        label = textResource(tab.titleRes),
-                        testTag = "settings:tab:${tab.name.lowercase()}",
-                    )
-                },
-                selected = selectedTab,
-                onSelect = { selectedTab = it },
-            )
+        SubcomposeLayout(modifier) { constraints ->
+            val sideGap = spacing.lg.roundToPx()
+            val topGap = spacing.md.roundToPx()
+            val tabWidth = minOf(440.dp.roundToPx(), (constraints.maxWidth - 2 * sideGap).coerceAtLeast(0))
+            val tabs = subcompose("tabs") {
+                YaxcTabRow(
+                    options = SettingsTab.entries.map { tab ->
+                        YaxcTabOption(
+                            value = tab,
+                            label = textResource(tab.titleRes),
+                            testTag = "settings:tab:${tab.name.lowercase()}",
+                        )
+                    },
+                    selected = selectedTab,
+                    onSelect = { selectedTab = it },
+                    modifier = Modifier.shadow(6.dp, MaterialTheme.shapes.large, clip = false),
+                )
+            }.single().measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = tabWidth))
+            val formTop = (topGap + tabs.height).toDp() + spacing.md
+            val form = subcompose("form") {
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = formTop, bottom = spacing.xl),
+                    verticalArrangement = Arrangement.spacedBy(spacing.lg),
+                ) {
+                    when (selectedTab) {
+                        SettingsTab.Basic -> BasicSettingsTab(
+                            formState = formState,
+                            generatedXHwid = generatedXHwid,
+                            onFormStateChange = onFormStateChange,
+                            onLanguageClick = { showLanguageDialog = true },
+                            onThemeClick = { showThemeDialog = true },
+                            onPingTypeClick = { showPingTypeDialog = true },
+                            onSystemVpnSettings = onSystemVpnSettings,
+                        )
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = spacing.xl),
-                verticalArrangement = Arrangement.spacedBy(spacing.lg),
-            ) {
-                when (selectedTab) {
-                    SettingsTab.Basic -> BasicSettingsTab(
-                        formState = formState,
-                        generatedXHwid = generatedXHwid,
-                        onFormStateChange = onFormStateChange,
-                        onLanguageClick = { showLanguageDialog = true },
-                        onThemeClick = { showThemeDialog = true },
-                        onPingTypeClick = { showPingTypeDialog = true },
-                        onSystemVpnSettings = onSystemVpnSettings,
-                    )
-
-                    SettingsTab.Advanced -> AdvancedSettingsTab(
-                        formState = formState,
-                        tunRoutes = tunRoutes,
-                        onFormStateChange = onFormStateChange,
-                        onDnsPresetClick = { showDnsPresetDialog = true },
-                        onOpenCoreDns = onOpenCoreDns,
-                        onTunRoutesClick = {
-                            tunRoutesDraft = tunRoutes.joinToString("\n")
-                            showTunRoutesDialog = true
-                        },
-                    )
+                        SettingsTab.Advanced -> AdvancedSettingsTab(
+                            formState = formState,
+                            tunRoutes = tunRoutes,
+                            onFormStateChange = onFormStateChange,
+                            onDnsPresetClick = { showDnsPresetDialog = true },
+                            onOpenCoreDns = onOpenCoreDns,
+                            onTunRoutesClick = {
+                                tunRoutesDraft = tunRoutes.joinToString("\n")
+                                showTunRoutesDialog = true
+                            },
+                        )
+                    }
                 }
+            }.single().measure(constraints)
+            layout(form.width, form.height) {
+                form.placeRelative(0, 0)
+                tabs.placeRelative((form.width - tabs.width) / 2, topGap)
             }
         }
     }
@@ -950,7 +955,7 @@ fun SettingsScreen(
             title = { Text(text = textResource(R.string.pingType)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SettingsDialogOption(
+                    YaxcDialogOption(
                         title = textResource(R.string.pingTypeHead),
                         selected = formState.pingType == Settings.PingType.Head.value,
                         initialFocus = formState.pingType != Settings.PingType.Get.value && formState.pingType != Settings.PingType.Tcp.value,
@@ -959,7 +964,7 @@ fun SettingsScreen(
                             showPingTypeDialog = false
                         },
                     )
-                    SettingsDialogOption(
+                    YaxcDialogOption(
                         title = textResource(R.string.pingTypeGet),
                         selected = formState.pingType == Settings.PingType.Get.value,
                         onClick = {
@@ -967,7 +972,7 @@ fun SettingsScreen(
                             showPingTypeDialog = false
                         },
                     )
-                    SettingsDialogOption(
+                    YaxcDialogOption(
                         title = textResource(R.string.pingTypeTcp),
                         selected = formState.pingType == Settings.PingType.Tcp.value,
                         onClick = {
@@ -1270,34 +1275,32 @@ private fun BasicSettingsTab(
 }
 
 @Composable
-private fun SettingsDialogOption(
-    title: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    initialFocus: Boolean = selected,
-) {
-    val optionContentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    Surface(
-        modifier = Modifier.fillMaxWidth().yaxcDialogAction(initialFocus = initialFocus, shape = MaterialTheme.shapes.large),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
-        } else {
-            MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-        },
-        contentColor = optionContentColor,
-        shape = MaterialTheme.shapes.large,
-        onClick = onClick,
+private fun LanguageFlag(drawable: Int) {
+    val shape = RoundedCornerShape(2.dp)
+    Image(
+        painter = painterResource(drawable),
+        contentDescription = null,
+        modifier = Modifier
+            .size(width = 24.dp, height = 16.dp)
+            .clip(shape)
+            .border(1.dp, LocalContentColor.current.copy(alpha = 0.3f), shape),
+    )
+}
+
+@Composable
+private fun ThemeSwatch(style: YaxcThemeStyle) {
+    val preview = yaxcThemePreviewColors(style)
+    val shape = YaxcTheme.shapes.circle
+    Canvas(
+        modifier = Modifier
+            .size(24.dp)
+            .clip(shape)
+            .border(1.dp, LocalContentColor.current.copy(alpha = 0.4f), shape),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = optionContentColor,
-            modifier = Modifier.padding(YaxcTheme.paddings.section),
-        )
+        val band = size.width / 3f
+        drawRect(preview.surface)
+        drawRect(preview.primaryContainer, topLeft = Offset(band, 0f), size = Size(band, size.height))
+        drawRect(preview.primary, topLeft = Offset(band * 2f, 0f), size = Size(band, size.height))
     }
 }
 
@@ -1310,56 +1313,30 @@ private fun DnsPresetOption(
     val encryptedLabel = preset.encryptedDns.ifBlank {
         textResource(R.string.settingsDnsPresetPlainOnly)
     }
-    val optionContentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("settings:dns-preset:${preset.id}")
-            .semantics { this.selected = selected }
-            .yaxcDialogAction(shape = MaterialTheme.shapes.large),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
-        } else {
-            MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-        },
-        contentColor = optionContentColor,
-        shape = MaterialTheme.shapes.large,
+    YaxcDialogOption(
+        selected = selected,
         onClick = onClick,
+        modifier = Modifier.testTag("settings:dns-preset:${preset.id}"),
+        initialFocus = false,
     ) {
+        val detailColor = if (selected) LocalContentColor.current else YaxcTheme.extendedColors.textMuted
         Column(
-            modifier = Modifier.padding(YaxcTheme.paddings.section),
+            modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = textResource(preset.nameRes),
                 style = MaterialTheme.typography.titleSmall,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
             )
             Text(
                 text = textResource(preset.summaryRes),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                } else {
-                    YaxcTheme.extendedColors.textMuted
-                },
+                color = detailColor,
             )
             Text(
                 text = "${preset.primaryDns}, ${preset.secondaryDns} • $encryptedLabel",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-                } else {
-                    YaxcTheme.extendedColors.textMuted
-                },
+                color = detailColor,
             )
         }
     }
