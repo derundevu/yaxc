@@ -1,4 +1,11 @@
-## What's new in 1.6.4
+## What's new in 1.7.0
+
+### Profiles and availability
+
+- The **Visual / JSON** profile editor lets you edit outbound, transport and security settings field by field or work directly in JSON. Advanced fields are preserved.
+- **Live Routing** checks a second address through the same node if the primary check fails. The profile picker shows why each address failed.
+- Choose a **ping address preset** from Google, Cloudflare, Apple or Mozilla, or enter your own URL.
+- **Preferences → Advanced → DNS** offers provider presets for IPv4, IPv6 and encrypted DNS. You can still edit every field by hand.
 
 ### Connection info and analytics
 
@@ -11,9 +18,7 @@
 - **Core Routing** uses shared rounded tabs. **Preferences** keeps the same Basic/Advanced tab styling in a floating overlay above the scrolling form. Theme choices show palette previews and language choices show flags.
 - Current choices in settings and profile dialogs use a contrasting fill and checkmark, distinct from TV remote focus.
 - Language and theme changes fade in without leaving Preferences or resetting its active tab.
-- **Profile editor** now includes a top **Visual / JSON** mode switcher so profiles can be edited field-by-field with known-value pickers (protocol, transport, TLS/Reality security, flow, ciphers, fingerprints, ALPN) or directly as JSON while preserving advanced fields.
 - **Links** group cards now use glass panels with compact padding and grouped edit/delete buttons, tap-to-edit cards, and source details (refresh interval, last update time, and subscription host).
-- **Preferences → Advanced → DNS** adds a **DNS Provider** preset picker (Cloudflare, Cloudflare Security, Google, Quad9, AdGuard, AdGuard Family, DNS.SB, OpenDNS, Yandex) that fills IPv4, IPv6, and encrypted DNS while keeping manual editing available.
 - Press and tap highlights on Settings cards, switches, dialog options, navigation cards, and Links cards now fill the entire row or card to its borders and rounded corners.
 - The **Settings** versions card now includes a **Source code on GitHub** button above open-source licenses.
 - The two selection controls in **Apps Routing** now share a single row.
@@ -25,7 +30,7 @@
 - TV subscription update reports open with **Close** focused and scroll with the remote. The source form keeps its action buttons visible above the TV keyboard.
 - **Tablet Connect** keeps the phone's connection card with the active profile and a small menu for batch latency checks and source refresh, followed by a larger centered VPN button. On wide screens, the profile list scrolls independently on the left and connection controls stay on the right. When there isn't room for both panels, the controls sit above the list. In portrait, tablets use the phone layout with the floating connection bar and bottom tabs.
 - Tablet navigation in landscape is a centered icon-and-label rail along the left edge.
-- On tablets, **Routing** opens the Live, Apps, and Core editors in place. **Settings** lists categories as a flat list in phone order — Device transfer, Assets, Links, Preferences, Logs, About — with its first row level with the page content and no extra back arrow on wide windows.
+- On tablets, **Routing** opens the Live, Apps and Core editors in place. On wide screens, **Settings** keeps its category list beside the open page.
 - **Connection analytics** on wide tablet windows keeps groups visible beside their connections, search, and filters. Connection details open in a centered dialog.
 - On wide tablets, the **profile editor** keeps the name, group, and outbound list on the left and the selected outbound's fields on the right. The **Visual / JSON** switcher is centered above the editing area in both modes. Narrow windows use a single-column form.
 - On wide windows, the **global configuration editor** highlights the selected section in a list on the left and uses the rest of the window for JSON editing. Narrow windows and Android TV keep the tabs.
@@ -34,7 +39,7 @@
 ### Device transfer and QR scanning
 
 - **Device transfer** uses a temporary QR code to pair two devices over an encrypted connection on the local network. Choose which profile groups, app settings, or routing to send. The receiver merges imported groups, and both devices show the result.
-- The QR scanner for subscriptions and device transfer now supports zoom with a reset option and tap-to-focus inside the frame.
+- The shared QR scanner supports zoom buttons, pinch-to-zoom and tap-to-focus within the frame.
 - Device Transfer and other affected screens draw the app background behind the Android status and navigation bars instead of showing opaque strips.
 
 ### Themes

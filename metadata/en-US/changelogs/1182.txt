@@ -16,8 +16,6 @@
 
 - Opening the editor no longer flashes the app-rules warning before the environment check finishes. Real limitations and load errors are still shown.
 - **Choose profiles** lists checked members first. The primary node and backup order stay as configured.
-- If a node fails its primary availability check, Live Routing checks a second address through the same node before counting a failure. The profile picker shows why each check failed.
-- Preferences offers ping address presets from Google, Cloudflare, Apple and Mozilla. You can still enter your own URL.
 
 ### Logs
 
@@ -27,11 +25,3 @@
 
 - Screens share one back header, menus, dividers and navigation cards.
 - **Preferences** uses consistent spacing and no longer lets fields slide under the keyboard or navigation bar. Settings and Routing cards are more compact near the top.
-- On Android TV, profiles are on the left and connection controls are on the right. Internal screens are centered with space at the edges, and focus outlines follow the active controls.
-- On Android TV, Core Routing and Apps Routing put every control on the left and the rules or app list on the right. The selection toggles now share one row, and the Apps Routing search field opens its keyboard only after Select.
-- Subscription update reports focus **Close** when they open and can scroll with the remote. The source form keeps its actions visible above the TV keyboard.
-
-### Device transfer
-
-- Show a temporary QR on the receiving device. Scan it on the sender and choose which groups, app settings or routing to copy over the local network. Both devices show the result.
-- The shared subscription and transfer scanner supports camera zoom and tap-to-focus within the QR frame.
