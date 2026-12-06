@@ -85,7 +85,10 @@ class MainScreenRoomTest : RoomTestSupport() {
             model = ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory(app))[MainViewModel::class.java]
             modelGeneration.intValue++
         }
-        await { it.liveRoutingAvailable && it.liveRoutingDefaultGroupName == "Automatic group" }
+        await {
+            it.liveRoutingAvailable && it.liveRoutingDefaultGroupName == "Automatic group" &&
+                it.filteredProfiles.any { item -> item.profile.id == 102L }
+        }
         compose.onNodeWithTag("main:live-routing").assertIsSelected()
 
         compose.onNodeWithTag("main:profiles").performScrollToKey("profile:102")
