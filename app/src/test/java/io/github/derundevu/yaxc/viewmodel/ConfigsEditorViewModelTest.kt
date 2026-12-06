@@ -186,9 +186,10 @@ class ConfigsEditorViewModelTest : RoomTestSupport() {
         assertEquals(DatabaseConfig.Mode.Merge, database.configDao().get()!!.logMode)
     }
 
-    private suspend fun editor(): ConfigsEditorViewModel = ConfigsEditorViewModel(app).also {
-        withContext(Dispatchers.Default) {
-            withTimeout(10_000) { while (it.isLoading) delay(1) }
+    private suspend fun editor(): ConfigsEditorViewModel =
+        ConfigsEditorViewModel(app, mainDispatcher.dispatcher).also {
+            withContext(Dispatchers.Default) {
+                withTimeout(10_000) { while (it.isLoading) delay(1) }
+            }
         }
-    }
 }

@@ -20,12 +20,18 @@ import io.github.derundevu.yaxc.presentation.configs.DnsPreview
 import io.github.derundevu.yaxc.presentation.editor.JsonEditorState
 import io.github.derundevu.yaxc.presentation.editor.JsonEditorTools
 import io.github.derundevu.yaxc.presentation.editor.JsonRoot
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-class ConfigsEditorViewModel(application: Application) : AndroidViewModel(application) {
+class ConfigsEditorViewModel internal constructor(
+    application: Application,
+    private val ioDispatcher: CoroutineDispatcher,
+) : AndroidViewModel(application) {
+    constructor(application: Application) : this(application, Dispatchers.IO)
+
     private val repository = getApplication<Yaxc>().configRepository
     private val settings = Settings(application)
     val documents = ConfigSection.entries.associateWith {
@@ -45,7 +51,7 @@ class ConfigsEditorViewModel(application: Application) : AndroidViewModel(applic
 
     init {
         viewModelScope.launch {
-            config = withContext(Dispatchers.IO) { repository.get() }
+            config = withContext(ioDispatcher) { repository.get() }
             modes = mapOf(
                 ConfigSection.Log to config.logMode,
                 ConfigSection.Dns to config.dnsMode,
@@ -71,7 +77,7 @@ class ConfigsEditorViewModel(application: Application) : AndroidViewModel(applic
         val mode = modes.getValue(ConfigSection.Dns)
         val selected = settings.selectedProfile
         val app = getApplication<Yaxc>()
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             if (mode != Config.Mode.Disable && JsonEditorTools.validate(text, JsonRoot.Object) != null) {
                 throw IllegalArgumentException("Invalid DNS JSON")
             }
@@ -121,7 +127,7 @@ class ConfigsEditorViewModel(application: Application) : AndroidViewModel(applic
                 outboundsMode = selectedModes.getValue(ConfigSection.Outbounds),
                 routingMode = selectedModes.getValue(ConfigSection.Routing),
             )
-            withContext(Dispatchers.IO) { repository.update(updated) }
+            withContext(ioDispatcher) { repository.update(updated) }
             config = updated
             return true
         } finally {
