@@ -630,11 +630,20 @@ as the manual field. The fallback is derived from the primary when compiling a h
 An accepted interval update reschedules from each last probe start without canceling matching probes.
 
 The native controller reuses Observatory exact-outbound HTTP GET with bounded cancellation, not direct TCP probes.
-Four workers check the primary URL, then the fallback only on failure; each request gets up to 5s and requires 2xx.
+Managed probes keep the forced outbound tag but allow its configured `targetStrategy` to resolve the target, as
+normal traffic does. A member requiring target resolution needs an Xray DNS path that works before admission;
+the probe does not override DNS routing or add a direct resolver. Other tagged callers retain their DNS
+bootstrap behavior. Four workers check the primary URL, then the fallback only on failure; each request gets
+up to 5s and requires 2xx.
 Initial success admits, two failed rounds remove, three successful rounds restore. Observations expire at
 `3 * interval + timeout`. Changing either URL invalidates the observation. The member status exposes only
-sanitized failure categories and HTTP codes. A controller error or no eligible member selects an explicit blackhole.
+sanitized failure categories and HTTP codes. A failed request that exhausts its deadline is marked as a timeout,
+even if the transport returns before the context timer reports it. A controller error or no eligible member
+selects an explicit blackhole.
 Health transitions do not restart Xray/TUN, retry user requests, or move established flows.
+Vision requires the concrete TLS/REALITY transport for protocol negotiation and raw copying. Its bounded probe
+unwraps cancellation only for transport inspection and copying; the original connection still owns close and
+context cancellation.
 
 The editor's **?** action beside Save opens the bilingual guide rather than occupying the main list. Runtime labels
 require a matching saved group and source fingerprints. Source reordering preserves logical profile IDs; deleted or
@@ -671,6 +680,9 @@ failure/recovery thresholds, all-down isolation, same-ID endpoint replacement, l
 independent/default/rule/Core Routing proxy targets. Fixtures restore only their own state and reject an existing emulator
 VPN. Native regressions also exercise HTTP fallback through the exact member, per-address failures, fallback-only
 updates, 3600→5→3600 intervals, expiry, in-flight retention, tie priority, concurrency, and healthy hot applies.
+The chained SOCKS regression compares an ordinary GET and a managed probe to the same URL using an exit that
+accepts only IP destinations, and verifies that the probe cannot reach the default outbound.
+The VLESS Vision regression runs a real TLS-wrapped proxy and managed probe against a loopback HTTP recipient.
 
 The 2026-11-06 JDK 21/all-ABI check passed **414 JVM tests**, with no failures/errors/skips.
 Debug lint reported **0 errors, 141 warnings, 2 hints**. Current facade/library Go race tests passed.
@@ -710,8 +722,10 @@ Physical .31 ARM/ARM64 VPN/Live Routing and root verification remain unestablish
 
 ### Connection analytics
 
-The large main connection card opens an in-host full-screen destination; separate ping/Info actions and the compact
-bottom control remain. `ConnectionAnalyticsViewModel` gates grouping/formatting on visibility, while the process-owned
+The large main connection card opens an in-host full-screen destination. Its Info button opens grouped details;
+the phone's bottom profile pill still pings when unblocked and retries while blocked. The card's blocked indicator
+reuses the latency row so kill-switch transitions do not move the profile list. `ConnectionAnalyticsViewModel`
+gates grouping/formatting on visibility, while the process-owned
 `ConnectionRepository` continues capturing independently of Activities. Lists use flat, stable-key lazy rows, not
 whole groups in one item. App keys include the UID/package set; known config keys use captured ID/fingerprint.
 Captured names stay on each row; header labels cannot create duplicate keys or overwrite historical identities.

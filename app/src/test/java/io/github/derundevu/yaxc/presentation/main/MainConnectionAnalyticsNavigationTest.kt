@@ -53,8 +53,8 @@ class MainConnectionAnalyticsNavigationTest {
                 )
             }
         }
-        compose.onNodeWithTag("main:connection-ping").performClick()
-        assertEquals(listOf(MainAction.PingClicked), actions)
+        compose.onNodeWithContentDescription(RuntimeEnvironment.getApplication().getString(R.string.mainQuickActionPing))
+            .assertDoesNotExist()
         compose.onNodeWithTag("analytics:screen").assertDoesNotExist()
         compose.onNodeWithContentDescription(RuntimeEnvironment.getApplication().getString(R.string.mainConnectionInfo)).performClick()
         assertEquals(MainAction.OpenConnectionInfoClicked, actions.last())
@@ -69,7 +69,7 @@ class MainConnectionAnalyticsNavigationTest {
         val mainScroll = scroll("main:profiles")
         compose.onNodeWithTag("main:connection-analytics").performClick()
         compose.onNodeWithTag("analytics:screen").assertIsDisplayed()
-        assertEquals(2, actions.size)
+        assertEquals(listOf(MainAction.OpenConnectionInfoClicked), actions)
         compose.onNodeWithTag("analytics:list").performScrollToKey(group.key)
         val rootScroll = scroll("analytics:list")
         compose.onNodeWithTag(group.key).performClick()

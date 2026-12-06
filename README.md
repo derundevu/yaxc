@@ -242,7 +242,8 @@ Saving does not start an inactive VPN.
 Once you request a connection, yaxc establishes the protective interface before validating or starting Xray.
 If validation, Xray or the tunnel worker fails, VPN-routed traffic stays blocked while the process remains alive.
 The Connect screen, notification and Quick Settings tile distinguish this blocked state from a working connection.
-Use **Retry** or select a valid profile to recover; **Disconnect** releases the in-app block.
+On phones, tap **Retry** in the bottom profile pill; on landscape tablets, use **Retry** in the connection
+card's menu. You can also select a valid profile to recover. **Disconnect** releases the in-app block.
 Reconnecting retains the interface when its Android settings are unchanged; a changed interface replaces the old one
 only after successful establishment. A rejected update never silently removes existing protection.
 
@@ -294,9 +295,10 @@ disables shared Core Routing there; it does not import the individual members' r
 
 ### Connections and history
 
-Tap the **large connection card** on **Connect** to open analytics. Ping and connection Info remain separate
-buttons; the compact bottom control keeps its existing behavior. **App → config** lists applications, while
-**Config → apps** lists configurations. Active, finished and all filters determine group membership and totals.
+Tap the **large connection card** on **Connect** to open analytics, or its **Info** button to see connection,
+subscription and local proxy details. On phones, run an individual ping from the bottom profile pill or the
+profile's menu. **App → config** lists applications, while **Config → apps** lists configurations.
+Active, finished and all filters determine group membership and totals.
 Select a group to see only its connections. It starts with the root's state filter and no extra restrictions.
 
 Search destinations by domain, IP or port and select a state above the records. The **filter icon** opens a panel
@@ -406,10 +408,11 @@ not block ordinary profile connections. The saved plan need not be edited or del
 All group members stay loaded in Live Routing, so changing the default group, selected member or strategy alone
 does not allocate new native handlers.
 
-Availability checks send an HTTP GET to **Ping Address** through each member's outbound graph. If that request
-fails, Live Routing tries Cloudflare through the same member (or Google if the primary is a Cloudflare address).
-Either address can pass with HTTP 2xx; redirects are not followed. Manual ping type and timeout do not affect
-these checks.
+Availability checks send an HTTP GET to **Ping Address** through each member's outbound graph, honoring its
+target resolution settings. The app and domain rules do not choose the member or the URL for these checks.
+If the request fails, Live Routing tries Cloudflare through the same member (or Google if the primary is a
+Cloudflare address). Either address can pass with HTTP 2xx; redirects are not followed. Manual ping uses its
+own method, timeout and profile configuration, so a successful manual ping does not guarantee availability.
 
 Under **Settings → Preferences → Basic → Resources**, choose a ping address preset from Google, Cloudflare,
 Apple or Mozilla, or edit the URL by hand. Unavailable members show separate reasons for the two attempts,

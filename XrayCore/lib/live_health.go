@@ -16,9 +16,12 @@ import (
 
 	"github.com/xtls/xray-core/app/observatory"
 	"github.com/xtls/xray-core/app/router"
+	v2net "github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/serial"
+	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/features/routing"
+	"github.com/xtls/xray-core/transport"
 )
 
 const liveHealthMetadata = "_yaxcLiveHealth"
@@ -133,6 +136,18 @@ type liveHealth struct {
 	workers    sync.WaitGroup
 	failed     bool
 	started    bool
+}
+
+type healthProbeDispatcher struct{ routing.Dispatcher }
+
+func (d healthProbeDispatcher) Dispatch(ctx context.Context, dest v2net.Destination) (*transport.Link, error) {
+	// Tagged dialing creates a fresh session and suppresses DNS for its
+	// bootstrap callers. A health GET is application traffic: keep its forced
+	// outbound tag, but let that outbound apply its configured targetStrategy.
+	if content := session.ContentFromContext(ctx); content != nil {
+		content.SkipDNSResolve = false
+	}
+	return d.Dispatcher.Dispatch(ctx, dest)
 }
 
 func parseHealthProbeURL(raw string) *url.URL {
@@ -261,7 +276,7 @@ func prepareLiveHealth(server *core.Instance, document map[string]any, entries m
 			return nil, nil, errors.New("managed availability requires the core dispatcher")
 		}
 		ctx, cancel := context.WithCancel(server.Context())
-		monitor = &liveHealth{ctx: ctx, cancel: cancel, dispatcher: dispatcher, options: liveHealthDefaults, changed: make(chan struct{})}
+		monitor = &liveHealth{ctx: ctx, cancel: cancel, dispatcher: healthProbeDispatcher{dispatcher}, options: liveHealthDefaults, changed: make(chan struct{})}
 	}
 	monitor.mu.Lock()
 	defer monitor.mu.Unlock()
@@ -483,6 +498,11 @@ func probeFailure(ctx context.Context, reason string) healthProbeFailure {
 		}
 	}
 	if ctx.Err() == context.DeadlineExceeded {
+		return healthProbeFailure{Kind: "timeout"}
+	}
+	// A transport read can return at the deadline before the context timer
+	// publishes DeadlineExceeded. The elapsed request budget is authoritative.
+	if deadline, ok := ctx.Deadline(); ok && !time.Now().Before(deadline) {
 		return healthProbeFailure{Kind: "timeout"}
 	}
 	return healthProbeFailure{Kind: "connection"}

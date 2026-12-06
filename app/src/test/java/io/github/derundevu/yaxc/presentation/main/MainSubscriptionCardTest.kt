@@ -5,9 +5,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import io.github.derundevu.yaxc.database.Link
 import io.github.derundevu.yaxc.dto.SubscriptionMetadata
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
+import io.github.derundevu.yaxc.presentation.designsystem.YaxcThemeStyle
 import io.github.derundevu.yaxc.testing.RegressionApplication
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -107,6 +109,42 @@ class MainSubscriptionCardTest {
         compose.mainClock.advanceTimeBy(1_500)
         assertEquals(collapsed, cardHeight(), 1f)
         compose.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun blockingTrafficKeepsTheCardAndFollowingContentInPlaceAndOffersRetry() {
+        val blocked = mutableStateOf(false)
+        val actions = mutableListOf<MainAction>()
+        compose.setContent {
+            YaxcTheme(style = YaxcThemeStyle.Graphite) {
+                MainScreenTestContent(
+                    MainUiState(
+                        isRunning = true,
+                        isBlocked = blocked.value,
+                        selectedSourceName = "Subscription group",
+                        selectedProfileName = "Active route",
+                        tabs = listOf(Link(id = 1, name = "Subscription group")),
+                        liveRoutingAvailable = true,
+                    ),
+                    actions::add,
+                )
+            }
+        }
+        val warning = compose.onNodeWithTag("main:kill-switch-blocked", useUnmergedTree = true)
+        warning.assertDoesNotExist()
+        val height = cardHeight()
+        val nextTop = followingTop()
+
+        compose.runOnIdle { blocked.value = true }
+        warning.assertIsDisplayed()
+        assertEquals(height, cardHeight(), 0f)
+        assertEquals(nextTop, followingTop(), 0f)
+        compose.onNodeWithTag("main:connect:profile-pill").performClick()
+        assertEquals(listOf(MainAction.ReconnectVpnClicked), actions)
+
+        compose.runOnIdle { blocked.value = false }
+        warning.assertDoesNotExist()
+        assertEquals(nextTop, followingTop(), 0f)
     }
 
     private fun cardHeight(): Float = compose.onNodeWithTag("main:connection-analytics")

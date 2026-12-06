@@ -586,6 +586,7 @@
     <string name="settingsTun2socksLead">Передает трафик из TUN в локальный SOCKS-прокси. Обычно лучше держать включенным.</string>
     <string name="killSwitch">Kill switch</string>
     <string name="killSwitchBlocked">Соединение потеряно — трафик VPN заблокирован</string>
+    <string name="killSwitchTrafficBlocked">Трафик VPN заблокирован</string>
     <string name="killSwitchRuntimeStopped">Компонент VPN остановился. Трафик VPN остаётся заблокированным до переподключения или отключения.</string>
     <string name="settingsSectionVpnProtection">Защита VPN</string>
     <string name="settingsKillSwitchLead">По умолчанию выключено. При сбое Xray или туннеля сохраняет созданный TUN и блокирует направленный в VPN трафик во время переподключения, пока жив процесс приложения. Исключённые приложения и обход локальной сети не меняются и не защищены. Отключение освобождает VPN. Сохранение изменения перезапускает активный или заблокированный сеанс, но не запускает неактивный VPN.</string>

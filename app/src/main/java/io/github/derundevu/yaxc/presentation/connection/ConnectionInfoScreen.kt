@@ -3,11 +3,10 @@ package io.github.derundevu.yaxc.presentation.connection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,7 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.dto.SubscriptionMetadata
@@ -41,8 +42,8 @@ import io.github.derundevu.yaxc.helper.HttpHelper
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSettingsRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -391,7 +392,7 @@ internal fun ConnectionInfoScreen(
                     .testTag("connection-info:list")
                     .padding(horizontal = spacing.md)
                     .padding(top = spacing.md, bottom = spacing.xl),
-                verticalArrangement = Arrangement.spacedBy(spacing.md),
+                verticalArrangement = Arrangement.spacedBy(spacing.lg),
             ) {
                 Text(
                     text = textResource(R.string.connectionInfoScreenLead),
@@ -399,26 +400,25 @@ internal fun ConnectionInfoScreen(
                     color = mutedColor,
                 )
 
-                ConnectionInfoSectionHeader(title = textResource(R.string.connectionInfoOverviewSection))
-                YaxcGlassPanel(
+                ConnectionInfoSection(
+                    title = textResource(R.string.connectionInfoOverviewSection),
+                    items = overviewItems,
                     modifier = Modifier.testTag("connection-info:overview"),
-                    contentPadding = YaxcTheme.paddings.section,
-                    shadowElevation = 8.dp,
-                ) {
-                    ConnectionInfoSectionRows(items = overviewItems)
-                }
+                )
 
                 if (subscriptionItems != null) {
-                    ConnectionInfoSectionHeader(title = textResource(R.string.connectionInfoSubscriptionSection))
-                    ConnectionInfoCard(modifier = Modifier.testTag("connection-info:subscription")) {
-                        ConnectionInfoSectionRows(items = subscriptionItems)
-                    }
+                    ConnectionInfoSection(
+                        title = textResource(R.string.connectionInfoSubscriptionSection),
+                        items = subscriptionItems,
+                        modifier = Modifier.testTag("connection-info:subscription"),
+                    )
                 }
 
-                ConnectionInfoSectionHeader(title = textResource(R.string.connectionInfoProxySection))
-                ConnectionInfoCard(modifier = Modifier.testTag("connection-info:proxy")) {
-                    ConnectionInfoSectionRows(items = proxyItems)
-                }
+                ConnectionInfoSection(
+                    title = textResource(R.string.connectionInfoProxySection),
+                    items = proxyItems,
+                    modifier = Modifier.testTag("connection-info:proxy"),
+                )
             }
         }
     }
@@ -470,77 +470,56 @@ private fun resolveFieldItem(
 }
 
 @Composable
-private fun ConnectionInfoSectionHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleMedium,
-        color = YaxcTheme.extendedColors.textMuted,
-        modifier = Modifier.padding(horizontal = YaxcTheme.spacing.xs),
-    )
-}
-
-@Composable
-private fun ConnectionInfoCard(
+private fun ConnectionInfoSection(
+    title: String,
+    items: List<ConnectionInfoItem>,
     modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
 ) {
-    YaxcCard(
-        modifier = modifier,
-        contentPadding = YaxcTheme.paddings.section,
-        content = content,
-    )
-}
-
-@Composable
-private fun ConnectionInfoSectionRows(items: List<ConnectionInfoItem>) {
-    items.forEachIndexed { index, item ->
-        if (index > 0) {
-            YaxcDivider()
-        }
-        ConnectionInfoRow(
-            label = item.label,
-            value = item.value,
-            valueColor = item.valueColor ?: MaterialTheme.colorScheme.onSurface,
-            modifier = item.modifier,
-            trailing = item.trailing,
+    val spacing = YaxcTheme.spacing
+    val rowPadding = PaddingValues(horizontal = 12.dp, vertical = spacing.xs)
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = YaxcTheme.extendedColors.textMuted,
+            modifier = Modifier.padding(horizontal = spacing.xs),
         )
+        YaxcCard(modifier = modifier, contentPadding = YaxcTheme.paddings.none) {
+            items.forEachIndexed { index, item ->
+                if (index > 0) {
+                    YaxcDivider()
+                }
+                YaxcSettingsRow(
+                    title = item.label,
+                    modifier = item.modifier,
+                    contentPadding = rowPadding,
+                    trailing = { ConnectionInfoValue(item) },
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun ConnectionInfoRow(
-    label: String,
-    value: String,
-    valueColor: Color,
-    modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null,
-) {
+private fun ConnectionInfoValue(item: ConnectionInfoItem) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = YaxcTheme.spacing.xs)
-            .heightIn(min = 48.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.layout { measurable, constraints ->
+            // The shared row measures trailing content first; leave room for its title.
+            val value = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth / 2))
+            layout(value.width, value.height) { value.placeRelative(0, 0) }
+        },
+        horizontalArrangement = Arrangement.spacedBy(YaxcTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
+        SelectionContainer(modifier = Modifier.weight(1f, fill = false)) {
             Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = YaxcTheme.extendedColors.textMuted,
+                text = item.value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = item.valueColor ?: MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.End,
             )
-            SelectionContainer {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = valueColor,
-                )
-            }
         }
-        trailing?.invoke()
+        item.trailing?.invoke()
     }
 }
 

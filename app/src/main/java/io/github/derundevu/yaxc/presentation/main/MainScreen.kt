@@ -74,7 +74,6 @@ import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.QrCodeScanner
@@ -305,7 +304,6 @@ fun MainScreen(
                 selectedProfileName = selectedProfileName,
                 pingState = pingState,
                 collapseProgress = collapse,
-                onPingCurrent = pingCurrent,
                 onOpenConnectionAnalytics = { analyticsVisible = true },
                 onOpenConnectionInfo = { onAction(MainAction.OpenConnectionInfoClicked) },
                 onReconnect = { onAction(MainAction.ReconnectVpnClicked) },
@@ -322,6 +320,7 @@ fun MainScreen(
             selectedProfileName = selectedProfileName,
             pingState = pingState,
             onToggleVpn = { onAction(MainAction.ToggleVpnClicked) },
+            onReconnect = { onAction(MainAction.ReconnectVpnClicked) },
             onPingCurrent = pingCurrent,
             onPingAll = { onAction(MainAction.PingAllProfilesClicked) },
             onRefreshSource = refreshSource,
@@ -1439,7 +1438,6 @@ private fun ConnectionTopCard(
     selectedProfileName: String,
     pingState: MainPingState,
     collapseProgress: Float,
-    onPingCurrent: () -> Unit,
     onOpenConnectionAnalytics: () -> Unit,
     onOpenConnectionInfo: () -> Unit,
     onReconnect: () -> Unit,
@@ -1528,18 +1526,6 @@ private fun ConnectionTopCard(
                         modifier = Modifier.fillMaxWidth().testTag("main:connection-profile"),
                     )
 
-                    if (isBlocked) {
-                        Text(
-                            text = textResource(R.string.killSwitchBlocked),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.testTag("main:kill-switch-blocked"),
-                        )
-                        TextButton(onClick = onReconnect, modifier = Modifier.yaxcTvFocus(CircleShape)) {
-                            Text(textResource(R.string.connectionRetry))
-                        }
-                    }
-
                     if (!subscriptionSummary.isNullOrBlank()) {
                         Text(
                             text = subscriptionSummary,
@@ -1556,16 +1542,32 @@ private fun ConnectionTopCard(
                             .widthIn(min = 44.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        PingStateBadge(pingState = pingState)
+                        if (isBlocked) {
+                            Row(
+                                modifier = Modifier.testTag("main:kill-switch-blocked"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = textResource(R.string.killSwitchTrafficBlocked),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        } else {
+                            PingStateBadge(pingState = pingState)
+                        }
                     }
                 }
 
-                YaxcActionBubble(
-                    icon = Icons.Outlined.Speed,
-                    onClick = onPingCurrent,
-                    contentDescription = textResource(R.string.mainQuickActionPing),
-                    modifier = Modifier.testTag("main:connection-ping"),
-                )
                 YaxcActionBubble(
                     icon = Icons.Outlined.Info,
                     onClick = onOpenConnectionInfo,
@@ -1583,6 +1585,15 @@ private fun ConnectionTopCard(
                             expanded = actionsExpanded,
                             onDismissRequest = { actionsExpanded = false },
                         ) {
+                            if (isBlocked) {
+                                YaxcLiquidDropdownMenuItem(
+                                    text = textResource(R.string.connectionRetry),
+                                    onClick = {
+                                        actionsExpanded = false
+                                        onReconnect()
+                                    },
+                                )
+                            }
                             YaxcLiquidDropdownMenuItem(
                                 text = textResource(R.string.mainBatchPingAction),
                                 onClick = {
@@ -2033,6 +2044,7 @@ private fun MainConnectControls(
     selectedProfileName: String,
     pingState: MainPingState,
     onToggleVpn: () -> Unit,
+    onReconnect: () -> Unit,
     onPingCurrent: () -> Unit,
     onPingAll: () -> Unit,
     onRefreshSource: () -> Unit,
@@ -2059,13 +2071,10 @@ private fun MainConnectControls(
         ) {
             MiniControlBar(
                 selectedSourceName = selectedSourceName,
-                selectedProfileName = if (isBlocked) {
-                    textResource(R.string.killSwitchBlocked)
-                } else {
-                    selectedProfileName
-                },
+                selectedProfileName = selectedProfileName,
+                isBlocked = isBlocked,
                 pingState = pingState,
-                onPingCurrent = onPingCurrent,
+                onClick = if (isBlocked) onReconnect else onPingCurrent,
                 onPingAll = onPingAll,
                 onRefreshSource = onRefreshSource,
                 modifier = Modifier.weight(1f),
@@ -2083,8 +2092,9 @@ private fun MainConnectControls(
 private fun MiniControlBar(
     selectedSourceName: String,
     selectedProfileName: String,
+    isBlocked: Boolean,
     pingState: MainPingState,
-    onPingCurrent: () -> Unit,
+    onClick: () -> Unit,
     onPingAll: () -> Unit,
     onRefreshSource: () -> Unit,
     modifier: Modifier = Modifier,
@@ -2120,7 +2130,8 @@ private fun MiniControlBar(
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
-                    onClick = onPingCurrent,
+                    onClickLabel = if (isBlocked) textResource(R.string.connectionRetry) else null,
+                    onClick = onClick,
                     onLongClick = { actionsExpanded = true },
                 ),
             shape = YaxcTheme.shapes.pill,
@@ -2152,7 +2163,8 @@ private fun MiniControlBar(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
-                            text = selectedProfileName.ifBlank { textResource(R.string.mainNoSelectedProfile) },
+                            text = if (isBlocked) textResource(R.string.killSwitchTrafficBlocked)
+                            else selectedProfileName.ifBlank { textResource(R.string.mainNoSelectedProfile) },
                             style = MaterialTheme.typography.bodySmall,
                             color = YaxcTheme.extendedColors.textMuted,
                             maxLines = 1,
@@ -2163,7 +2175,17 @@ private fun MiniControlBar(
                             modifier = Modifier.widthIn(min = 40.dp),
                             contentAlignment = Alignment.CenterEnd,
                         ) {
-                            PingStateBadge(pingState = pingState)
+                            if (isBlocked) {
+                                Text(
+                                    text = textResource(R.string.connectionRetry),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            } else {
+                                PingStateBadge(pingState = pingState)
+                            }
                         }
                     }
                 }

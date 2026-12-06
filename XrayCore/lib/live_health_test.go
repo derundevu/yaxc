@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -19,6 +20,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/xtls/xray-core/common/protocol/tls/cert"
+	"github.com/xtls/xray-core/core"
 
 	"golang.org/x/net/proxy"
 )
@@ -486,6 +490,148 @@ func TestLiveHealthFallbackUsesSameOutboundAndSkipsOnPrimarySuccess(t *testing.T
 	}
 }
 
+func TestLiveHealthResolvesTargetThroughChainedMember(t *testing.T) {
+	node := newHealthTestNode(t, 'A', http.StatusNoContent, false)
+	defaultNode := newHealthTestNode(t, 'D', http.StatusNoContent, false)
+	address, port := healthTestListenAddress(t)
+	_, bridgePort := healthTestListenAddress(t)
+	_, exitPort := healthTestListenAddress(t)
+	_, targetPort, err := net.SplitHostPort(node.address())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const host = "probe.invalid"
+	url := "http://" + net.JoinHostPort(host, targetPort)
+	config := healthTestConfig(t, port, url+"/health", "Select", []*healthTestNode{node}, []int64{1}, true, defaultNode)
+	var document map[string]any
+	if err := json.Unmarshal([]byte(config), &document); err != nil {
+		t.Fatal(err)
+	}
+	document["dns"] = map[string]any{"hosts": map[string]string{host: "127.0.0.1"}}
+	document["inbounds"] = append(document["inbounds"].([]any), map[string]any{
+		"tag": "bridge", "protocol": "socks", "listen": "127.0.0.1", "port": bridgePort,
+	}, map[string]any{
+		"tag": "exit-socks", "protocol": "socks", "listen": "127.0.0.1", "port": exitPort,
+	})
+	outbounds := document["outbounds"].([]any)
+	outbounds[2] = map[string]any{
+		"tag": "member.1", "protocol": "socks", "targetStrategy": "ForceIPv4",
+		"settings":       map[string]any{"address": "127.0.0.1", "port": exitPort},
+		"streamSettings": map[string]any{"sockopt": map[string]any{"dialerProxy": "carrier"}},
+	}
+	document["outbounds"] = append(outbounds, map[string]any{
+		"tag": "carrier", "protocol": "socks",
+		"settings": map[string]any{"address": "127.0.0.1", "port": bridgePort},
+	}, map[string]any{"tag": "exit", "protocol": "freedom"})
+	routing := document["routing"].(map[string]any)
+	// The bridge forwards to the exit SOCKS server, which only serves resolved IP destinations.
+	routing["rules"] = append([]any{
+		map[string]any{"type": "field", "inboundTag": []string{"bridge"}, "ip": []string{"127.0.0.1"}, "port": exitPort, "outboundTag": "exit"},
+		map[string]any{"type": "field", "inboundTag": []string{"exit-socks"}, "ip": []string{"127.0.0.1"}, "port": targetPort, "outboundTag": "exit"},
+		map[string]any{"type": "field", "inboundTag": []string{"bridge", "exit-socks"}, "outboundTag": healthTestBlock},
+		map[string]any{"type": "field", "inboundTag": []string{"synthetic-socks"}, "domain": []string{"full:" + host}, "outboundTag": "member.1"},
+	}, routing["rules"].([]any)...)
+	encoded, err := json.Marshal(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	startHealthTestCore(t, string(encoded))
+
+	socks, err := proxy.SOCKS5("tcp", address, nil, &net.Dialer{Timeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := &http.Transport{DialContext: socks.(proxy.ContextDialer).DialContext}
+	defer tr.CloseIdleConnections()
+	client := &http.Client{Transport: tr, Timeout: 3 * time.Second}
+	response, err := client.Get(url + "/manual")
+	if err != nil {
+		t.Fatalf("ordinary SOCKS request through the chain: %v", err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("ordinary SOCKS status = %d, want 204", response.StatusCode)
+	}
+	group := waitHealthTestGroup(t, "completed chained probe", func(group healthTestGroupStatus) bool {
+		return healthTestMember(group, 1).LastCheckedAt != 0
+	})
+	if !healthTestActive(group, 1) {
+		t.Fatalf("same member did not pass the health GET: %+v", healthTestMember(group, 1))
+	}
+	if defaultNode.probes.Load() != 0 {
+		t.Fatal("availability probe reached the default outbound")
+	}
+}
+
+func TestLiveHealthProbesVlessVisionWithCancellation(t *testing.T) {
+	node := newHealthTestNode(t, 'A', http.StatusNoContent, false)
+	defaultNode := newHealthTestNode(t, 'D', http.StatusNoContent, false)
+	_, port := healthTestListenAddress(t)
+	_, exitPort := healthTestListenAddress(t)
+	certificate, hash := cert.MustGenerate(nil, cert.CommonName("vision.invalid"))
+	certPEM, keyPEM := certificate.ToPEM()
+	const id = "0541e789-9b97-4c64-98a5-79d39b6c0968" // Synthetic VLESS identity.
+	serverText, err := json.Marshal(map[string]any{
+		"log": map[string]any{"loglevel": "none"},
+		"inbounds": []any{map[string]any{
+			"listen": "127.0.0.1", "port": exitPort, "protocol": "vless",
+			"settings": map[string]any{"decryption": "none", "clients": []any{map[string]any{
+				"id": id, "flow": "xtls-rprx-vision",
+			}}},
+			"streamSettings": map[string]any{"network": "raw", "security": "tls", "tlsSettings": map[string]any{
+				"certificates": []any{map[string]any{"certificate": []string{string(certPEM)}, "key": []string{string(keyPEM)}}},
+			}},
+		}},
+		"outbounds": []any{map[string]any{"protocol": "freedom", "settings": map[string]any{
+			"redirect": node.address(), "finalRules": []any{map[string]any{"action": "allow", "ip": []string{"127.0.0.1"}}},
+		}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverConfig, err := core.LoadConfig("json", bytes.NewReader(serverText))
+	if err != nil {
+		t.Fatal(err)
+	}
+	exit, err := core.New(serverConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { exit.Close() })
+	if err := exit.Start(); err != nil {
+		t.Fatal(err)
+	}
+
+	var document map[string]any
+	config := healthTestConfig(t, port, "http://vision-health.invalid/health", "Select", []*healthTestNode{node}, []int64{1}, true, defaultNode)
+	if err := json.Unmarshal([]byte(config), &document); err != nil {
+		t.Fatal(err)
+	}
+	document["outbounds"].([]any)[2] = map[string]any{
+		"tag": "member.1", "protocol": "vless",
+		"settings": map[string]any{
+			"address": "127.0.0.1", "port": exitPort, "id": id, "flow": "xtls-rprx-vision", "encryption": "none",
+		},
+		"streamSettings": map[string]any{"network": "raw", "security": "tls", "tlsSettings": map[string]any{
+			"pinnedPeerCertSha256": hex.EncodeToString(hash[:]),
+		}},
+	}
+	encoded, err := json.Marshal(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	startHealthTestCore(t, string(encoded))
+	group := waitHealthTestGroup(t, "completed Vision probe", func(group healthTestGroupStatus) bool {
+		return healthTestMember(group, 1).LastCheckedAt != 0
+	})
+	if !healthTestActive(group, 1) {
+		t.Fatalf("the Vision member did not pass its tagged availability GET: %+v", healthTestMember(group, 1))
+	}
+	if node.probes.Load() != 1 || defaultNode.probes.Load() != 0 {
+		t.Fatal("availability GET did not use only the Vision exit")
+	}
+}
+
 func TestLiveHealthProbeFailureRejectsUnrecognizedErrorText(t *testing.T) {
 	for _, test := range []struct {
 		reason string
@@ -501,6 +647,22 @@ func TestLiveHealthProbeFailureRejectsUnrecognizedErrorText(t *testing.T) {
 		if got := probeFailure(context.Background(), test.reason); got != test.want {
 			t.Errorf("probeFailure(%q) = %+v, want %+v", test.reason, got, test.want)
 		}
+	}
+}
+
+type healthDeadlineContext struct {
+	context.Context
+	deadline time.Time
+}
+
+func (c healthDeadlineContext) Deadline() (time.Time, bool) { return c.deadline, true }
+
+func TestLiveHealthClassifiesDeadlineBeforeContextTimerRuns(t *testing.T) {
+	// The transport can return EOF while the context's cancellation callback
+	// has not run yet. Its late failure still exhausted the attempt's budget.
+	ctx := healthDeadlineContext{Context: context.Background(), deadline: time.Now().Add(-time.Second)}
+	if got := probeFailure(ctx, "outbound failed to relay connection: EOF"); got.Kind != "timeout" {
+		t.Fatalf("expired request classified as %q, want timeout", got.Kind)
 	}
 }
 

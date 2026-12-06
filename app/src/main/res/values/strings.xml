@@ -592,6 +592,7 @@
     <string name="settingsTun2socksLead">Forwards TUN traffic into the local SOCKS proxy. Usually should stay enabled.</string>
     <string name="killSwitch">Kill switch</string>
     <string name="killSwitchBlocked">Connection lost — VPN traffic blocked</string>
+    <string name="killSwitchTrafficBlocked">VPN traffic blocked</string>
     <string name="killSwitchRuntimeStopped">The VPN runtime stopped. VPN traffic remains blocked until you reconnect or disconnect.</string>
     <string name="settingsSectionVpnProtection">VPN protection</string>
     <string name="settingsKillSwitchLead">Off by default. After an Xray or tunnel failure, keeps the established TUN and blocks VPN-routed traffic during reconnect while the app process is alive. Excluded apps and LAN bypasses remain unchanged and unprotected. Disconnect releases the VPN. Saving a change restarts an active or blocked session; it does not start an inactive VPN.</string>
