@@ -44,7 +44,7 @@ module graph. XrayHelper selects the same Go patch. Use the Gradle wrapper.
 If `ANDROID_SDK_ROOT` is already set, make it match `ANDROID_HOME` (or unset it for the command); AGP rejects conflicting SDK paths.
 
 Native builds use submodule sources directly; see [Native dependencies](NATIVE.md#sources-and-versions).
-The current source candidate uses published proxide **26.11.9.6**, including the QUIC-congestion schema.
+The current source candidate pins proxide **26.11.9.7**, including the Vision probe fix and QUIC-congestion schema.
 The retained wrapper, helper and tunnel pins are unchanged.
 Android builds enable Naive and statically link pinned Cronet archives. The APK is a GPL-3.0-or-later combined work;
 keep bundled notices and provide complete corresponding source when distributing it. Preserve local submodule edits.
@@ -333,7 +333,7 @@ curl --fail --location --silent --show-error \
   https://raw.githubusercontent.com/XTLS/Xray-rules-dat/b2fd201b17cdbb2a6aff5e49a52910247d026778/geosite/geosite-expand.dat
 ```
 
-### Proxide 26.11.9.6 migration gates
+### Proxide 26.11.9 compatibility gates
 
 Before committing changes in `XrayCore/Xray-core`, run the fork's format and protobuf checks from that
 submodule directory:
@@ -414,9 +414,9 @@ Required-check branch rules must be configured separately on GitHub; CI alone do
 in `app/build.gradle.kts`. Its five-row matrix builds four signed ABI APKs and a complete universal APK;
 the universal row builds all native ABIs but stages only `app-universal-release.apk`. A GitHub Release is published
 only after all five builds succeed. Notes come from `metadata/en-US/changelogs/<versionCode>.txt`, using the shared code directly.
-The prepared candidate is **1.7.0 / versionCode 1183**, with notes in
-[`metadata/en-US/changelogs/1183.txt`](../metadata/en-US/changelogs/1183.txt) and
-[`metadata/ru-RU/changelogs/1183.txt`](../metadata/ru-RU/changelogs/1183.txt).
+The prepared candidate is **1.7.1 / versionCode 1184**, with notes in
+[`metadata/en-US/changelogs/1184.txt`](../metadata/en-US/changelogs/1184.txt) and
+[`metadata/ru-RU/changelogs/1184.txt`](../metadata/ru-RU/changelogs/1184.txt).
 Local unsigned APKs are packaging checks, not production-signed release assets; publication requires the configured
 release signing secrets.
 The release workflow does not run or wait for the CI workflow. Tag only the exact parent revision whose clean-checkout

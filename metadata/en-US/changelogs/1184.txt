@@ -1,0 +1,12 @@
+## What's new in 1.7.1
+
+### Live Routing
+
+- Fixed availability checks that could mark working VLESS Vision nodes as unavailable. Updated the Proxide core to 26.11.9.7.
+- Checks honor each node's target DNS resolution settings, including in proxy chains. Requests that exhaust their time budget are reported as timeouts.
+
+### Connect and Connection Info
+
+- Removed the single-ping button from the upper connection card on phones and tablets. Profile ping is still available from the profile menu.
+- Kill switch shows a compact blocked status without shifting the profile list. Retry remains available from the bottom profile pill or the wide tablet card menu.
+- Connection Info uses consistent, compact cards for the connection, subscription, and local proxy details, matching Preferences.

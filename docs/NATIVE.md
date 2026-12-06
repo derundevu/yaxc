@@ -19,16 +19,16 @@ The tunnel's nested submodules have their own URLs and pinned commits; they were
 [`XrayCore/go.mod`](../XrayCore/go.mod) replaces `github.com/xtls/xray-core` and `github.com/xtls/libxray`
 with local directories. Do not rename module paths/imports just because the Git remote is a fork.
 
-### Current candidate: proxide 26.11.9.6 with Naive
+### Current candidate: proxide 26.11.9.7 with Naive
 
-The Android build uses published [proxide v26.11.9.6](https://github.com/derundevu/proxide/releases/tag/v26.11.9.6),
-commit `7525e03e69141a64192a3a1ff79abfcb4da6efd2`, based on upstream Xray **26.11.9**.
+The Android build uses the source tagged [proxide v26.11.9.7](https://github.com/derundevu/proxide/tree/v26.11.9.7),
+commit `895bf1b157591d1c725ce77507fc018f9aed11f5`, based on upstream Xray **26.11.9**.
 The canonical module path and local replacements remain unchanged; `XrayCore/go.mod` records
-`v1.260327.1-0.20261120083527-7525e03e6914`.
+`v1.260327.1-0.20261206162441-895bf1b15759`.
 
-This revision publishes `settings.quicCongestionControl`, which preserves an explicit BBR choice in
-sing-box Naive JSON instead of silently using Chromium's default. The standard proxide CLI release ZIPs are
-built without Naive; use the released source, not a downloaded CLI binary, to build the Android AAR.
+This revision fixes VLESS Vision with cancellable probes and retains `settings.quicCongestionControl`,
+which preserves an explicit BBR choice in sing-box Naive JSON. The standard proxide CLI release ZIPs are
+built without Naive; build the Android AAR from the pinned source, not a downloaded CLI binary.
 
 The retained libXray pin remains `ae5f78b63aee108c4fc21d08be8221fb2f5f8e41`; the parent owns Naive share conversion.
 Its standalone builder still targets upstream .31, while app imports use the replaced core. Go **1.27.3**,
@@ -453,7 +453,7 @@ The source-built host target observed five simultaneous held requests and all fi
 ## Connection analytics
 
 The connection-observation core changes were published in the previous parent pin
-`1ad22b5caf1f59cbbae54cf6c8f6765b3759aaca` and are retained by proxide **26.11.9.6**.
+`1ad22b5caf1f59cbbae54cf6c8f6765b3759aaca` and are retained by proxide **26.11.9.7**.
 The parent facade and Android consumers require a matching source-built AAR: an older AAR lacks
 `ConnectionSnapshot` and `ClearConnectionHistory`. The retained libXray, tunnel and helper pins are unchanged.
 
