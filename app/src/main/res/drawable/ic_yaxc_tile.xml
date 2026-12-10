@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher and Connect X mark, scaled to a 20dp-wide silhouette. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M2,2.77 H7.77 L12,8.26 L16.23,2.77 H22 L14.88,12 L22,21.23 H16.23 L12,15.74 L7.77,21.23 H2 L9.12,12 Z" />
+</vector>

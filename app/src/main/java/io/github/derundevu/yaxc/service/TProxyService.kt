@@ -59,6 +59,19 @@ import java.net.InetSocketAddress
 import kotlin.coroutines.CoroutineContext
 import kotlin.reflect.cast
 
+internal sealed interface VpnWidgetRuntime {
+    data object Unobserved : VpnWidgetRuntime
+    data object Stopped : VpnWidgetRuntime
+    data object Starting : VpnWidgetRuntime
+    data object Blocked : VpnWidgetRuntime
+    data object Unknown : VpnWidgetRuntime
+    data class Connected(
+        val mode: RuntimeMode,
+        val profileName: String?,
+        val liveRouting: Boolean,
+    ) : VpnWidgetRuntime
+}
+
 @SuppressLint("VpnServicePolicy")
 class TProxyService : VpnService() {
 
@@ -87,6 +100,8 @@ class TProxyService : VpnService() {
         private var serviceRunning: Boolean = false
         private val blockingState = MutableStateFlow(false)
         val isBlocking: StateFlow<Boolean> = blockingState.asStateFlow()
+        private val widgetRuntimeState = MutableStateFlow<VpnWidgetRuntime>(VpnWidgetRuntime.Unobserved)
+        internal val widgetRuntime = widgetRuntimeState.asStateFlow()
 
         fun isActive(): Boolean = serviceRunning
 
@@ -154,6 +169,7 @@ class TProxyService : VpnService() {
     private var activeConfig: RuntimeSnapshot? = null
     @Volatile
     private var activeProfileName: String? = null
+    private var activeProfileIsLiveRouting = false
     @Volatile
     private var runtimeOptions: RuntimeOptions? = null
     @Volatile
@@ -185,6 +201,7 @@ class TProxyService : VpnService() {
     private data class ConfigCandidate(
         val name: String,
         val snapshot: RuntimeSnapshot,
+        val liveRouting: Boolean,
     )
 
     /** Only the platform/native boundary is replaceable; command ownership stays in the service. */
@@ -282,6 +299,10 @@ class TProxyService : VpnService() {
         if (action == START_VPN_SERVICE_ACTION_NAME || action == RESTART_VPN_SERVICE_ACTION_NAME) {
             startGeneration++
             stopPending = false
+            val previousWidgetRuntime = widgetRuntimeState.value
+            if (previousWidgetRuntime == VpnWidgetRuntime.Stopped || previousWidgetRuntime == VpnWidgetRuntime.Unobserved) {
+                widgetRuntimeState.compareAndSet(previousWidgetRuntime, VpnWidgetRuntime.Starting)
+            }
             startForeground(
                 VPN_SERVICE_NOTIFICATION_ID,
                 createNotification(activeProfileName ?: getString(R.string.connectionConnecting)),
@@ -350,7 +371,7 @@ class TProxyService : VpnService() {
         serviceDestroyed = true
         stopPending = false
         scope.cancel()
-        stopVpnInternal()
+        if (!stopVpnInternal()) widgetRuntimeState.value = VpnWidgetRuntime.Unknown
         cellularCallback?.let { connectivityManager.unregisterNetworkCallback(it) }
         cellularCallback = null
         serviceRunning = getIsRunning()
@@ -455,6 +476,7 @@ class TProxyService : VpnService() {
                     ConfigCandidate(
                         if (standalone) getString(R.string.liveRouting) else checkNotNull(profile).name,
                         RuntimeSnapshot(text, options, restartKey(base), packageUids),
+                        liveRouting = standalone,
                     )
                 } else null
                 if (candidate == null) {
@@ -483,7 +505,7 @@ class TProxyService : VpnService() {
                         return@synchronized true
                     }
                     if (isConditionalUpdate(action) && !blockingState.value && candidate.snapshot == activeConfig) {
-                        activeProfileName = candidate.name
+                        rememberActiveProfile(candidate)
                         notificationManager.notify(VPN_SERVICE_NOTIFICATION_ID, createNotification(candidate.name))
                         broadcastStatus()
                         return@synchronized true
@@ -551,7 +573,7 @@ class TProxyService : VpnService() {
             // Publish only after the native routing snapshot commits. Never restart on rejection.
             activeConfig = snapshot
             tunIdentityPackages = snapshot.uidPackages
-            activeProfileName = candidate.name
+            rememberActiveProfile(candidate)
             writeConfig(snapshot)
             ConnectionFailureState.clear()
             notificationManager.notify(VPN_SERVICE_NOTIFICATION_ID, createNotification(candidate.name))
@@ -574,7 +596,7 @@ class TProxyService : VpnService() {
                 context.ensureActive()
                 activeConfig = snapshot
                 tunIdentityPackages = snapshot.uidPackages
-                activeProfileName = candidate.name
+                rememberActiveProfile(candidate)
                 notificationManager.notify(VPN_SERVICE_NOTIFICATION_ID, createNotification(candidate.name))
                 broadcastStart(NEW_CONFIG_SERVICE_ACTION_NAME, candidate.name)
             } catch (error: Exception) {
@@ -602,6 +624,11 @@ class TProxyService : VpnService() {
             stopVpnInternal()
             throw error
         }
+    }
+
+    private fun rememberActiveProfile(candidate: ConfigCandidate) {
+        activeProfileName = candidate.name
+        activeProfileIsLiveRouting = candidate.liveRouting
     }
 
 
@@ -654,7 +681,7 @@ class TProxyService : VpnService() {
 
         /** Service Notification */
         val name = candidate.name
-        activeProfileName = name
+        rememberActiveProfile(candidate)
 
         /** Listen for cellular changes */
         if (cellularCallback == null) {
@@ -769,10 +796,14 @@ class TProxyService : VpnService() {
                         .getOrDefault(false)
                     if (!healthy) {
                         if (stopForwarding()) markBlocked()
+                        else widgetRuntimeState.value = VpnWidgetRuntime.Unknown
                         ConnectionFailureState.report(
                             ConnectionFailure(getString(R.string.killSwitchRuntimeStopped)),
                         )
                         broadcastStatus()
+                    }
+                    if (healthy && widgetRuntimeState.value == VpnWidgetRuntime.Unknown) {
+                        publishWidgetRuntime(running = true, confirmed = true)
                     }
                 }
             }
@@ -820,6 +851,7 @@ class TProxyService : VpnService() {
 
     private suspend fun stopVpn(generation: Long, notifyStop: Boolean): Boolean {
         if (!stopVpnInternal()) {
+            synchronized(runtimeLock) { publishWidgetRuntime(getIsRunning()) }
             if (notifyStop) {
                 sendBroadcast(Intent(STOP_FAILED_SERVICE_ACTION_NAME).setPackage(BuildConfig.APPLICATION_ID))
             }
@@ -874,10 +906,14 @@ class TProxyService : VpnService() {
         activeMode = null
         activeConfig = null
         activeProfileName = null
+        activeProfileIsLiveRouting = false
         runtimeOptions = null
         tunIdentityPackages = emptyMap()
         serviceRunning = false
         blockingState.value = false
+        if (widgetRuntimeState.value != VpnWidgetRuntime.Unobserved) {
+            widgetRuntimeState.value = VpnWidgetRuntime.Stopped
+        }
         return true
     }
 
@@ -1048,6 +1084,7 @@ class TProxyService : VpnService() {
     }
 
     private fun broadcastStart(action: String, configName: String) {
+        publishWidgetRuntime(running = true, confirmed = true)
         Intent(action).also {
             it.`package` = BuildConfig.APPLICATION_ID
             it.putExtra("profile", configName)
@@ -1065,10 +1102,29 @@ class TProxyService : VpnService() {
     private fun broadcastStatus() {
         Intent(STATUS_VPN_SERVICE_ACTION_NAME).also {
             it.`package` = BuildConfig.APPLICATION_ID
-            it.putExtra("isRunning", getIsRunning())
-            it.putExtra("isBlocked", blockingState.value)
-            it.putExtra("profile", synchronized(runtimeLock) { activeProfileName })
+            synchronized(runtimeLock) {
+                val running = getIsRunning()
+                it.putExtra("isRunning", running)
+                it.putExtra("isBlocked", blockingState.value)
+                it.putExtra("profile", activeProfileName)
+                publishWidgetRuntime(running)
+            }
             sendBroadcast(it)
+        }
+    }
+
+    // Called with runtimeLock held, so the profile and mode describe the same runtime.
+    private fun publishWidgetRuntime(running: Boolean, confirmed: Boolean = false) {
+        val mode = activeMode
+        val previous = widgetRuntimeState.value
+        widgetRuntimeState.value = when {
+            blockingState.value -> VpnWidgetRuntime.Blocked
+            previous == VpnWidgetRuntime.Unknown && !confirmed -> previous
+            running && mode != null -> VpnWidgetRuntime.Connected(mode, activeProfileName, activeProfileIsLiveRouting)
+            mode != null -> VpnWidgetRuntime.Unknown
+            // A status request neither finishes pending validation nor proves a root helper's state.
+            previous == VpnWidgetRuntime.Starting || previous == VpnWidgetRuntime.Unobserved -> previous
+            else -> VpnWidgetRuntime.Stopped
         }
     }
 

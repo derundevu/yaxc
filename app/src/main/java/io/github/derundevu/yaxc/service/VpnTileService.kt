@@ -71,7 +71,7 @@ class VpnTileService : TileService() {
         tile.apply {
             state = newState
             label = newLabel
-            icon = Icon.createWithResource(applicationContext, R.drawable.vpn_key)
+            icon = Icon.createWithResource(applicationContext, R.drawable.ic_yaxc_tile)
             updateTile()
         }
     }

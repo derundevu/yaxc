@@ -36,6 +36,9 @@ interface ProfileDao {
     @Query("SELECT * FROM profiles WHERE `id` = :id")
     suspend fun find(id: Long): Profile
 
+    @Query("SELECT name FROM profiles WHERE id = :id")
+    fun observeName(id: Long): Flow<String?>
+
     @Insert
     suspend fun insert(profile: Profile): Long
 

@@ -248,6 +248,29 @@ class TProxyServiceLifecycleTest : RoomTestSupport() {
     }
 
     @Test
+    fun widgetRuntimeKeepsTheAppliedProfileWhenTheSelectedReplacementFails() {
+        startProtected()
+        val applied = VpnWidgetRuntime.Connected(RuntimeOptions.Mode.TUN, profile.name, liveRouting = false)
+        assertEquals(applied, TProxyService.widgetRuntime.value)
+
+        val replacement = profile.copy(id = 43, name = "Selected replacement", config = profileConfig("replacement"))
+        runBlocking { database.profileDao().insert(replacement) }
+        settings.selectedProfile = replacement.id
+        boundary.diagnostic = "Reject the replacement"
+        command(TProxyService.NEW_CONFIG_SERVICE_ACTION_NAME)
+        pumpUntil { ConnectionFailureState.failure.value != null }
+        assertEquals(applied, TProxyService.widgetRuntime.value)
+
+        boundary.coreRunning = false
+        scheduler.advanceTimeBy(1_000)
+        scheduler.runCurrent()
+        assertEquals(VpnWidgetRuntime.Blocked, TProxyService.widgetRuntime.value)
+
+        command(TProxyService.STOP_VPN_SERVICE_ACTION_NAME)
+        pumpUntil { TProxyService.widgetRuntime.value == VpnWidgetRuntime.Stopped }
+    }
+
+    @Test
     fun protectedStandaloneCoreDeathBlocksWithoutAnyUiCommandAndCanReconnect() {
         startProtected()
         val device = boundary.devices.single()

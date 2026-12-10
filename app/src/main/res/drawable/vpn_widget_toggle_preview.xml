@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path android:fillColor="@color/vpnWidgetBackground"
+        android:pathData="M32,0 A32,32 0,1 0,32 64 A32,32 0,1 0,32 0Z" />
+    <path android:strokeColor="@color/vpnWidgetOff" android:strokeLineCap="round" android:strokeWidth="2.4"
+        android:pathData="M32,12V22M27,15a8.6,8.6 0,1 0,10 0M26,40H38M23,47H41" />
+</vector>

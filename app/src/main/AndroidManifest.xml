@@ -63,6 +63,12 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".activity.VpnWidgetConsentActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/TransparentTheme" />
+        <activity
             android:name=".activity.LinksManagerActivity"
             android:theme="@style/TransparentTheme" />
         <activity
@@ -149,7 +155,7 @@
             android:name=".service.VpnTileService"
             android:exported="true"
             android:label="@string/appName"
-            android:icon="@drawable/vpn_key"
+            android:icon="@drawable/ic_yaxc_tile"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -161,6 +167,28 @@
                 android:name="android.service.quicksettings.TOGGLEABLE_TILE"
                 android:value="true" />
         </service>
+        <receiver
+            android:name=".receiver.VpnToggleWidgetProvider"
+            android:exported="false"
+            android:label="@string/vpnWidgetToggleName">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/vpn_widget_toggle" />
+        </receiver>
+        <receiver
+            android:name=".receiver.VpnStatusWidgetProvider"
+            android:exported="false"
+            android:label="@string/vpnWidgetStatusName">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/vpn_widget_status" />
+        </receiver>
         <receiver
             android:name=".receiver.VpnActionReceiver"
             android:exported="false">

@@ -10,3 +10,8 @@
 - Removed the single-ping button from the upper connection card on phones and tablets. Profile ping is still available from the profile menu.
 - Kill switch shows a compact blocked status without shifting the profile list. Retry remains available from the bottom profile pill or the wide tablet card menu.
 - Connection Info uses consistent, compact cards for the connection, subscription, and local proxy details, matching Preferences.
+
+### Home screen and Quick Settings
+
+- Added 1×1 and 2×1 home-screen connection widgets. The wider widget shows the active profile and distinguishes kill-switch blocking from a working connection.
+- Replaced the key on the Quick Settings tile with the yaxc X mark.

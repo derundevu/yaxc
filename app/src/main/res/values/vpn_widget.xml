@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vpnWidgetBackground">#172333</color>
+    <color name="vpnWidgetOn">#9BE7BB</color>
+    <color name="vpnWidgetOff">#E0EAFB</color>
+    <color name="vpnWidgetBlocked">#FFD49B</color>
+    <color name="vpnWidgetDetail">#B6C7DF</color>
+    <dimen name="vpnWidgetBodySize">64dp</dimen>
+    <dimen name="vpnWidgetRadius">32dp</dimen>
+</resources>

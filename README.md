@@ -64,7 +64,8 @@ The standard Android VPN mode does **not** require root.
   On Android TV, a top tab bar switches between **Connect**, **Routing** and **Settings**, with remote D-pad focus
   and explicit reorder controls.
 - In-app release checks and APK updates.
-- A Quick Settings tile for connection control, plus optional start on boot.
+- Home-screen widgets: a 1×1 connection toggle and a 2×1 toggle that also shows the active profile.
+- A [Quick Settings tile](docs/screenshots/quick-settings-tile.png) for connection control, plus optional start on boot.
 - Optional root/transparent-proxy settings for advanced hotspot and tethering setups.
 
 ## Screenshots
@@ -214,6 +215,18 @@ If Android reports a signing conflict, do not uninstall just to bypass it: unins
 For split tunneling, open **Routing → Apps Routing**, choose **Off**, **Exclude** or **Include**, select apps and save.
 Selected apps stay at the top. **Select all visible apps** checks every app matching the current search and system-app
 filter; tap it again to clear those matches. Selections hidden by the filters are left unchanged.
+
+### Home-screen widgets
+
+Touch and hold an empty spot on the launcher, open **Widgets**, and find **yaxc**. Choose **VPN toggle** (1×1)
+or **VPN status and toggle** (2×1). Tap either widget to start or stop the connection; Android may ask for VPN
+permission on the first start. The wider widget shows the active profile when connected and labels the selected
+profile **Next** when disconnected. A kill-switch block is shown separately from a working connection.
+The compact widget stays circular even in a rectangular launcher cell. Both widgets center their controls
+inside their allocated cells; the launcher controls the grid and placement.
+
+Screenshots from an isolated Android 16 emulator: [off](docs/screenshots/home-widgets-off.png),
+[on](docs/screenshots/home-widgets-on.png), [blocked](docs/screenshots/home-widgets-blocked.png).
 
 ### Device transfer
 
