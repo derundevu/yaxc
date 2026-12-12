@@ -115,6 +115,14 @@ adb -s "$DEVICE_ID" shell am start -W -n io.github.derundevu.yaxc/.activity.Main
 
 Debug and release share `io.github.derundevu.yaxc`. `-r` preserves data only with a compatible signature;
 stop on a signing conflict, never uninstall or clear data to bypass it. Do not install an old APK after a failed build.
+For side-by-side manual testing next to a GitHub release install without a signing conflict, build the `preview`
+variant (release build type signed with the debug keystore, `io.github.derundevu.yaxc.preview`, labeled `yaxc Preview`):
+
+```bash
+./gradlew -PabiTarget=arm64-v8a :app:assemblePreview &&
+adb -s "$DEVICE_ID" install -r app/build/outputs/apk/preview/app-arm64-v8a-preview.apk &&
+adb -s "$DEVICE_ID" shell am start -W -n io.github.derundevu.yaxc.preview/io.github.derundevu.yaxc.activity.MainActivity
+```
 Observe the actual changed scenario, not just process startup. VPN/root testing must not interrupt the user's connection without approval.
 For subscription changes, verify repeat refresh and failure handling without destroying profiles or selection;
 for list changes, verify expand/scroll/selection on a large controlled group without changing real subscriptions.
@@ -414,9 +422,9 @@ Required-check branch rules must be configured separately on GitHub; CI alone do
 in `app/build.gradle.kts`. Its five-row matrix builds four signed ABI APKs and a complete universal APK;
 the universal row builds all native ABIs but stages only `app-universal-release.apk`. A GitHub Release is published
 only after all five builds succeed. Notes come from `metadata/en-US/changelogs/<versionCode>.txt`, using the shared code directly.
-The prepared candidate is **1.7.1 / versionCode 1184**, with notes in
-[`metadata/en-US/changelogs/1184.txt`](../metadata/en-US/changelogs/1184.txt) and
-[`metadata/ru-RU/changelogs/1184.txt`](../metadata/ru-RU/changelogs/1184.txt).
+The prepared candidate is **1.7.2 / versionCode 1185**, with notes in
+[`metadata/en-US/changelogs/1185.txt`](../metadata/en-US/changelogs/1185.txt) and
+[`metadata/ru-RU/changelogs/1185.txt`](../metadata/ru-RU/changelogs/1185.txt).
 Local unsigned APKs are packaging checks, not production-signed release assets; publication requires the configured
 release signing secrets.
 The release workflow does not run or wait for the CI workflow. Tag only the exact parent revision whose clean-checkout

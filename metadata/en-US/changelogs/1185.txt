@@ -1,0 +1,6 @@
+## What's new in 1.7.2
+
+### Home screen and Quick Settings
+
+- Added 1×1 and 2×1 home-screen connection widgets. The wider widget shows the active profile (or the next selected profile when stopped) and distinguishes kill-switch blocking from a working connection.
+- Replaced the key on the Quick Settings tile with the yaxc X mark.
