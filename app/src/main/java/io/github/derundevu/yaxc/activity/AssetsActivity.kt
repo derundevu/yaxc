@@ -1,15 +1,26 @@
 package io.github.derundevu.yaxc.activity
 
+import android.app.Application
 import android.content.ContentResolver
 import android.net.Uri
 import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.viewModelScope
 import com.topjohnwu.superuser.Shell
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.Settings
@@ -20,6 +31,7 @@ import io.github.derundevu.yaxc.presentation.assets.AssetCardState
 import io.github.derundevu.yaxc.presentation.assets.AssetsScreen
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcAppTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKind
+import io.github.derundevu.yaxc.presentation.designsystem.components.LocalYaxcFeedback
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcFeedbackState
 import io.github.derundevu.yaxc.service.TProxyService
 import kotlinx.coroutines.CancellationException
@@ -38,6 +50,137 @@ import java.util.UUID
 
 class AssetsActivity : AppCompatActivity() {
 
+    private val feedback = YaxcFeedbackState()
+    private val model: AssetsEditorViewModel by viewModels { AssetsEditorViewModel.factory(application) }
+
+    private val geoIpLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) {
+        model.installPickedGeoIp(it)
+    }
+    private val geoSiteLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) {
+        model.installPickedGeoSite(it)
+    }
+    private val antifilterLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) {
+        model.installAntifilterFromUri(it)
+    }
+    private val xrayCoreLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) {
+        model.installPickedXrayCore(it)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.enableYaxcEdgeToEdge()
+
+        setContent {
+            YaxcAppTheme(feedback = feedback) {
+                window.YaxcSystemBarAppearance()
+                AssetsEditor(
+                    host = this,
+                    onBack = ::finish,
+                    focusedAssetFilename = intent.getStringExtra(EXTRA_FOCUS_ASSET),
+                    model = model,
+                    onGeoIpPick = { geoIpLauncher.launch(MIME_TYPE_OCTET_STREAM) },
+                    onGeoSitePick = { geoSiteLauncher.launch(MIME_TYPE_OCTET_STREAM) },
+                    onAntifilterPick = { antifilterLauncher.launch(MIME_TYPE_TEXT) },
+                    onXrayCorePick = {
+                        if (model.checkRootAccess()) xrayCoreLauncher.launch(MIME_TYPE_OCTET_STREAM)
+                    },
+                )
+            }
+        }
+        model.setAssetStatus()
+    }
+
+    companion object {
+        const val EXTRA_FOCUS_ASSET = "io.github.derundevu.yaxc.extra.FOCUS_ASSET"
+        private const val MIME_TYPE_OCTET_STREAM = "application/octet-stream"
+        private const val MIME_TYPE_TEXT = "text/*"
+        private const val LOCAL_ASSET_SOURCE_URL = "file://local"
+    }
+}
+
+@Composable
+internal fun AssetsEditor(
+    host: ComponentActivity,
+    onBack: () -> Unit,
+    focusedAssetFilename: String? = null,
+    embedded: Boolean = false,
+    model: AssetsEditorViewModel = remember(host) {
+        ViewModelProvider(host, AssetsEditorViewModel.factory(host.application))[AssetsEditorViewModel::class.java]
+    },
+    onGeoIpPick: (() -> Unit)? = null,
+    onGeoSitePick: (() -> Unit)? = null,
+    onAntifilterPick: (() -> Unit)? = null,
+    onXrayCorePick: (() -> Unit)? = null,
+) {
+    val feedback = LocalYaxcFeedback.current
+
+    if (embedded) {
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.setAssetStatus() }
+    }
+    LaunchedEffect(model.notice) {
+        model.notice?.let { notice ->
+            feedback.show(notice.message, notice.kind)
+            model.consumeNotice(notice)
+        }
+    }
+
+    val geoIpLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
+        model.installPickedGeoIp(it)
+    }
+    val geoSiteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
+        model.installPickedGeoSite(it)
+    }
+    val antifilterLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
+        model.installAntifilterFromUri(it)
+    }
+    val xrayCoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
+        model.installPickedXrayCore(it)
+    }
+
+    AssetsScreen(
+        geoIpState = model.geoIpState,
+        geoSiteState = model.geoSiteState,
+        antifilterState = model.antifilterState,
+        xrayCoreState = model.xrayCoreState,
+        selectedGeoProvider = model.selectedGeoProvider,
+        customGeoIpUrl = model.customGeoIpUrl,
+        customGeoSiteUrl = model.customGeoSiteUrl,
+        focusedAssetFilename = focusedAssetFilename,
+        onBack = onBack,
+        onGeoProviderSelected = model::selectGeoProvider,
+        onCustomGeoIpUrlChange = model::updateCustomGeoIpUrl,
+        onCustomGeoSiteUrlChange = model::updateCustomGeoSiteUrl,
+        onApplyCustomGeoUrls = model::applyCustomGeoUrls,
+        onGeoIpDownload = model::downloadGeoIp,
+        onGeoIpPick = onGeoIpPick ?: { geoIpLauncher.launch(MIME_TYPE_OCTET_STREAM) },
+        onGeoIpDelete = model::deleteGeoIp,
+        onGeoSiteDownload = model::downloadGeoSite,
+        onGeoSitePick = onGeoSitePick ?: { geoSiteLauncher.launch(MIME_TYPE_OCTET_STREAM) },
+        onGeoSiteDelete = model::deleteGeoSite,
+        onAntifilterDownload = model::downloadAntifilter,
+        onAntifilterPick = onAntifilterPick ?: { antifilterLauncher.launch(MIME_TYPE_TEXT) },
+        onAntifilterDelete = model::deleteAntifilter,
+        onXrayCorePick = onXrayCorePick ?: {
+            if (model.checkRootAccess()) xrayCoreLauncher.launch(MIME_TYPE_OCTET_STREAM)
+        },
+        onXrayCoreDelete = model::deleteXrayCore,
+        embedded = embedded,
+    )
+}
+
+private const val MIME_TYPE_OCTET_STREAM = "application/octet-stream"
+private const val MIME_TYPE_TEXT = "text/*"
+private const val LOCAL_ASSET_SOURCE_URL = "file://local"
+
+internal data class AssetsNotice(
+    val message: String,
+    val kind: FeedbackKind,
+)
+
+internal class AssetsEditorViewModel(
+    private val app: Application,
+) : ViewModel() {
+
     private enum class AssetKind {
         GeoIp,
         GeoSite,
@@ -45,142 +188,221 @@ class AssetsActivity : AppCompatActivity() {
         XrayCore,
     }
 
-    private val feedback = YaxcFeedbackState()
-    private val settings by lazy { Settings(applicationContext) }
+    private val settings = Settings(app)
     private val assetJobs = mutableMapOf<AssetKind, Job>()
 
-    private var geoIpState by mutableStateOf(AssetCardState(title = ""))
-    private var geoSiteState by mutableStateOf(AssetCardState(title = ""))
-    private var antifilterState by mutableStateOf(AssetCardState(title = ""))
-    private var xrayCoreState by mutableStateOf(AssetCardState(title = ""))
-    private var selectedGeoProvider by mutableStateOf(Settings.DEFAULT_GEO_PROVIDER)
-    private var customGeoIpUrl by mutableStateOf("")
-    private var customGeoSiteUrl by mutableStateOf("")
+    var geoIpState by mutableStateOf(AssetCardState(title = ""))
+        private set
+    var geoSiteState by mutableStateOf(AssetCardState(title = ""))
+        private set
+    var antifilterState by mutableStateOf(AssetCardState(title = ""))
+        private set
+    var xrayCoreState by mutableStateOf(AssetCardState(title = ""))
+        private set
+    var selectedGeoProvider by mutableStateOf(settings.currentGeoResourcesProvider())
+        private set
+    var customGeoIpUrl by mutableStateOf(settings.customGeoIpAddress)
+        private set
+    var customGeoSiteUrl by mutableStateOf(settings.customGeoSiteAddress)
+        private set
+    var notice by mutableStateOf<AssetsNotice?>(null)
+        private set
 
-    private val geoIpLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) {
-        writeToFile(it, geoIpFile(), AssetKind.GeoIp) {
-            settings.installedGeoIpSourceLabel = getString(R.string.assetsSourceLocalFile)
+    init {
+        setAssetStatus()
+    }
+
+    fun consumeNotice(consumed: AssetsNotice) {
+        if (notice === consumed) notice = null
+    }
+
+    fun selectGeoProvider(provider: Settings.GeoResourcesProvider) {
+        selectedGeoProvider = provider
+        settings.setGeoResourcesProvider(provider)
+        customGeoIpUrl = settings.customGeoIpAddress
+        customGeoSiteUrl = settings.customGeoSiteAddress
+        setAssetStatus()
+    }
+
+    fun updateCustomGeoIpUrl(value: String) {
+        customGeoIpUrl = value
+    }
+
+    fun updateCustomGeoSiteUrl(value: String) {
+        customGeoSiteUrl = value
+    }
+
+    fun applyCustomGeoUrls() {
+        val geoIpUrl = customGeoIpUrl.trim()
+        val geoSiteUrl = customGeoSiteUrl.trim()
+        if (geoIpUrl.isBlank() || geoSiteUrl.isBlank()) {
+            showNotice(R.string.assetsUrlEmpty, FeedbackKind.Warning)
+        } else {
+            settings.updateCustomGeoResources(
+                geoIpAddress = geoIpUrl,
+                geoSiteAddress = geoSiteUrl,
+            )
+            selectedGeoProvider = settings.currentGeoResourcesProvider()
+            setAssetStatus()
+        }
+    }
+
+    fun downloadGeoIp() {
+        download(AssetKind.GeoIp, settings.geoIpAddress.trim(), geoIpFile())
+    }
+
+    fun installPickedGeoIp(uri: Uri?) {
+        writeToFile(uri, geoIpFile(), AssetKind.GeoIp) {
+            settings.installedGeoIpSourceLabel = app.getString(R.string.assetsSourceLocalFile)
             settings.installedGeoIpSourceUrl = LOCAL_ASSET_SOURCE_URL
             setAssetStatus()
         }
     }
-    private val geoSiteLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) {
-        writeToFile(it, geoSiteFile(), AssetKind.GeoSite) {
-            settings.installedGeoSiteSourceLabel = getString(R.string.assetsSourceLocalFile)
+
+    fun deleteGeoIp() {
+        settings.installedGeoIpSourceLabel = ""
+        settings.installedGeoIpSourceUrl = ""
+        delete(geoIpFile())
+    }
+
+    fun downloadGeoSite() {
+        download(AssetKind.GeoSite, settings.geoSiteAddress.trim(), geoSiteFile())
+    }
+
+    fun installPickedGeoSite(uri: Uri?) {
+        writeToFile(uri, geoSiteFile(), AssetKind.GeoSite) {
+            settings.installedGeoSiteSourceLabel = app.getString(R.string.assetsSourceLocalFile)
             settings.installedGeoSiteSourceUrl = LOCAL_ASSET_SOURCE_URL
             setAssetStatus()
         }
     }
-    private val antifilterLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) {
-        installAntifilterFromUri(it)
+
+    fun deleteGeoSite() {
+        settings.installedGeoSiteSourceLabel = ""
+        settings.installedGeoSiteSourceUrl = ""
+        delete(geoSiteFile())
     }
-    private val xrayCoreLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) {
+
+    fun downloadAntifilter() {
+        download(AssetKind.Antifilter, settings.antifilterAddress.trim(), newAntifilterTempFile())
+    }
+
+    fun deleteAntifilter() {
+        settings.installedAntifilterSourceLabel = ""
+        settings.installedAntifilterSourceUrl = ""
+        settings.installedAntifilterRouteCount = 0
+        delete(antifilterFile()) {
+            restartIfAntifilterEnabled()
+        }
+    }
+
+    fun checkRootAccess(): Boolean {
+        val result = Shell.cmd("whoami").exec()
+        if (result.isSuccess && result.out.first() == "root") return true
+        showNotice(R.string.rootRequired, FeedbackKind.Warning)
+        return false
+    }
+
+    fun installPickedXrayCore(uri: Uri?) {
         val file = settings.xrayCoreFile()
-        writeToFile(it, file, AssetKind.XrayCore) {
+        writeToFile(uri, file, AssetKind.XrayCore) {
             makeExeFile(file)
             setAssetStatus()
         }
     }
 
-    private fun geoIpFile(): File = File(applicationContext.filesDir, "geoip.dat")
-    private fun geoSiteFile(): File = File(applicationContext.filesDir, "geosite.dat")
-    private fun antifilterFile(): File = settings.antifilterFile()
-    private fun newAntifilterTempFile(): File =
-        File(cacheDir, "antifilter-${UUID.randomUUID()}.lst")
+    fun deleteXrayCore() {
+        delete(settings.xrayCoreFile())
+    }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        window.enableYaxcEdgeToEdge()
-
-        selectedGeoProvider = settings.currentGeoResourcesProvider()
-        customGeoIpUrl = settings.customGeoIpAddress
-        customGeoSiteUrl = settings.customGeoSiteAddress
-
-        setContent {
-            YaxcAppTheme(feedback = feedback) {
-                window.YaxcSystemBarAppearance()
-                AssetsScreen(
-                    geoIpState = geoIpState,
-                    geoSiteState = geoSiteState,
-                    antifilterState = antifilterState,
-                    xrayCoreState = xrayCoreState,
-                    selectedGeoProvider = selectedGeoProvider,
-                    customGeoIpUrl = customGeoIpUrl,
-                    customGeoSiteUrl = customGeoSiteUrl,
-                    focusedAssetFilename = intent.getStringExtra(EXTRA_FOCUS_ASSET),
-                    onBack = ::finish,
-                    onGeoProviderSelected = { provider ->
-                        selectedGeoProvider = provider
-                        settings.setGeoResourcesProvider(provider)
-                        customGeoIpUrl = settings.customGeoIpAddress
-                        customGeoSiteUrl = settings.customGeoSiteAddress
-                        setAssetStatus()
-                    },
-                    onCustomGeoIpUrlChange = { customGeoIpUrl = it },
-                    onCustomGeoSiteUrlChange = { customGeoSiteUrl = it },
-                    onApplyCustomGeoUrls = {
-                        val geoIpUrl = customGeoIpUrl.trim()
-                        val geoSiteUrl = customGeoSiteUrl.trim()
-                        if (geoIpUrl.isBlank() || geoSiteUrl.isBlank()) {
-                            feedback.show(getString(R.string.assetsUrlEmpty), FeedbackKind.Warning)
-                        } else {
-                            settings.updateCustomGeoResources(
-                                geoIpAddress = geoIpUrl,
-                                geoSiteAddress = geoSiteUrl,
-                            )
-                            selectedGeoProvider = settings.currentGeoResourcesProvider()
-                            setAssetStatus()
-                        }
-                    },
-                    onGeoIpDownload = {
-                        download(
-                            AssetKind.GeoIp,
-                            settings.geoIpAddress.trim(),
-                            geoIpFile(),
-                        )
-                    },
-                    onGeoIpPick = { geoIpLauncher.launch(MIME_TYPE_OCTET_STREAM) },
-                    onGeoIpDelete = {
-                        settings.installedGeoIpSourceLabel = ""
-                        settings.installedGeoIpSourceUrl = ""
-                        delete(geoIpFile())
-                    },
-                    onGeoSiteDownload = {
-                        download(
-                            AssetKind.GeoSite,
-                            settings.geoSiteAddress.trim(),
-                            geoSiteFile(),
-                        )
-                    },
-                    onGeoSitePick = { geoSiteLauncher.launch(MIME_TYPE_OCTET_STREAM) },
-                    onGeoSiteDelete = {
-                        settings.installedGeoSiteSourceLabel = ""
-                        settings.installedGeoSiteSourceUrl = ""
-                        delete(geoSiteFile())
-                    },
-                    onAntifilterDownload = {
-                        download(
-                            AssetKind.Antifilter,
-                            settings.antifilterAddress.trim(),
-                            newAntifilterTempFile(),
-                        )
-                    },
-                    onAntifilterPick = { antifilterLauncher.launch(MIME_TYPE_TEXT) },
-                    onAntifilterDelete = {
-                        settings.installedAntifilterSourceLabel = ""
-                        settings.installedAntifilterSourceUrl = ""
-                        settings.installedAntifilterRouteCount = 0
-                        delete(antifilterFile()) {
-                            restartIfAntifilterEnabled()
-                        }
-                    },
-                    onXrayCorePick = { runAsRoot { xrayCoreLauncher.launch(MIME_TYPE_OCTET_STREAM) } },
-                    onXrayCoreDelete = { delete(settings.xrayCoreFile()) },
-                )
-            }
+    fun setAssetStatus() {
+        val geoIp = geoIpFile()
+        val geoIpExists = geoIp.exists()
+        val selectedGeoIpUrl = settings.geoIpAddress.trim()
+        val installedGeoIpLabel = if (geoIpExists) {
+            settings.installedGeoIpSourceLabel.ifBlank { app.getString(R.string.noValue) }
+        } else {
+            app.getString(R.string.noValue)
         }
+        val geoIpNeedsUpdate = geoIpExists &&
+            settings.installedGeoIpSourceUrl.isNotBlank() &&
+            settings.installedGeoIpSourceUrl.trim() != selectedGeoIpUrl
+        geoIpState = geoIpState.copy(
+            title = app.getString(R.string.geoIp),
+            value = app.getString(R.string.assetsUpdatedAt, getFileDate(geoIp)),
+            details = app.getString(R.string.assetsInstalledSource, installedGeoIpLabel),
+            note = if (geoIpNeedsUpdate) app.getString(R.string.assetsUpdateRequired) else null,
+            isInstalled = geoIpExists,
+            isLoading = geoIpState.isLoading,
+            progress = if (geoIpState.isLoading) geoIpState.progress else 0,
+        )
 
-        setAssetStatus()
+        val geoSite = geoSiteFile()
+        val geoSiteExists = geoSite.exists()
+        val selectedGeoSiteUrl = settings.geoSiteAddress.trim()
+        val installedGeoSiteLabel = if (geoSiteExists) {
+            settings.installedGeoSiteSourceLabel.ifBlank { app.getString(R.string.noValue) }
+        } else {
+            app.getString(R.string.noValue)
+        }
+        val geoSiteNeedsUpdate = geoSiteExists &&
+            settings.installedGeoSiteSourceUrl.isNotBlank() &&
+            settings.installedGeoSiteSourceUrl.trim() != selectedGeoSiteUrl
+        geoSiteState = geoSiteState.copy(
+            title = app.getString(R.string.geoSite),
+            value = app.getString(R.string.assetsUpdatedAt, getFileDate(geoSite)),
+            details = app.getString(R.string.assetsInstalledSource, installedGeoSiteLabel),
+            note = if (geoSiteNeedsUpdate) app.getString(R.string.assetsUpdateRequired) else null,
+            isInstalled = geoSiteExists,
+            isLoading = geoSiteState.isLoading,
+            progress = if (geoSiteState.isLoading) geoSiteState.progress else 0,
+        )
+
+        val antifilter = antifilterFile()
+        val antifilterExists = antifilter.exists()
+        val selectedAntifilterUrl = settings.antifilterAddress.trim()
+        val installedAntifilterLabel = if (antifilterExists) {
+            settings.installedAntifilterSourceLabel.ifBlank { app.getString(R.string.noValue) }
+        } else {
+            app.getString(R.string.noValue)
+        }
+        val installedAntifilterUrl = settings.installedAntifilterSourceUrl.trim()
+        val antifilterNeedsUpdate = antifilterExists &&
+            installedAntifilterUrl.isNotBlank() &&
+            installedAntifilterUrl != LOCAL_ASSET_SOURCE_URL &&
+            installedAntifilterUrl != selectedAntifilterUrl
+        antifilterState = antifilterState.copy(
+            title = app.getString(R.string.antifilter),
+            value = app.getString(R.string.assetsUpdatedAt, getFileDate(antifilter)),
+            details = app.getString(
+                R.string.assetsInstalledSourceWithRules,
+                installedAntifilterLabel,
+                if (antifilterExists) settings.installedAntifilterRouteCount else 0,
+            ),
+            note = if (antifilterNeedsUpdate) app.getString(R.string.assetsUpdateRequired) else null,
+            isInstalled = antifilterExists,
+            isLoading = antifilterState.isLoading,
+            progress = if (antifilterState.isLoading) antifilterState.progress else 0,
+        )
+
+        val xrayCore = settings.xrayCoreFile()
+        val xrayCoreExists = xrayCore.exists()
+        xrayCoreState = xrayCoreState.copy(
+            title = app.getString(R.string.xrayLabel),
+            value = getXrayCoreVersion(xrayCore),
+            isInstalled = xrayCoreExists,
+            isLoading = false,
+            progress = 0,
+        )
+    }
+
+    private fun geoIpFile(): File = File(app.filesDir, "geoip.dat")
+    private fun geoSiteFile(): File = File(app.filesDir, "geosite.dat")
+    private fun antifilterFile(): File = settings.antifilterFile()
+    private fun newAntifilterTempFile(): File = File(app.cacheDir, "antifilter-${UUID.randomUUID()}.lst")
+
+    private fun showNotice(resId: Int, kind: FeedbackKind) {
+        notice = AssetsNotice(app.getString(resId), kind)
     }
 
     private fun getFileDate(file: File): String {
@@ -189,7 +411,7 @@ class AssetsActivity : AppCompatActivity() {
             @Suppress("SimpleDateFormat")
             SimpleDateFormat("yyyy/MM/dd HH:mm:ss").format(date)
         } else {
-            getString(R.string.noValue)
+            app.getString(R.string.noValue)
         }
     }
 
@@ -201,7 +423,7 @@ class AssetsActivity : AppCompatActivity() {
         val exists = file.exists()
         val invalid = {
             delete(file)
-            getString(R.string.invalid)
+            app.getString(R.string.invalid)
         }
         return if (exists) {
             val result = Shell.cmd(cmd).exec()
@@ -210,104 +432,23 @@ class AssetsActivity : AppCompatActivity() {
                 val match = "Xray (.*?) ".toRegex().find(txt)
                 match?.groups?.get(1)?.value ?: invalid()
             } else invalid()
-        } else getString(R.string.noValue)
-    }
-
-    private fun setAssetStatus() {
-        val geoIp = geoIpFile()
-        val geoIpExists = geoIp.exists()
-        val selectedGeoIpUrl = settings.geoIpAddress.trim()
-        val installedGeoIpLabel = if (geoIpExists) {
-            settings.installedGeoIpSourceLabel.ifBlank { getString(R.string.noValue) }
-        } else {
-            getString(R.string.noValue)
-        }
-        val geoIpNeedsUpdate = geoIpExists &&
-            settings.installedGeoIpSourceUrl.isNotBlank() &&
-            settings.installedGeoIpSourceUrl.trim() != selectedGeoIpUrl
-        geoIpState = geoIpState.copy(
-            title = getString(R.string.geoIp),
-            value = getString(R.string.assetsUpdatedAt, getFileDate(geoIp)),
-            details = getString(R.string.assetsInstalledSource, installedGeoIpLabel),
-            note = if (geoIpNeedsUpdate) getString(R.string.assetsUpdateRequired) else null,
-            isInstalled = geoIpExists,
-            isLoading = geoIpState.isLoading,
-            progress = if (geoIpState.isLoading) geoIpState.progress else 0,
-        )
-
-        val geoSite = geoSiteFile()
-        val geoSiteExists = geoSite.exists()
-        val selectedGeoSiteUrl = settings.geoSiteAddress.trim()
-        val installedGeoSiteLabel = if (geoSiteExists) {
-            settings.installedGeoSiteSourceLabel.ifBlank { getString(R.string.noValue) }
-        } else {
-            getString(R.string.noValue)
-        }
-        val geoSiteNeedsUpdate = geoSiteExists &&
-            settings.installedGeoSiteSourceUrl.isNotBlank() &&
-            settings.installedGeoSiteSourceUrl.trim() != selectedGeoSiteUrl
-        geoSiteState = geoSiteState.copy(
-            title = getString(R.string.geoSite),
-            value = getString(R.string.assetsUpdatedAt, getFileDate(geoSite)),
-            details = getString(R.string.assetsInstalledSource, installedGeoSiteLabel),
-            note = if (geoSiteNeedsUpdate) getString(R.string.assetsUpdateRequired) else null,
-            isInstalled = geoSiteExists,
-            isLoading = geoSiteState.isLoading,
-            progress = if (geoSiteState.isLoading) geoSiteState.progress else 0,
-        )
-
-        val antifilter = antifilterFile()
-        val antifilterExists = antifilter.exists()
-        val selectedAntifilterUrl = settings.antifilterAddress.trim()
-        val installedAntifilterLabel = if (antifilterExists) {
-            settings.installedAntifilterSourceLabel.ifBlank { getString(R.string.noValue) }
-        } else {
-            getString(R.string.noValue)
-        }
-        val installedAntifilterUrl = settings.installedAntifilterSourceUrl.trim()
-        val antifilterNeedsUpdate = antifilterExists &&
-            installedAntifilterUrl.isNotBlank() &&
-            installedAntifilterUrl != LOCAL_ASSET_SOURCE_URL &&
-            installedAntifilterUrl != selectedAntifilterUrl
-        antifilterState = antifilterState.copy(
-            title = getString(R.string.antifilter),
-            value = getString(R.string.assetsUpdatedAt, getFileDate(antifilter)),
-            details = getString(
-                R.string.assetsInstalledSourceWithRules,
-                installedAntifilterLabel,
-                if (antifilterExists) settings.installedAntifilterRouteCount else 0,
-            ),
-            note = if (antifilterNeedsUpdate) getString(R.string.assetsUpdateRequired) else null,
-            isInstalled = antifilterExists,
-            isLoading = antifilterState.isLoading,
-            progress = if (antifilterState.isLoading) antifilterState.progress else 0,
-        )
-
-        val xrayCore = settings.xrayCoreFile()
-        val xrayCoreExists = xrayCore.exists()
-        xrayCoreState = xrayCoreState.copy(
-            title = getString(R.string.xrayLabel),
-            value = getXrayCoreVersion(xrayCore),
-            isInstalled = xrayCoreExists,
-            isLoading = false,
-            progress = 0,
-        )
+        } else app.getString(R.string.noValue)
     }
 
     private fun download(kind: AssetKind, url: String, file: File) {
         if (isDownloadActive(kind)) {
-            feedback.show(getString(R.string.anotherDownloadRunning), FeedbackKind.Info)
+            showNotice(R.string.anotherDownloadRunning, FeedbackKind.Info)
             return
         }
 
         if (url.isBlank()) {
-            feedback.show(getString(R.string.assetsUrlEmpty), FeedbackKind.Warning)
+            showNotice(R.string.assetsUrlEmpty, FeedbackKind.Warning)
             return
         }
 
         setDownloadState(kind, isLoading = true, progress = 0)
 
-        val job = DownloadHelper(lifecycleScope, url, file, object : DownloadHelper.DownloadListener {
+        val job = DownloadHelper(viewModelScope, url, file, object : DownloadHelper.DownloadListener {
             override fun onProgress(progress: Int) {
                 updateProgress(kind, progress)
             }
@@ -317,8 +458,8 @@ class AssetsActivity : AppCompatActivity() {
                 if (kind == AssetKind.Antifilter) {
                     file.delete()
                 }
-                feedback.show(
-                    exception.message?.takeIf(String::isNotBlank) ?: getString(R.string.feedbackOperationFailed),
+                notice = AssetsNotice(
+                    exception.message?.takeIf(String::isNotBlank) ?: app.getString(R.string.feedbackOperationFailed),
                     FeedbackKind.Error,
                 )
                 setAssetStatus()
@@ -342,7 +483,7 @@ class AssetsActivity : AppCompatActivity() {
                     AssetKind.Antifilter -> {
                         installAntifilterTemp(
                             file = file,
-                            sourceLabel = getString(R.string.assetsAntifilterSource),
+                            sourceLabel = app.getString(R.string.assetsAntifilterSource),
                             sourceUrl = url.trim(),
                         )
                         return
@@ -386,16 +527,16 @@ class AssetsActivity : AppCompatActivity() {
     private fun writeToFile(uri: Uri?, file: File, kind: AssetKind, cb: (() -> Unit)? = null) {
         if (uri == null || isDownloadActive(kind)) return
         setDownloadState(kind, isLoading = true, progress = 0)
-        assetJobs[kind] = lifecycleScope.launch {
+        assetJobs[kind] = viewModelScope.launch {
             try {
-                importAssetFromUri(contentResolver, uri, file)
+                importAssetFromUri(app.contentResolver, uri, file)
                 cb?.invoke()
                 setAssetStatus()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                feedback.show(
-                    error.message?.takeIf(String::isNotBlank) ?: getString(R.string.feedbackOperationFailed),
+                notice = AssetsNotice(
+                    error.message?.takeIf(String::isNotBlank) ?: app.getString(R.string.feedbackOperationFailed),
                     FeedbackKind.Error,
                 )
             } finally {
@@ -406,16 +547,16 @@ class AssetsActivity : AppCompatActivity() {
         }
     }
 
-    private fun installAntifilterFromUri(uri: Uri?) {
+    fun installAntifilterFromUri(uri: Uri?) {
         if (uri == null) return
         if (isDownloadActive(AssetKind.Antifilter)) return
         setDownloadState(AssetKind.Antifilter, isLoading = true, progress = 0)
         val tempFile = newAntifilterTempFile()
-        assetJobs[AssetKind.Antifilter] = lifecycleScope.launch {
+        assetJobs[AssetKind.Antifilter] = viewModelScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
                     try {
-                        importAssetFromUri(contentResolver, uri, tempFile)
+                        importAssetFromUri(app.contentResolver, uri, tempFile)
                         val job = currentCoroutineContext().job
                         Result.success(AntifilterHelper.installValidated(tempFile, antifilterFile()) {
                             job.ensureActive()
@@ -430,7 +571,7 @@ class AssetsActivity : AppCompatActivity() {
                 }
                 handleAntifilterInstallResult(
                     result = result,
-                    sourceLabel = getString(R.string.assetsSourceLocalFile),
+                    sourceLabel = app.getString(R.string.assetsSourceLocalFile),
                     sourceUrl = LOCAL_ASSET_SOURCE_URL,
                 )
             } finally {
@@ -442,7 +583,7 @@ class AssetsActivity : AppCompatActivity() {
     }
 
     private fun installAntifilterTemp(file: File, sourceLabel: String, sourceUrl: String) {
-        assetJobs[AssetKind.Antifilter] = lifecycleScope.launch {
+        assetJobs[AssetKind.Antifilter] = viewModelScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
                     try {
@@ -478,8 +619,8 @@ class AssetsActivity : AppCompatActivity() {
             settings.installedAntifilterRouteCount = count
             restartIfAntifilterEnabled()
         }.onFailure { error ->
-            feedback.show(
-                error.message?.takeIf(String::isNotBlank) ?: getString(R.string.feedbackOperationFailed),
+            notice = AssetsNotice(
+                error.message?.takeIf(String::isNotBlank) ?: app.getString(R.string.feedbackOperationFailed),
                 FeedbackKind.Error,
             )
         }
@@ -500,7 +641,7 @@ class AssetsActivity : AppCompatActivity() {
         }
         assetJobs.remove(kind)?.cancel()
         setDownloadState(kind, isLoading = false, progress = 0)
-        lifecycleScope.launch {
+        viewModelScope.launch {
             withContext(Dispatchers.IO) { file.delete() }
             cb?.invoke()
             setAssetStatus()
@@ -509,32 +650,25 @@ class AssetsActivity : AppCompatActivity() {
 
     private fun restartIfAntifilterEnabled() {
         if (settings.antifilterEnabled && TProxyService.isActive()) {
-            TProxyService.restart(this)
+            TProxyService.restart(app)
         }
-    }
-
-    private fun runAsRoot(cb: () -> Unit) {
-        val result = Shell.cmd("whoami").exec()
-        if (result.isSuccess && result.out.first() == "root") {
-            cb()
-            return
-        }
-        feedback.show(getString(R.string.rootRequired), FeedbackKind.Warning)
     }
 
     private fun currentGeoProviderLabel(): String {
         return when (settings.currentGeoResourcesProvider()) {
-            Settings.GeoResourcesProvider.RunetFreedom -> getString(R.string.assetsGeoProviderRunetFreedom)
-            Settings.GeoResourcesProvider.LoyalSoldier -> getString(R.string.assetsGeoProviderLoyalSoldier)
-            Settings.GeoResourcesProvider.Custom -> getString(R.string.assetsGeoProviderCustom)
+            Settings.GeoResourcesProvider.RunetFreedom -> app.getString(R.string.assetsGeoProviderRunetFreedom)
+            Settings.GeoResourcesProvider.LoyalSoldier -> app.getString(R.string.assetsGeoProviderLoyalSoldier)
+            Settings.GeoResourcesProvider.Custom -> app.getString(R.string.assetsGeoProviderCustom)
         }
     }
 
     companion object {
-        const val EXTRA_FOCUS_ASSET = "io.github.derundevu.yaxc.extra.FOCUS_ASSET"
-        private const val MIME_TYPE_OCTET_STREAM = "application/octet-stream"
-        private const val MIME_TYPE_TEXT = "text/*"
-        private const val LOCAL_ASSET_SOURCE_URL = "file://local"
+        fun factory(application: Application): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return AssetsEditorViewModel(application) as T
+            }
+        }
     }
 }
 

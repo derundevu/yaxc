@@ -339,7 +339,8 @@ internal fun YaxcFlatTextField(
         animationSpec = tween(150),
         label = "flat_field_underline_width",
     )
-    val wellShape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)
+    val cornerRadius = 10.dp
+    val wellShape = RoundedCornerShape(cornerRadius)
 
     BasicTextField(
         value = value,
@@ -373,7 +374,7 @@ internal fun YaxcFlatTextField(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 38.dp)
+                        .heightIn(min = 34.dp)
                         .clip(wellShape)
                         .background(wellColor)
                         .drawBehind {
@@ -388,7 +389,7 @@ internal fun YaxcFlatTextField(
                         }
                         .padding(
                             horizontal = 10.dp,
-                            vertical = if (trailingContent != null) 2.dp else 7.dp,
+                            vertical = if (trailingContent != null) 3.dp else 5.dp,
                         ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -396,7 +397,7 @@ internal fun YaxcFlatTextField(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 24.dp),
+                            .heightIn(min = 20.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (value.isEmpty() && !placeholder.isNullOrBlank()) {

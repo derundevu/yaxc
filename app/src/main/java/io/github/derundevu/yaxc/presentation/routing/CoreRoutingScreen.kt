@@ -255,7 +255,7 @@ fun CoreRoutingScreen(
         },
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (television || (embedded && maxWidth >= 680.dp && editorMode == CoreRoutingEditorMode.Visual)) {
+        if (((!embedded && television) || (embedded && maxWidth >= 680.dp)) && editorMode == CoreRoutingEditorMode.Visual) {
             val rulesFocus = if (television) remember { FocusRequester() } else null
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = spacing.md),

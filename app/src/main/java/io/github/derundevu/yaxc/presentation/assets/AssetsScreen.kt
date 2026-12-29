@@ -50,12 +50,11 @@ import io.github.derundevu.yaxc.Settings
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTonalTextField
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcNavigationBarBottomPadding
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftFill
+import io.github.derundevu.yaxc.presentation.routing.RoutingEditorFrame
 import kotlin.math.roundToInt
 
 @Immutable
@@ -95,6 +94,7 @@ fun AssetsScreen(
     onXrayCorePick: () -> Unit,
     onXrayCoreDelete: () -> Unit,
     focusedAssetFilename: String? = null,
+    embedded: Boolean = false,
 ) {
     val spacing = YaxcTheme.spacing
     val scrollState = rememberScrollState()
@@ -113,13 +113,11 @@ fun AssetsScreen(
         }
     }
 
-    YaxcScaffold(
-        topBar = {
-            YaxcTopAppBar(
-                title = textResource(R.string.assets),
-                onBack = onBack,
-            )
-        },
+    RoutingEditorFrame(
+        embedded = embedded,
+        title = textResource(R.string.assets),
+        onBack = onBack,
+        actions = {},
     ) {
         Box(
             modifier = Modifier
@@ -134,7 +132,10 @@ fun AssetsScreen(
                     .fillMaxWidth()
                     .testTag("assets:list")
                     .padding(horizontal = spacing.md)
-                    .padding(top = spacing.md, bottom = spacing.xl + yaxcNavigationBarBottomPadding()),
+                    .padding(
+                        top = spacing.md,
+                        bottom = if (embedded) spacing.xl else spacing.xl + yaxcNavigationBarBottomPadding(),
+                    ),
                 verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
                 Text(

@@ -71,10 +71,9 @@ import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenu
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSearchField
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
+import io.github.derundevu.yaxc.presentation.routing.RoutingEditorFrame
 import kotlinx.coroutines.launch
 
 private data class LogsFilterKey(
@@ -99,6 +98,7 @@ fun LogsScreen(
     onCopyEntry: (LogEntry) -> Unit,
     onCopyVisible: () -> Unit,
     onExportVisible: () -> Unit,
+    embedded: Boolean = false,
 ) {
     val spacing = YaxcTheme.spacing
     val listState = rememberLazyListState()
@@ -209,41 +209,38 @@ fun LogsScreen(
         entriesInitialized = true
     }
 
-    YaxcScaffold(
-        topBar = {
-            YaxcTopAppBar(
-                title = stringResource(R.string.logs),
-                onBack = onBack,
-                actions = {
-                    IconButton(
-                        onClick = onClear,
-                        enabled = state.totalCount > 0 || state.pendingCount > 0 || state.droppedCount > 0,
-                        modifier = Modifier.testTag("logs_clear"),
-                    ) {
-                        Icon(Icons.Outlined.Delete, stringResource(R.string.logsClearLocal))
-                    }
-                    IconButton(
-                        onClick = onCopyVisible,
-                        enabled = state.entries.isNotEmpty(),
-                        modifier = Modifier.testTag("logs_copy_visible"),
-                    ) {
-                        Icon(Icons.Outlined.ContentCopy, stringResource(R.string.logsCopyVisible))
-                    }
-                    IconButton(
-                        onClick = onExportVisible,
-                        enabled = state.entries.isNotEmpty(),
-                        modifier = Modifier.testTag("logs_export_visible"),
-                    ) {
-                        Icon(Icons.Outlined.FileDownload, stringResource(R.string.logsExportVisible))
-                    }
-                },
-            )
+    RoutingEditorFrame(
+        embedded = embedded,
+        title = stringResource(R.string.logs),
+        onBack = onBack,
+        actions = {
+            IconButton(
+                onClick = onClear,
+                enabled = state.totalCount > 0 || state.pendingCount > 0 || state.droppedCount > 0,
+                modifier = Modifier.testTag("logs_clear"),
+            ) {
+                Icon(Icons.Outlined.Delete, stringResource(R.string.logsClearLocal))
+            }
+            IconButton(
+                onClick = onCopyVisible,
+                enabled = state.entries.isNotEmpty(),
+                modifier = Modifier.testTag("logs_copy_visible"),
+            ) {
+                Icon(Icons.Outlined.ContentCopy, stringResource(R.string.logsCopyVisible))
+            }
+            IconButton(
+                onClick = onExportVisible,
+                enabled = state.entries.isNotEmpty(),
+                modifier = Modifier.testTag("logs_export_visible"),
+            ) {
+                Icon(Icons.Outlined.FileDownload, stringResource(R.string.logsExportVisible))
+            }
         },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .navigationBarsPadding()
+                .then(if (embedded) Modifier else Modifier.navigationBarsPadding())
                 .imePadding()
                 .padding(horizontal = spacing.md),
             verticalArrangement = Arrangement.spacedBy(spacing.sm),

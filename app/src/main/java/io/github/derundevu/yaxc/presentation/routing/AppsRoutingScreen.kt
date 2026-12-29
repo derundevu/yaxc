@@ -208,7 +208,7 @@ fun AppsRoutingScreen(
                 .then(if (television) Modifier else Modifier.imePadding())
                 .padding(horizontal = spacing.md),
         ) {
-            if (television || (embedded && maxWidth >= 640.dp)) {
+            if ((!embedded && television) || (embedded && maxWidth >= 640.dp)) {
                 Row(
                     modifier = Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.lg),

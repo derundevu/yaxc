@@ -36,10 +36,9 @@ import io.github.derundevu.yaxc.database.Link
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionBubble
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcNavigationBarBottomPadding
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
+import io.github.derundevu.yaxc.presentation.routing.RoutingEditorFrame
 import java.net.URI
 import java.time.Instant
 import java.time.ZoneId
@@ -55,29 +54,27 @@ fun LinksScreen(
     onNewLink: () -> Unit,
     onEditLink: (Link) -> Unit,
     onDeleteLink: (Link) -> Unit,
+    embedded: Boolean = false,
 ) {
     val spacing = YaxcTheme.spacing
 
-    YaxcScaffold(
-        topBar = {
-            YaxcTopAppBar(
-                title = stringResource(R.string.links),
-                onBack = onBack,
-                actions = {
-                    IconButton(onClick = onRefresh) {
-                        Icon(
-                            imageVector = Icons.Outlined.Refresh,
-                            contentDescription = stringResource(R.string.refreshLinks),
-                        )
-                    }
-                    IconButton(onClick = onNewLink) {
-                        Icon(
-                            imageVector = Icons.Outlined.Add,
-                            contentDescription = stringResource(R.string.newSource),
-                        )
-                    }
-                },
-            )
+    RoutingEditorFrame(
+        embedded = embedded,
+        title = stringResource(R.string.links),
+        onBack = onBack,
+        actions = {
+            IconButton(onClick = onRefresh) {
+                Icon(
+                    imageVector = Icons.Outlined.Refresh,
+                    contentDescription = stringResource(R.string.refreshLinks),
+                )
+            }
+            IconButton(onClick = onNewLink) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = stringResource(R.string.newSource),
+                )
+            }
         },
     ) {
         val itemWidth = Modifier.widthIn(max = 760.dp).fillMaxWidth()
@@ -90,7 +87,7 @@ fun LinksScreen(
                 start = spacing.md,
                 end = spacing.md,
                 top = spacing.sm,
-                bottom = spacing.xl + yaxcNavigationBarBottomPadding(),
+                bottom = if (embedded) spacing.xl else spacing.xl + yaxcNavigationBarBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {

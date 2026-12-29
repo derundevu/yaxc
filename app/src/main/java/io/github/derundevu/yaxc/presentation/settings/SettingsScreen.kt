@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -70,7 +71,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
@@ -109,6 +112,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTonalTextField
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcClickable
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcNavigationBarBottomPadding
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcThemePreviewColors
 import io.github.derundevu.yaxc.service.TProxyService
@@ -1137,14 +1141,11 @@ private fun BasicSettingsTab(
                 onValueChange = { onFormStateChange(formState.copy(socksUsername = it)) },
                 helperText = textResource(R.string.settingsSocksUsernameLead),
                 trailingContent = {
-                    IconButton(
-                        onClick = { copyToClipboard(R.string.socksUsername, formState.socksUsername) }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ContentCopy,
-                            contentDescription = textResource(R.string.settingsCopyUsername),
-                        )
-                    }
+                    SettingsFieldIconAction(
+                        imageVector = Icons.Outlined.ContentCopy,
+                        contentDescription = textResource(R.string.settingsCopyUsername),
+                        onClick = { copyToClipboard(R.string.socksUsername, formState.socksUsername) },
+                    )
                 },
             )
             SettingsDivider()
@@ -1156,37 +1157,32 @@ private fun BasicSettingsTab(
                 isPassword = !passwordVisible,
                 helperText = textResource(R.string.settingsSocksPasswordLead),
                 trailingContent = {
-                    Row {
-                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                            Icon(
-                                imageVector = if (passwordVisible) {
-                                    Icons.Outlined.VisibilityOff
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        SettingsFieldIconAction(
+                            imageVector = if (passwordVisible) {
+                                Icons.Outlined.VisibilityOff
+                            } else {
+                                Icons.Outlined.Visibility
+                            },
+                            contentDescription = textResource(
+                                if (passwordVisible) {
+                                    R.string.settingsHidePassword
                                 } else {
-                                    Icons.Outlined.Visibility
-                                },
-                                contentDescription = textResource(
-                                    if (passwordVisible) {
-                                        R.string.settingsHidePassword
-                                    } else {
-                                        R.string.settingsShowPassword
-                                    }
-                                ),
-                            )
-                        }
-                        IconButton(
-                            onClick = { copyToClipboard(R.string.socksPassword, formState.socksPassword) }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ContentCopy,
-                                contentDescription = textResource(R.string.settingsCopyPassword),
-                            )
-                        }
+                                    R.string.settingsShowPassword
+                                }
+                            ),
+                            onClick = { passwordVisible = !passwordVisible },
+                        )
+                        SettingsFieldIconAction(
+                            imageVector = Icons.Outlined.ContentCopy,
+                            contentDescription = textResource(R.string.settingsCopyPassword),
+                            onClick = { copyToClipboard(R.string.socksPassword, formState.socksPassword) },
+                        )
                     }
                 },
             )
         }
 
-        // Option 1 (compact 44dp tonal boxes) for comparison
         SettingsGroup(title = textResource(R.string.settingsSectionResources)) {
             SettingsTextField(
                 label = textResource(R.string.settingsUserAgent),
@@ -1201,14 +1197,11 @@ private fun BasicSettingsTab(
                 onValueChange = { onFormStateChange(formState.copy(xHwid = it)) },
                 helperText = textResource(R.string.settingsXHwidLead),
                 trailingContent = {
-                    IconButton(
-                        onClick = { onFormStateChange(formState.copy(xHwid = generatedXHwid)) }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Sync,
-                            contentDescription = textResource(R.string.settingsResetXHwid),
-                        )
-                    }
+                    SettingsFieldIconAction(
+                        imageVector = Icons.Outlined.Sync,
+                        contentDescription = textResource(R.string.settingsResetXHwid),
+                        onClick = { onFormStateChange(formState.copy(xHwid = generatedXHwid)) },
+                    )
                 },
             )
             SettingsDivider()
@@ -1758,6 +1751,27 @@ private fun SettingsTextField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         singleLine = true,
     )
+}
+
+@Composable
+private fun SettingsFieldIconAction(
+    imageVector: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .yaxcClickable(shape = CircleShape, onClick = onClick)
+            .semantics { role = Role.Button },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = imageVector,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(16.dp),
+        )
+    }
 }
 
 @Composable

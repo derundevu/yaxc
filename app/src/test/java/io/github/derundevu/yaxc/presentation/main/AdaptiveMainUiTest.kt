@@ -101,7 +101,7 @@ class AdaptiveMainUiTest {
         compose.onNodeWithText(app.getString(R.string.connectionDismiss)).performClick()
 
         compose.onNodeWithTag("main:rail:routing").performClick()
-        compose.onNodeWithText(app.getString(R.string.liveRoutingEntryLead)).assertIsDisplayed()
+        compose.onNodeWithTag("live-routing:content").assertIsDisplayed()
         compose.onNodeWithTag("main:rail:settings").performClick()
         compose.onNodeWithTag("main:tv:settings:about").assertIsDisplayed().performClick()
         compose.onNodeWithTag("settings:versions").assertIsDisplayed()
