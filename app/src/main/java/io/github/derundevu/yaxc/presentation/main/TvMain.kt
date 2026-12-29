@@ -22,10 +22,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -33,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.AltRoute
@@ -81,6 +84,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -101,6 +105,8 @@ import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTvTypographyScope
 import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKind
 import io.github.derundevu.yaxc.presentation.designsystem.components.LocalYaxcFeedback
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvHorizontalMargin
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvVerticalMargin
@@ -176,10 +182,14 @@ private fun TvTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        MainBrandPill()
-
         Box(
             modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            MainBrandPill()
+        }
+
+        Box(
             contentAlignment = Alignment.Center,
         ) {
             MainFloatingSurface(
@@ -266,17 +276,22 @@ private fun TvTopBar(
             }
         }
 
-        MainAddActionButton(
-            isTv = true,
-            showDeviceTransfer = true,
-            onAction = onAction,
-            modifier = Modifier
-                .testTag("main:adaptive:add")
-                .focusRequester(focus.add)
-                .focusProperties {
-                    down = if (tab == MainRootTab.Connect) focus.connect else focus.content
-                },
-        )
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            if (tab == MainRootTab.Connect) {
+                MainAddActionButton(
+                    isTv = true,
+                    showDeviceTransfer = true,
+                    onAction = onAction,
+                    modifier = Modifier
+                        .testTag("main:adaptive:add")
+                        .focusRequester(focus.add)
+                        .focusProperties { down = focus.connect },
+                )
+            }
+        }
     }
 }
 
@@ -535,11 +550,10 @@ private fun TvQuickActionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    YaxcGlassPanel(
+    YaxcCard(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-        shadowElevation = 8.dp,
         onClick = onClick,
     ) {
         Row(
@@ -762,53 +776,76 @@ private fun TvMasterDetailPane(
         modifier = Modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        LazyColumn(
+        val isLight = yaxcIsLightTheme()
+        val rowShape = RoundedCornerShape(14.dp)
+        Column(
             modifier = Modifier
                 .weight(0.44f)
                 .fillMaxHeight()
-                .focusGroup()
-                .focusRestorer(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 28.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 28.dp),
         ) {
-            itemsIndexed(entries, key = { _, entry -> entry.key }) { index, entry ->
-                val isActive = index == selectedIndex
-                val handleClick: () -> Unit = {
-                    selectedIndex = index
-                    entry.onClick?.invoke() ?: detailFocus.requestFocus()
-                }
-                YaxcGlassPanel(
-                    onClick = handleClick,
-                    shape = MaterialTheme.shapes.large,
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 13.dp),
-                    accentAlpha = if (isActive) 0.18f else 0.06f,
-                    borderColor = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.44f) else Color.Unspecified,
-                    shadowElevation = if (isActive) 12.dp else 6.dp,
-                    modifier = Modifier
-                        .heightIn(min = 56.dp)
-                        .then(if (entry.testTag != null) Modifier.testTag(entry.testTag) else Modifier)
-                        .then(if (index == 0) Modifier.focusRequester(focus.content) else Modifier)
-                        .then(if (index == 0) Modifier.focusProperties { up = focus.rail } else Modifier)
-                        .focusProperties { right = detailFocus }
-                        .onFocusChanged { if (it.isFocused) selectedIndex = index },
-                ) {
+            YaxcCard(
+                modifier = Modifier
+                    .selectableGroup()
+                    .focusGroup()
+                    .focusRestorer(),
+                contentPadding = PaddingValues(vertical = 6.dp),
+            ) {
+                entries.forEachIndexed { index, entry ->
+                    if (index > 0) {
+                        YaxcDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    }
+                    val isActive = index == selectedIndex
+                    val handleClick: () -> Unit = {
+                        selectedIndex = index
+                        entry.onClick?.invoke() ?: detailFocus.requestFocus()
+                    }
+                    val rowBg = when {
+                        isActive && isLight -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.56f)
+                        isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        else -> Color.Transparent
+                    }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .then(if (entry.testTag != null) Modifier.testTag(entry.testTag) else Modifier)
+                            .then(if (index == 0) Modifier.focusRequester(focus.content) else Modifier)
+                            .then(if (index == 0) Modifier.focusProperties { up = focus.rail } else Modifier)
+                            .focusProperties { right = detailFocus }
+                            .onFocusChanged { if (it.isFocused) selectedIndex = index }
+                            .yaxcTvFocus(rowShape)
+                            .clip(rowShape)
+                            .background(rowBg)
+                            .selectable(selected = isActive, role = Role.Tab, onClick = handleClick)
+                            .heightIn(min = 52.dp)
+                            .padding(horizontal = 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(22.dp)
+                                .clip(CircleShape)
+                                .background(if (isActive) MaterialTheme.colorScheme.primary else Color.Transparent),
+                        )
                         Icon(
                             imageVector = entry.icon,
                             contentDescription = null,
-                            tint = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp),
+                            tint = if (isActive) MaterialTheme.colorScheme.primary else yaxcSoftOnSurface(darkAlpha = 0.72f, lightAlpha = 0.70f),
+                            modifier = Modifier.size(22.dp),
                         )
                         Text(
                             text = entry.title,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
@@ -842,8 +879,7 @@ private fun TvMasterDetailPane(
                                 .verticalScroll(rememberScrollState())
                                 .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 36.dp),
                         ) {
-                            YaxcGlassPanel(
-                                shadowElevation = 12.dp,
+                            YaxcCard(
                                 contentPadding = PaddingValues(24.dp),
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {

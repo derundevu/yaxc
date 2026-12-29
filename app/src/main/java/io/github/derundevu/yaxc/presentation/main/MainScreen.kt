@@ -1420,36 +1420,24 @@ private fun LiveRoutingConnectionCard(
         }
     }
 
-    if (tvFocus != null) {
-        YaxcGlassPanel(
-            contentPadding = YaxcTheme.paddings.regular,
-            accentColor = accent,
-            accentAlpha = if (isSelected) 0.22f else 0.08f,
-            borderColor = if (isSelected) accent.copy(alpha = 0.46f)
-            else yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.92f),
-        ) {
+    val isLight = yaxcIsLightTheme()
+    val bgColor = when {
+        isSelected && isLight -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.56f)
+        isSelected -> accent.copy(alpha = 0.13f)
+        isLight -> MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+        else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth().clip(shape).then(selectModifier),
+        shape = shape,
+        color = bgColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        border = if (isSelected) BorderStroke(1.dp, accent.copy(alpha = 0.40f)) else null,
+    ) {
+        Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             content()
-        }
-    } else {
-        val isLight = yaxcIsLightTheme()
-        val bgColor = when {
-            isSelected && isLight -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.56f)
-            isSelected -> accent.copy(alpha = 0.13f)
-            isLight -> MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-            else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
-        }
-        Surface(
-            modifier = Modifier.fillMaxWidth().clip(shape).then(selectModifier),
-            shape = shape,
-            color = bgColor,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            border = if (isSelected) BorderStroke(1.dp, accent.copy(alpha = 0.40f)) else null,
-        ) {
-            Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                content()
-            }
         }
     }
 }
@@ -2830,75 +2818,45 @@ private fun ProfileCard(
     }
 
     if (tvFocus != null) {
-        val interactionSource = remember { MutableInteractionSource() }
-        val pressed by interactionSource.collectIsPressedAsState()
-        val pressScale by animateFloatAsState(
-            targetValue = if (pressed) 0.988f else 1f,
-            animationSpec = spring(dampingRatio = 0.84f, stiffness = 760f),
-            label = "profile_card_scale",
-        )
-        val accentColor by animateColorAsState(
-            targetValue = if (isSelected) {
-                YaxcTheme.extendedColors.success
-            } else {
-                MaterialTheme.colorScheme.primary
-            },
-            animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
-            label = "profile_card_accent",
-        )
-        val borderColor by animateColorAsState(
-            targetValue = if (isSelected) {
-                YaxcTheme.extendedColors.success.copy(alpha = 0.82f)
-            } else {
-                yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.92f)
-            },
-            animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
-            label = "profile_card_border",
-        )
-        val accentAlpha by animateFloatAsState(
-            targetValue = if (isSelected) 0.38f else 0.08f,
-            animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
-            label = "profile_card_accent_alpha",
-        )
-        val shadowElevation by animateDpAsState(
-            targetValue = if (isSelected) 20.dp else 10.dp,
-            animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
-            label = "profile_card_shadow",
-        )
+        val isLight = yaxcIsLightTheme()
+        val rowBgColor = when {
+            isSelected && isLight -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.56f)
+            isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+            isLight -> MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+            else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.86f)
+        }
         val tvSelection = Modifier.testTag("profile:${profile.profile.id}")
             .semantics { selected = isSelected }
-            .scale(pressScale)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onSelect,
-            )
-        YaxcGlassPanel(
-            modifier = Modifier,
+            .clickable(onClick = onSelect)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
             shape = shape,
-            contentPadding = YaxcTheme.paddings.regular,
-            accentColor = accentColor,
-            accentAlpha = accentAlpha,
-            borderColor = borderColor,
-            shadowElevation = shadowElevation,
+            color = rowBgColor,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.36f)) else null,
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(
                     modifier = Modifier.weight(1f)
-                        .yaxcTvFocus(shape).then(tvSelection).heightIn(min = 56.dp)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .yaxcTvFocus(shape).clip(shape).then(tvSelection).heightIn(min = 52.dp)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(
-                        imageVector = if (isSelected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                        contentDescription = null,
-                        tint = if (isSelected) YaxcTheme.extendedColors.success else YaxcTheme.extendedColors.textMuted,
-                        modifier = Modifier.size(20.dp),
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(24.dp)
+                            .clip(CircleShape)
+                            .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent),
                     )
                     Column(
                         modifier = Modifier.weight(1f),
@@ -2906,7 +2864,9 @@ private fun ProfileCard(
                     ) {
                         Text(
                             text = profile.profile.name,
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

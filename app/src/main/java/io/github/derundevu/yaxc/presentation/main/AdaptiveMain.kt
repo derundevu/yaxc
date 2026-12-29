@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -34,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,13 +59,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcAdaptivePanes
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogDismissButton
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenu
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenuItem
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
@@ -343,46 +342,78 @@ internal fun MainActionMenu(
 ) {
     if (isTv) {
         if (!expanded) return
-        Dialog(onDismissRequest = onDismiss) {
-            val menuActions = actions()
-            YaxcGlassPanel(
-                modifier = Modifier.widthIn(max = 420.dp),
-                contentPadding = PaddingValues(18.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 12.dp),
+        val menuActions = actions()
+        YaxcDialog(
+            onDismissRequest = onDismiss,
+            title = title,
+            maxWidth = 420.dp,
+            dismissButton = {
+                YaxcDialogDismissButton(
+                    text = stringResource(R.string.connectionDismiss),
+                    onClick = onDismiss,
+                    modifier = Modifier.yaxcDialogAction(
+                        initialFocus = menuActions.isEmpty(),
+                        shape = CircleShape,
+                    ),
                 )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    menuActions.forEachIndexed { index, action ->
-                        YaxcCard(
-                            onClick = { onDismiss(); action.onClick() },
-                            shape = MaterialTheme.shapes.medium,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                            modifier = Modifier.yaxcDialogInitialFocus(index == 0),
+            },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val itemShape = MaterialTheme.shapes.large
+                menuActions.forEachIndexed { index, action ->
+                    if (action.isDestructive && index > 0 && !menuActions[index - 1].isDestructive) {
+                        YaxcDivider(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
+                    val contentColor = if (action.isDestructive) {
+                        YaxcTheme.extendedColors.danger
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                    val iconColor = if (action.isDestructive) {
+                        YaxcTheme.extendedColors.danger
+                    } else {
+                        YaxcTheme.extendedColors.textMuted
+                    }
+                    Surface(
+                        onClick = { onDismiss(); action.onClick() },
+                        shape = itemShape,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                        contentColor = contentColor,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp)
+                            .yaxcDialogInitialFocus(index == 0)
+                            .yaxcTvFocus(itemShape),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            action.icon?.let { icon ->
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = iconColor,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                             Text(
                                 text = action.label,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = contentColor,
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
-                }
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.End).padding(top = 8.dp)
-                        .yaxcDialogAction(initialFocus = menuActions.isEmpty()),
-                ) {
-                    Text(stringResource(R.string.connectionDismiss))
                 }
             }
         }

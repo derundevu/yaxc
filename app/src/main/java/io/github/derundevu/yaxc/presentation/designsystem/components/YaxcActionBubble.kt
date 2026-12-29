@@ -1,12 +1,12 @@
 package io.github.derundevu.yaxc.presentation.designsystem.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -16,12 +16,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftFill
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftOnSurface
-import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftStroke
 
 @Composable
 fun YaxcActionBubble(
@@ -34,7 +33,7 @@ fun YaxcActionBubble(
     contentDescription: String? = null,
     emphasizePress: Boolean = false,
 ) {
-    val shape = MaterialTheme.shapes.large
+    val shape = CircleShape
     val colors = MaterialTheme.colorScheme
     val interactions = if (emphasizePress) remember { MutableInteractionSource() } else null
     val pressed = interactions?.collectIsPressedAsState()?.value ?: false
@@ -49,15 +48,11 @@ fun YaxcActionBubble(
     }
     Surface(
         modifier = modifier.then(clickable),
-        color = if (pressed) colors.primary else yaxcSoftFill(darkAlpha = 0.08f, lightAlpha = 0.84f),
+        color = if (pressed) colors.primary else Color.Transparent,
         contentColor = colors.onSurface,
         shape = shape,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (pressed) colors.primary else yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.92f),
-        ),
     ) {
         Box(
             modifier = Modifier.size(containerSize),
