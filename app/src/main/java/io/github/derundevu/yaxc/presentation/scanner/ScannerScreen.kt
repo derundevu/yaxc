@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,6 +43,8 @@ import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
+import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
+import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftStroke
 
 // Button and pinch zoom adjust requested camera indices; the library clamps them
 // to the camera's range, which is not exposed by its public API.
@@ -155,14 +159,24 @@ private fun ScannerZoomControls(
             if (centered) Alignment.CenterHorizontally else Alignment.Start,
         ),
     ) {
+        val pillBg = if (yaxcIsLightTheme()) {
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
+        }
         for (zoom in ScannerZoom.entries) {
             val enabled = when (zoom) {
                 ScannerZoom.Less -> canZoomOut
                 ScannerZoom.More -> canZoomIn
             }
-            OutlinedButton(
+            FilledTonalButton(
                 onClick = { onZoomRequested(zoom) },
                 enabled = enabled,
+                shape = CircleShape,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = pillBg,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
             ) {
                 Text(stringResource(zoom.label))
             }
@@ -214,6 +228,6 @@ private fun ScannerViewport(
         modifier = modifier
             .clip(shape)
             .background(Color.Black)
-            .border(1.dp, YaxcTheme.extendedColors.cardBorder, shape),
+            .border(0.5.dp, yaxcSoftStroke(darkAlpha = 0.14f, lightAlpha = 0.78f), shape),
     )
 }

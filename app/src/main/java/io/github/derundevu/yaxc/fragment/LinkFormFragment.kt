@@ -33,9 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
@@ -82,13 +80,20 @@ import io.github.derundevu.yaxc.database.Link
 import io.github.derundevu.yaxc.helper.HttpHelper
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcAppTheme
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogConfirmButton
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogDismissButton
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogShape
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcProgressDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTonalTextField
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvHorizontalMargin
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvVerticalMargin
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvMaterialControl
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogContainerColor
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
+import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftStroke
 import io.github.derundevu.yaxc.presentation.links.SubscriptionRefreshDialog
 import java.net.URI
 import kotlinx.coroutines.Dispatchers
@@ -317,14 +322,14 @@ class LinkFormFragment : DialogFragment() {
         ) {
             Surface(
                 modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().testTag("source:dialog"),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.985f),
+                shape = YaxcDialogShape,
+                color = yaxcDialogContainerColor(),
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 tonalElevation = 0.dp,
                 shadowElevation = 18.dp,
                 border = BorderStroke(
-                    width = 1.dp,
-                    color = YaxcTheme.extendedColors.cardBorder.copy(alpha = 0.88f),
+                    width = 0.5.dp,
+                    color = yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.85f),
                 ),
             ) {
                 LinkFormLayout(fields = {
@@ -397,7 +402,7 @@ class LinkFormFragment : DialogFragment() {
                         )
                     }
 
-                    OutlinedTextField(
+                    YaxcTonalTextField(
                         value = name,
                         onValueChange = { name = it },
                         enabled = !busy,
@@ -407,7 +412,7 @@ class LinkFormFragment : DialogFragment() {
                     )
 
                     if (sourceMode == SourceMode.Subscription) {
-                        OutlinedTextField(
+                        YaxcTonalTextField(
                             value = address,
                             onValueChange = {
                                 address = it
@@ -425,7 +430,7 @@ class LinkFormFragment : DialogFragment() {
                             singleLine = true,
                         )
 
-                        OutlinedTextField(
+                        YaxcTonalTextField(
                             value = refreshInterval,
                             onValueChange = {
                                 refreshInterval = it
@@ -453,7 +458,7 @@ class LinkFormFragment : DialogFragment() {
                             singleLine = true,
                         )
 
-                        OutlinedTextField(
+                        YaxcTonalTextField(
                             value = userAgent,
                             onValueChange = { userAgent = it },
                             enabled = !busy,
@@ -465,7 +470,7 @@ class LinkFormFragment : DialogFragment() {
                             singleLine = true,
                         )
 
-                        OutlinedTextField(
+                        YaxcTonalTextField(
                             value = xHwid,
                             onValueChange = { xHwid = it },
                             modifier = Modifier.fillMaxWidth().testTag("source:x-hwid").then(fieldNavigation),
@@ -477,7 +482,7 @@ class LinkFormFragment : DialogFragment() {
                             singleLine = true,
                         )
 
-                        OutlinedTextField(
+                        YaxcTonalTextField(
                             value = customHeaders,
                             onValueChange = { customHeaders = it },
                             enabled = !busy,
@@ -582,30 +587,33 @@ class LinkFormFragment : DialogFragment() {
             }
         }
         pendingHttpDraft?.let { draft ->
-            AlertDialog(
+            YaxcDialog(
                 onDismissRequest = { pendingHttpDraft = null },
-                title = { Text(textResource(R.string.subscriptionHttpWarningTitle)) },
-                text = { Text(textResource(R.string.subscriptionHttpWarningMessage)) },
+                title = textResource(R.string.subscriptionHttpWarningTitle),
                 confirmButton = {
-                    TextButton(
+                    YaxcDialogConfirmButton(
+                        text = textResource(R.string.subscriptionHttpConfirm),
                         modifier = Modifier.yaxcDialogAction(),
                         onClick = {
                             pendingHttpDraft = null
                             onConfirm(draft)
                         },
-                    ) {
-                        Text(textResource(R.string.subscriptionHttpConfirm))
-                    }
+                    )
                 },
                 dismissButton = {
-                    TextButton(
+                    YaxcDialogDismissButton(
+                        text = textResource(R.string.cancel),
                         onClick = { pendingHttpDraft = null },
                         modifier = Modifier.yaxcDialogAction(initialFocus = true),
-                    ) {
-                        Text(textResource(R.string.cancel))
-                    }
+                    )
                 },
-            )
+            ) {
+                Text(
+                    text = textResource(R.string.subscriptionHttpWarningMessage),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 

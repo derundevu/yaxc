@@ -1,7 +1,6 @@
 package io.github.derundevu.yaxc.presentation.main
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +24,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.AltRoute
@@ -48,6 +48,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
@@ -63,12 +64,14 @@ import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcAdaptivePanes
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenu
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenuItem
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogInitialFocus
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
+import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftOnSurface
 
 internal enum class MainRootTab { Connect, Routing, Settings }
@@ -153,6 +156,12 @@ internal fun AdaptiveMain(
                     } else {
                         yaxcSoftOnSurface(darkAlpha = 0.68f, lightAlpha = 0.66f)
                     }
+                    val isLight = yaxcIsLightTheme()
+                    val selectedFill = if (isLight) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                    } else {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                    }
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -161,18 +170,9 @@ internal fun AdaptiveMain(
                             .yaxcTvFocus(itemShape)
                             .clip(itemShape)
                             .selectable(selected = selected, role = Role.Tab) { onSelectTab(destination) },
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.96f)
-                        } else {
-                            Color.Transparent
-                        },
+                        color = if (selected) selectedFill else Color.Transparent,
                         contentColor = itemColor,
                         shape = itemShape,
-                        border = if (selected) {
-                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
-                        } else {
-                            null
-                        },
                     ) {
                         Column(
                             modifier = Modifier
@@ -266,22 +266,38 @@ internal fun AdaptiveConnect(
             }
         },
         secondary = {
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.md).padding(top = spacing.xs)
-                        .heightIn(min = headerMinHeight),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AdaptiveConnectHeading(stringResource(R.string.mainProfilesTitle), Modifier.weight(1f))
-                    MainAddActionButton(
-                        isTv = false,
-                        showDeviceTransfer = true,
-                        onAction = onAction,
-                        modifier = Modifier.testTag("main:adaptive:add"),
-                    )
+            val paneColor = if (yaxcIsLightTheme()) {
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f)
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = spacing.md),
+                shape = RoundedCornerShape(24.dp),
+                color = paneColor,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.md).padding(top = spacing.sm)
+                            .heightIn(min = headerMinHeight),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AdaptiveConnectHeading(stringResource(R.string.mainProfilesTitle), Modifier.weight(1f))
+                        MainAddActionButton(
+                            isTv = false,
+                            showDeviceTransfer = true,
+                            onAction = onAction,
+                            modifier = Modifier.testTag("main:adaptive:add"),
+                        )
+                    }
+                    profiles()
                 }
-                profiles()
             }
         },
     )
@@ -297,10 +313,25 @@ private fun AdaptiveConnectHeading(title: String, modifier: Modifier = Modifier)
     )
 }
 
-internal data class MainMenuAction(val label: String, val onClick: () -> Unit)
+internal data class MainMenuAction(
+    val label: String,
+    val icon: ImageVector? = null,
+    val isDestructive: Boolean = false,
+    val onClick: () -> Unit,
+)
 
 @Composable
-internal fun mainMenuAction(label: Int, onClick: () -> Unit) = MainMenuAction(stringResource(label), onClick)
+internal fun mainMenuAction(
+    label: Int,
+    icon: ImageVector? = null,
+    isDestructive: Boolean = false,
+    onClick: () -> Unit,
+) = MainMenuAction(
+    label = stringResource(label),
+    icon = icon,
+    isDestructive = isDestructive,
+    onClick = onClick,
+)
 
 @Composable
 internal fun MainActionMenu(
@@ -357,8 +388,19 @@ internal fun MainActionMenu(
         }
     } else {
         YaxcLiquidDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-            actions().forEach { action ->
-                YaxcLiquidDropdownMenuItem(text = action.label, onClick = { onDismiss(); action.onClick() })
+            val menuActions = actions()
+            menuActions.forEachIndexed { index, action ->
+                if (action.isDestructive && index > 0 && !menuActions[index - 1].isDestructive) {
+                    YaxcDivider(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                }
+                YaxcLiquidDropdownMenuItem(
+                    text = action.label,
+                    leadingIcon = action.icon,
+                    isDestructive = action.isDestructive,
+                    onClick = { onDismiss(); action.onClick() },
+                )
             }
         }
     }

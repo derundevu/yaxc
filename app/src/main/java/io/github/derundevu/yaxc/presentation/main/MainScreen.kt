@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -17,8 +18,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
@@ -59,6 +63,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -67,13 +72,20 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.AltRoute
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.QrCodeScanner
@@ -82,7 +94,6 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ToggleOn
 import androidx.compose.material.icons.outlined.WifiTethering
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -124,10 +135,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
@@ -148,9 +161,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -160,6 +175,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -176,7 +192,13 @@ import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftFill
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftOnSurface
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftStroke
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionBubble
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogConfirmButton
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogDismissButton
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcIconButton
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcVectorBorderShape
 import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKind
 import io.github.derundevu.yaxc.presentation.designsystem.components.LocalYaxcFeedback
@@ -184,12 +206,12 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcFeedbac
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenu
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenuItem
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcClickable
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSettingsRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.root.AppVersionsPanel
+import io.github.derundevu.yaxc.presentation.root.TonalNavigationRow
 import io.github.derundevu.yaxc.presentation.root.routingHomeEntries
 import io.github.derundevu.yaxc.presentation.root.settingsHomeEntries
 import io.github.derundevu.yaxc.presentation.connectionanalytics.ConnectionAnalyticsScreen
@@ -283,6 +305,15 @@ fun MainScreen(
         }
     }
     var rootTab by rememberSaveable { mutableStateOf(MainRootTab.Connect) }
+    var settingsAboutVisible by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = !analyticsVisible && rootTab == MainRootTab.Settings && settingsAboutVisible) {
+        settingsAboutVisible = false
+    }
+    LaunchedEffect(rootTab) {
+        if (rootTab != MainRootTab.Settings && settingsAboutVisible) {
+            settingsAboutVisible = false
+        }
+    }
     val adaptiveState = rememberSaveableStateHolder()
     val isTv = isYaxcTv()
 
@@ -373,8 +404,13 @@ fun MainScreen(
                     onCheckAppUpdate = onCheckAppUpdate,
                     onDownloadAppUpdate = onDownloadAppUpdate,
                     onInstallAppUpdate = onInstallAppUpdate,
+                    showAbout = settingsAboutVisible,
+                    onOpenAbout = { settingsAboutVisible = true },
+                    onCloseAbout = { settingsAboutVisible = false },
+                    showInlineAboutHeader = !showConnectionCard,
                     topPadding = topPadding,
                     bottomPadding = bottomPadding,
+                    aboutBottomPadding = if (showConnectionCard) spacing.xl + reservedBottomInset else bottomPadding,
                     onOpenAssets = { onAction(MainAction.OpenAssetsClicked) },
                     onOpenLinks = { onAction(MainAction.OpenLinksClicked) },
                     onOpenLogs = { onAction(MainAction.OpenLogsClicked) },
@@ -540,6 +576,7 @@ fun MainScreen(
             }
             val pagerState = rememberPagerState(initialPage = rootTab.ordinal, pageCount = { MainRootTab.entries.size })
             val compactTab = MainRootTab.entries[pagerState.currentPage]
+            val compactAboutActive = compactTab == MainRootTab.Settings && settingsAboutVisible
             val coroutineScope = rememberCoroutineScope()
             LaunchedEffect(pagerState) {
                 snapshotFlow { pagerState.currentPage }.collect { rootTab = MainRootTab.entries[it] }
@@ -558,6 +595,7 @@ fun MainScreen(
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize().clipToBounds().layerBackdrop(backdrop = backdrop),
+                        userScrollEnabled = !compactAboutActive,
                         beyondViewportPageCount = 1,
                     ) { page ->
                         val tab = MainRootTab.entries[page]
@@ -570,8 +608,27 @@ fun MainScreen(
                             null,
                         )
                     }
+                    val topFadeColor = YaxcTheme.extendedColors.backgroundGradient.first()
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(82.dp)
+                            .zIndex(2f)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        topFadeColor,
+                                        topFadeColor.copy(alpha = 0.88f),
+                                        Color.Transparent,
+                                    ),
+                                ),
+                            ),
+                    )
                     MainTopChrome(
                         showAddActions = compactTab == MainRootTab.Connect,
+                        aboutTitle = if (compactAboutActive) textResource(R.string.tvSettingsAbout) else null,
+                        onCloseAbout = { settingsAboutVisible = false },
                         onNewProfile = { onAction(MainAction.NewProfileClicked) },
                         onNewSource = { onAction(MainAction.NewSourceClicked) },
                         onScanQr = { onAction(MainAction.ScanQrCodeClicked) },
@@ -579,6 +636,28 @@ fun MainScreen(
                         modifier = Modifier.align(Alignment.TopCenter).zIndex(3f)
                             .padding(horizontal = spacing.md, vertical = spacing.md),
                     )
+                    val bottomFadeColor = YaxcTheme.extendedColors.backgroundGradient.last()
+                    AnimatedVisibility(
+                        visible = !compactAboutActive,
+                        enter = fadeIn(animationSpec = tween(200)),
+                        exit = fadeOut(animationSpec = tween(160)),
+                        modifier = Modifier.align(Alignment.BottomCenter).zIndex(1f),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(if (compactTab == MainRootTab.Connect) 164.dp + reservedBottomInset else 96.dp + reservedBottomInset)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            bottomFadeColor.copy(alpha = 0.88f),
+                                            bottomFadeColor,
+                                        ),
+                                    ),
+                                ),
+                        )
+                    }
                     AnimatedVisibility(
                         visible = compactTab == MainRootTab.Connect,
                         enter = fadeIn(animationSpec = tween(220)) +
@@ -594,17 +673,26 @@ fun MainScreen(
                     ) {
                         renderConnectControls(false)
                     }
-                    MainLiquidTabBar(
-                        selectedTab = compactTab,
-                        onSelectTab = { tab ->
-                            if (pagerState.currentPage != tab.ordinal) {
-                                coroutineScope.launch { pagerState.animateScrollToPage(tab.ordinal) }
-                            }
-                        },
-                        modifier = Modifier.align(Alignment.BottomCenter).zIndex(2f)
-                            .padding(horizontal = spacing.lg)
-                            .padding(bottom = spacing.lg + reservedBottomInset),
-                    )
+                    AnimatedVisibility(
+                        visible = !compactAboutActive,
+                        enter = fadeIn(animationSpec = tween(220)) +
+                            slideInVertically(initialOffsetY = { it / 2 }, animationSpec = tween(220)),
+                        exit = fadeOut(animationSpec = tween(180)) +
+                            slideOutVertically(targetOffsetY = { it / 2 }, animationSpec = tween(180)),
+                        modifier = Modifier.align(Alignment.BottomCenter).zIndex(2f),
+                    ) {
+                        MainLiquidTabBar(
+                            selectedTab = compactTab,
+                            onSelectTab = { tab ->
+                                if (pagerState.currentPage != tab.ordinal) {
+                                    coroutineScope.launch { pagerState.animateScrollToPage(tab.ordinal) }
+                                }
+                            },
+                            modifier = Modifier
+                                .padding(horizontal = spacing.lg)
+                                .padding(bottom = spacing.lg + reservedBottomInset),
+                        )
+                    }
                 }
             }
         }
@@ -658,78 +746,84 @@ private fun ConnectionFailureDialog(
         null -> null
     }
 
-    AlertDialog(
+    YaxcDialog(
         onDismissRequest = { if (isTv) onAction(MainAction.DismissConnectionFailure(failure)) },
-        icon = {
-            Icon(
-                imageVector = Icons.Outlined.ErrorOutline,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
-            )
-        },
-        title = { Text(text = stringResource(R.string.connectionFailedTitle)) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 360.dp)
-                    .testTag("connection-failure:body")
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(YaxcTheme.spacing.sm),
+        dismissOnBackPress = isTv,
+        dismissOnClickOutside = false,
+        header = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (geodataMessage != null) {
-                    Text(
-                        text = geodataMessage,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(R.string.connectionGeodataRecovery),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    FilledTonalButton(
-                        onClick = { onAction(MainAction.OpenConnectionResources(failure)) },
-                        modifier = Modifier.fillMaxWidth().yaxcTvFocus(CircleShape),
-                    ) {
-                        Text(text = stringResource(R.string.connectionResources))
-                    }
-                    TextButton(
-                        onClick = { showDiagnostic = !showDiagnostic },
-                        modifier = Modifier.yaxcTvFocus(CircleShape),
-                    ) {
-                        Text(text = stringResource(R.string.connectionDiagnostic))
-                    }
-                }
-                if (showDiagnostic) {
-                    SelectionContainer {
-                        Text(
-                            text = failure.diagnostic,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
+                Icon(
+                    imageVector = Icons.Outlined.ErrorOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(24.dp),
+                )
+                Text(
+                    text = stringResource(R.string.connectionFailedTitle),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
             }
         },
         confirmButton = {
-            Button(
+            YaxcDialogConfirmButton(
+                text = stringResource(R.string.connectionRetry),
                 onClick = { onAction(MainAction.RetryConnectionFailure(failure)) },
                 modifier = Modifier.padding(if (isTv) 4.dp else 0.dp).yaxcDialogAction(shape = CircleShape),
-            ) {
-                Text(text = stringResource(R.string.connectionRetry))
-            }
+            )
         },
         dismissButton = {
-            TextButton(
+            YaxcDialogDismissButton(
+                text = stringResource(R.string.connectionDismiss),
                 onClick = { onAction(MainAction.DismissConnectionFailure(failure)) },
                 modifier = Modifier.yaxcDialogAction(initialFocus = true, shape = CircleShape),
-            ) {
-                Text(text = stringResource(R.string.connectionDismiss))
-            }
+            )
         },
-        properties = DialogProperties(
-            dismissOnBackPress = isTv,
-            dismissOnClickOutside = false,
-        ),
-    )
+    ) {
+        Column(
+            modifier = Modifier
+                .heightIn(max = 360.dp)
+                .testTag("connection-failure:body")
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(YaxcTheme.spacing.sm),
+        ) {
+            if (geodataMessage != null) {
+                Text(
+                    text = geodataMessage,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.connectionGeodataRecovery),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FilledTonalButton(
+                    onClick = { onAction(MainAction.OpenConnectionResources(failure)) },
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth().yaxcTvFocus(CircleShape),
+                ) {
+                    Text(text = stringResource(R.string.connectionResources))
+                }
+                TextButton(
+                    onClick = { showDiagnostic = !showDiagnostic },
+                    modifier = Modifier.yaxcTvFocus(CircleShape),
+                ) {
+                    Text(text = stringResource(R.string.connectionDiagnostic))
+                }
+            }
+            if (showDiagnostic) {
+                SelectionContainer {
+                    Text(
+                        text = failure.diagnostic,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
 }
 
 private fun reorderedSourceIds(
@@ -814,10 +908,17 @@ private fun ExpandedSourceBackground(
             shape = if (current.clipped) SourceViewportShape(baseShape, current.top, current.bottom) else baseShape
         }
     }
-    YaxcGlassPanel(
+    val containerColor = if (yaxcIsLightTheme()) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.86f)
+    }
+    Surface(
         modifier = bounds.padding(horizontal = horizontalPadding),
         shape = shape,
-        contentPadding = PaddingValues(0.dp),
+        color = containerColor,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {}
 }
 
@@ -1201,10 +1302,17 @@ private fun ConnectContent(
                             .padding(bottom = if (isExpanded) 0.dp else spacing.md),
                     ) {
                         if (!isExpanded) {
-                            YaxcGlassPanel(
+                            val collapsedColor = if (yaxcIsLightTheme()) {
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
+                            }
+                            Surface(
                                 modifier = Modifier.matchParentSize(),
-                                contentPadding = PaddingValues(0.dp),
-                                shadowElevation = if (isDragging) 24.dp else 12.dp,
+                                shape = YaxcTheme.shapes.extraLarge,
+                                color = collapsedColor,
+                                tonalElevation = 0.dp,
+                                shadowElevation = if (isDragging) 14.dp else 0.dp,
                             ) {}
                         }
                         SourceGroupHeader(
@@ -1233,26 +1341,36 @@ private fun ConnectContent(
                     }
                 }
                 if (isExpanded) {
-                    items(
+                    itemsIndexed(
                         items = profiles,
-                        key = { "profile:${it.profile.id}" },
-                        contentType = { "profile" },
-                    ) { profile ->
-                        Box(
+                        key = { _, it -> "profile:${it.profile.id}" },
+                        contentType = { _, _ -> "profile" },
+                    ) { profileIndex, profile ->
+                        val isSelectedProfile = profile.profile.id == selectedProfileId
+                        val nextSelected = profileIndex + 1 < profiles.size &&
+                            profiles[profileIndex + 1].profile.id == selectedProfileId
+                        Column(
                             modifier = Modifier
                                 .animateItem(placementSpec = null)
                                 .onSizeChanged { profileStridePx = it.height }
-                                .padding(start = panelStartPadding, end = panelEndPadding, top = 8.dp),
+                                .padding(
+                                    start = if (isTv) panelStartPadding else 6.dp,
+                                    end = if (isTv) panelEndPadding else 6.dp,
+                                    top = if (isTv) 8.dp else 0.dp,
+                                ),
                         ) {
                             ProfileCard(
                                 profile = profile,
                                 tvFocus = tvFocus,
-                                isSelected = profile.profile.id == selectedProfileId,
+                                isSelected = isSelectedProfile,
                                 onSelect = { onAction(MainAction.SelectProfile(profile.profile.id)) },
                                 onPing = { onAction(MainAction.PingProfileClicked(profile.profile.id)) },
                                 onEdit = { onAction(MainAction.EditProfile(profile.profile)) },
                                 onDelete = { onAction(MainAction.RequestDeleteProfile(profile.profile)) },
                             )
+                            if (tvFocus == null && profileIndex < profiles.lastIndex && !isSelectedProfile && !nextSelected) {
+                                YaxcDivider(modifier = Modifier.padding(start = 23.dp, end = 10.dp))
+                            }
                         }
                     }
                     if (profiles.isEmpty()) {
@@ -1295,20 +1413,13 @@ private fun LiveRoutingConnectionCard(
     val shape = MaterialTheme.shapes.large
     val selectModifier = Modifier.testTag("main:live-routing")
         .selectable(selected = isSelected, role = Role.RadioButton, onClick = onSelect)
-    YaxcGlassPanel(
-        modifier = if (tvFocus == null) selectModifier else Modifier,
-        contentPadding = YaxcTheme.paddings.regular,
-        accentColor = accent,
-        accentAlpha = if (isSelected) 0.22f else 0.08f,
-        borderColor = if (isSelected) accent.copy(alpha = 0.46f)
-            else yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.92f),
-    ) {
+    val content: @Composable () -> Unit = {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(Icons.AutoMirrored.Outlined.AltRoute, contentDescription = null, tint = accent)
+            Icon(Icons.AutoMirrored.Outlined.AltRoute, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
             Column(
                 modifier = Modifier.weight(1f).then(
                     if (tvFocus == null) Modifier else Modifier
@@ -1317,7 +1428,7 @@ private fun LiveRoutingConnectionCard(
                         .then(selectModifier)
                         .padding(6.dp),
                 ),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = stringResource(R.string.liveRouting),
@@ -1325,17 +1436,14 @@ private fun LiveRoutingConnectionCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = stringResource(R.string.liveRoutingConnectionLead),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = YaxcTheme.extendedColors.textMuted,
-                )
-                Text(
                     text = if (defaultGroupName.isNotBlank()) {
                         stringResource(R.string.liveRoutingDefaultGroupLabel, defaultGroupName)
                     } else stringResource(R.string.liveRoutingMissingGroup),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = if (defaultGroupName.isNotBlank()) YaxcTheme.extendedColors.textMuted
-                        else MaterialTheme.colorScheme.error,
+                    else MaterialTheme.colorScheme.error,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             IconButton(
@@ -1347,8 +1455,42 @@ private fun LiveRoutingConnectionCard(
                 Icon(
                     Icons.Outlined.Settings,
                     contentDescription = stringResource(R.string.liveRouting),
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = YaxcTheme.extendedColors.textMuted,
+                    modifier = Modifier.size(18.dp),
                 )
+            }
+        }
+    }
+
+    if (tvFocus != null) {
+        YaxcGlassPanel(
+            contentPadding = YaxcTheme.paddings.regular,
+            accentColor = accent,
+            accentAlpha = if (isSelected) 0.22f else 0.08f,
+            borderColor = if (isSelected) accent.copy(alpha = 0.46f)
+            else yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.92f),
+        ) {
+            content()
+        }
+    } else {
+        val isLight = yaxcIsLightTheme()
+        val bgColor = when {
+            isSelected && isLight -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.56f)
+            isSelected -> accent.copy(alpha = 0.13f)
+            isLight -> MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+            else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth().clip(shape).then(selectModifier),
+            shape = shape,
+            color = bgColor,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            border = if (isSelected) BorderStroke(1.dp, accent.copy(alpha = 0.40f)) else null,
+        ) {
+            Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                content()
             }
         }
     }
@@ -1386,8 +1528,13 @@ private fun SettingsContent(
     onCheckAppUpdate: () -> Unit,
     onDownloadAppUpdate: () -> Unit,
     onInstallAppUpdate: () -> Unit,
+    showAbout: Boolean,
+    onOpenAbout: () -> Unit,
+    onCloseAbout: () -> Unit,
+    showInlineAboutHeader: Boolean,
     topPadding: androidx.compose.ui.unit.Dp,
     bottomPadding: androidx.compose.ui.unit.Dp,
+    aboutBottomPadding: androidx.compose.ui.unit.Dp,
     onOpenAssets: () -> Unit,
     onOpenLinks: () -> Unit,
     onOpenLogs: () -> Unit,
@@ -1395,35 +1542,93 @@ private fun SettingsContent(
     onOpenDeviceTransfer: () -> Unit,
 ) {
     val spacing = YaxcTheme.spacing
-    LazyColumn(
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val slideOffset = with(density) { 28.dp.roundToPx() } * if (layoutDirection == LayoutDirection.Ltr) 1 else -1
+
+    AnimatedContent(
+        targetState = showAbout,
+        transitionSpec = {
+            val offset = if (targetState) slideOffset else -slideOffset
+            (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { offset }) togetherWith
+                (fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { -offset })
+        },
+        label = "main_settings_about",
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = spacing.md,
-            end = spacing.md,
-            top = topPadding,
-            bottom = bottomPadding,
-        ),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
-    ) {
-        item(key = "device-transfer") {
-            YaxcCard(onClick = onOpenDeviceTransfer) {
-                YaxcSettingsRow(
-                    title = textResource(R.string.deviceTransferTitle),
-                    icon = Icons.Outlined.QrCodeScanner,
+    ) { aboutVisible ->
+        if (aboutVisible) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        start = spacing.md,
+                        end = spacing.md,
+                        top = topPadding,
+                        bottom = aboutBottomPadding,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+            ) {
+                if (showInlineAboutHeader) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        YaxcIconButton(onClick = onCloseAbout) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = textResource(R.string.navigateBack),
+                            )
+                        }
+                        Text(
+                            text = textResource(R.string.tvSettingsAbout),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+                }
+                AppVersionsPanel(
+                    appVersion = appVersion,
+                    xrayVersion = xrayVersion,
+                    tun2socksVersion = tun2socksVersion,
+                    updateState = appUpdateState,
+                    onCheckUpdate = onCheckAppUpdate,
+                    onDownloadUpdate = onDownloadAppUpdate,
+                    onInstallUpdate = onInstallAppUpdate,
                 )
             }
-        }
-        settingsHomeEntries(onOpenAssets, onOpenLinks, onOpenLogs, onOpenSettings, showChevron = true)
-        item {
-            AppVersionsPanel(
-                appVersion = appVersion,
-                xrayVersion = xrayVersion,
-                tun2socksVersion = tun2socksVersion,
-                updateState = appUpdateState,
-                onCheckUpdate = onCheckAppUpdate,
-                onDownloadUpdate = onDownloadAppUpdate,
-                onInstallUpdate = onInstallAppUpdate,
-            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = spacing.md,
+                    end = spacing.md,
+                    top = topPadding,
+                    bottom = bottomPadding,
+                ),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+            ) {
+                item(key = "device-transfer") {
+                    YaxcCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                        TonalNavigationRow(
+                            icon = Icons.Outlined.QrCodeScanner,
+                            title = textResource(R.string.deviceTransferTitle),
+                            onClick = onOpenDeviceTransfer,
+                            showChevron = true,
+                        )
+                    }
+                }
+                settingsHomeEntries(
+                    onOpenAssets = onOpenAssets,
+                    onOpenLinks = onOpenLinks,
+                    onOpenLogs = onOpenLogs,
+                    onOpenSettings = onOpenSettings,
+                    showChevron = true,
+                    appVersion = appVersion,
+                    onOpenAbout = onOpenAbout,
+                )
+            }
         }
     }
 }
@@ -1472,6 +1677,12 @@ private fun ConnectionTopCard(
     )
     val shadowElevation = 20.dp * (1f - collapseProgress)
 
+    val heroAccent = when {
+        isBlocked -> MaterialTheme.colorScheme.error
+        isRunning -> YaxcTheme.extendedColors.success
+        else -> MaterialTheme.colorScheme.primary
+    }
+
     YaxcGlassPanel(
         modifier = modifier.graphicsLayer {
             alpha = 1f - collapseProgress * 0.38f
@@ -1480,16 +1691,11 @@ private fun ConnectionTopCard(
         }.testTag("main:connection-analytics")
             .semantics { contentDescription = analyticsDescription }
             .yaxcClickable(shape = MaterialTheme.shapes.extraLarge, onClick = onOpenConnectionAnalytics),
-        shape = MaterialTheme.shapes.extraLarge,
-        contentPadding = PaddingValues(16.dp),
-        accentColor = if (isBlocked) {
-            MaterialTheme.colorScheme.error
-        } else if (isRunning) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-        },
-        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isRunning) 0.24f else 0.16f),
+        shape = RoundedCornerShape(24.dp),
+        contentPadding = PaddingValues(18.dp),
+        accentColor = heroAccent,
+        accentAlpha = if (isRunning || isBlocked) 0.18f else 0.10f,
+        borderColor = yaxcSoftStroke(darkAlpha = 0.14f, lightAlpha = 0.78f),
         shadowElevation = shadowElevation,
     ) {
         Column(
@@ -1509,21 +1715,80 @@ private fun ConnectionTopCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Text(
-                        text = selectedSourceName,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .height(20.dp)
+                            .widthIn(min = 44.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (isBlocked) {
+                            Row(
+                                modifier = Modifier.testTag("main:kill-switch-blocked"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = textResource(R.string.killSwitchTrafficBlocked),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isRunning) YaxcTheme.extendedColors.success
+                                            else YaxcTheme.extendedColors.textMuted.copy(alpha = 0.55f),
+                                        ),
+                                )
+                                Text(
+                                    text = textResource(
+                                        if (isRunning) R.string.mainStatusRunning else R.string.mainStatusStopped,
+                                    ).uppercase(Locale.getDefault()),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        letterSpacing = 0.7.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = if (isRunning) YaxcTheme.extendedColors.success else YaxcTheme.extendedColors.textMuted,
+                                    maxLines = 1,
+                                )
+                                PingStateBadge(pingState = pingState)
+                            }
+                        }
+                    }
 
                     Text(
                         text = selectedProfileName.ifBlank { textResource(R.string.mainNoSelectedProfile) },
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 21.sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().testTag("main:connection-profile"),
+                    )
+
+                    Text(
+                        text = selectedSourceName,
                         style = MaterialTheme.typography.bodyMedium,
                         color = YaxcTheme.extendedColors.textMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().testTag("main:connection-profile"),
                     )
 
                     if (!subscriptionSummary.isNullOrBlank()) {
@@ -1535,84 +1800,83 @@ private fun ConnectionTopCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-
-                    Box(
-                        modifier = Modifier
-                            .height(20.dp)
-                            .widthIn(min = 44.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        if (isBlocked) {
-                            Row(
-                                modifier = Modifier.testTag("main:kill-switch-blocked"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.ErrorOutline,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = textResource(R.string.killSwitchTrafficBlocked),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        } else {
-                            PingStateBadge(pingState = pingState)
-                        }
-                    }
                 }
 
-                YaxcActionBubble(
-                    icon = Icons.Outlined.Info,
-                    onClick = onOpenConnectionInfo,
-                    contentDescription = textResource(R.string.mainConnectionInfo),
-                )
-                if (onPingAll != null && onRefreshSource != null) {
-                    Box {
-                        var actionsExpanded by remember { mutableStateOf(false) }
-                        YaxcActionBubble(
-                            icon = Icons.Outlined.MoreVert,
-                            onClick = { actionsExpanded = true },
-                            contentDescription = textResource(R.string.mainQuickActions),
-                        )
-                        YaxcLiquidDropdownMenu(
-                            expanded = actionsExpanded,
-                            onDismissRequest = { actionsExpanded = false },
-                        ) {
-                            if (isBlocked) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        onClick = onOpenConnectionInfo,
+                        shape = CircleShape,
+                        color = yaxcSoftFill(darkAlpha = 0.08f, lightAlpha = 0.70f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(40.dp).yaxcTvFocus(CircleShape),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = textResource(R.string.mainConnectionInfo),
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                    }
+                    if (onPingAll != null && onRefreshSource != null) {
+                        Box {
+                            var actionsExpanded by remember { mutableStateOf(false) }
+                            Surface(
+                                onClick = { actionsExpanded = true },
+                                shape = CircleShape,
+                                color = yaxcSoftFill(darkAlpha = 0.08f, lightAlpha = 0.70f),
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(40.dp).yaxcTvFocus(CircleShape),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.MoreVert,
+                                        contentDescription = textResource(R.string.mainQuickActions),
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                }
+                            }
+                            YaxcLiquidDropdownMenu(
+                                expanded = actionsExpanded,
+                                onDismissRequest = { actionsExpanded = false },
+                            ) {
+                                if (isBlocked) {
+                                    YaxcLiquidDropdownMenuItem(
+                                        text = textResource(R.string.connectionRetry),
+                                        leadingIcon = Icons.Outlined.Refresh,
+                                        onClick = {
+                                            actionsExpanded = false
+                                            onReconnect()
+                                        },
+                                    )
+                                }
                                 YaxcLiquidDropdownMenuItem(
-                                    text = textResource(R.string.connectionRetry),
+                                    text = textResource(R.string.mainBatchPingAction),
+                                    leadingIcon = Icons.Outlined.WifiTethering,
                                     onClick = {
                                         actionsExpanded = false
-                                        onReconnect()
+                                        onPingAll()
+                                    },
+                                )
+                                YaxcLiquidDropdownMenuItem(
+                                    text = textResource(R.string.updateSource),
+                                    leadingIcon = Icons.Outlined.Refresh,
+                                    onClick = {
+                                        actionsExpanded = false
+                                        onRefreshSource()
                                     },
                                 )
                             }
-                            YaxcLiquidDropdownMenuItem(
-                                text = textResource(R.string.mainBatchPingAction),
-                                onClick = {
-                                    actionsExpanded = false
-                                    onPingAll()
-                                },
-                            )
-                            YaxcLiquidDropdownMenuItem(
-                                text = textResource(R.string.updateSource),
-                                onClick = {
-                                    actionsExpanded = false
-                                    onRefreshSource()
-                                },
-                            )
                         }
                     }
                 }
             }
             selectedSourceMetadata?.let { metadata ->
+                val hasTraffic = metadata.usedBytes != null || metadata.totalBytes != null
+                val hasAnnounce = !metadata.announce.isNullOrBlank()
+                if (hasTraffic || hasAnnounce) {
+                    YaxcDivider(modifier = Modifier.padding(top = 14.dp))
+                }
                 SubscriptionTraffic(metadata)
                 metadata.announce?.takeIf { it.isNotBlank() }?.let { announce ->
                     Text(
@@ -1620,7 +1884,7 @@ private fun ConnectionTopCard(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
-                            .padding(top = 12.dp)
+                            .padding(top = 10.dp)
                             .testTag("main:subscription-announce"),
                     )
                 }
@@ -1654,9 +1918,9 @@ internal fun SubscriptionTraffic(metadata: SubscriptionMetadata) {
         if (usedBytes != null && totalBytes != null && totalBytes > 0L) {
             LinearProgressIndicator(
                 progress = { (usedBytes.toDouble() / totalBytes).coerceIn(0.0, 1.0).toFloat() },
-                modifier = Modifier.fillMaxWidth().height(6.dp).testTag("main:subscription-traffic-progress"),
-                color = if (usedBytes >= totalBytes) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                modifier = Modifier.fillMaxWidth().height(4.dp).testTag("main:subscription-traffic-progress"),
+                color = if (usedBytes >= totalBytes) MaterialTheme.colorScheme.error else YaxcTheme.extendedColors.success,
+                trackColor = yaxcSoftFill(darkAlpha = 0.10f, lightAlpha = 0.75f),
                 strokeCap = StrokeCap.Round,
                 gapSize = 0.dp,
                 drawStopIndicator = {},
@@ -1737,8 +2001,8 @@ internal fun FloatingConnectButton(
     isBlocked: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 64.dp,
-    iconSize: Dp = 26.dp,
+    size: Dp = 56.dp,
+    iconSize: Dp = 25.dp,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -1747,73 +2011,63 @@ internal fun FloatingConnectButton(
         animationSpec = spring(dampingRatio = 0.76f, stiffness = 640f),
         label = "floating_connect_scale",
     )
+    val scheme = MaterialTheme.colorScheme
+    val isLight = yaxcIsLightTheme()
     val containerColor by animateColorAsState(
-        targetValue = if (isBlocked) {
-            MaterialTheme.colorScheme.errorContainer
-        } else if (isRunning) {
-            lerp(
-                mainFloatingContainerColor(),
-                YaxcTheme.extendedColors.success,
-                if (yaxcIsLightTheme()) 0.26f else 0.22f,
-            ).copy(alpha = if (yaxcIsLightTheme()) 0.98f else 0.96f)
-        } else {
-            mainFloatingContainerColor()
+        targetValue = when {
+            isBlocked -> scheme.errorContainer
+            isRunning -> YaxcTheme.extendedColors.success
+            isLight -> scheme.surface.copy(alpha = 0.96f)
+            else -> scheme.surfaceContainerHigh.copy(alpha = 0.96f)
         },
         animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
         label = "floating_connect_color",
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (isBlocked) {
-            MaterialTheme.colorScheme.error
-        } else if (isRunning) {
-            YaxcTheme.extendedColors.success.copy(alpha = if (yaxcIsLightTheme()) 0.50f else 0.42f)
-        } else {
-            mainFloatingBorderColor()
-        },
-        animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
-        label = "floating_connect_border",
-    )
+    val border = if (isRunning && !isBlocked) {
+        null
+    } else {
+        BorderStroke(
+            width = if (isBlocked) 1.dp else 0.5.dp,
+            color = if (isBlocked) scheme.error else yaxcSoftStroke(darkAlpha = 0.14f, lightAlpha = 0.85f),
+        )
+    }
     val iconTint by animateColorAsState(
         targetValue = when {
-            isBlocked -> MaterialTheme.colorScheme.error
-            isRunning -> YaxcTheme.extendedColors.success
-            else -> yaxcSoftOnSurface(darkAlpha = 0.94f, lightAlpha = 0.90f)
+            isBlocked -> scheme.error
+            isRunning -> if (isLight) Color.White else Color(0xFF051F16)
+            else -> scheme.onSurface
         },
         animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
         label = "floating_connect_icon",
     )
 
-    Box(
+    Surface(
         modifier = modifier
-            .shadow(16.dp, CircleShape, clip = false)
-            .scale(scale),
+            .size(size)
+            .scale(scale)
+            .yaxcTvFocus(CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = iconTint,
+        tonalElevation = 0.dp,
+        shadowElevation = 12.dp,
+        border = border,
     ) {
-        MainFloatingSurface(
-            modifier = Modifier
-                .size(size)
-                .yaxcTvFocus(CircleShape)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = onClick,
-                ),
-            shape = CircleShape,
-            contentPadding = YaxcTheme.paddings.none,
-            containerColor = containerColor,
-            borderColor = borderColor,
-            shadowElevation = 0.dp,
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.PowerSettingsNew,
-                    contentDescription = if (isRunning) textResource(R.string.vpnStop) else textResource(R.string.vpnStart),
-                    tint = iconTint,
-                    modifier = Modifier.size(iconSize),
-                )
-            }
+            Icon(
+                imageVector = Icons.Outlined.PowerSettingsNew,
+                contentDescription = if (isRunning) textResource(R.string.vpnStop) else textResource(R.string.vpnStart),
+                tint = iconTint,
+                modifier = Modifier.size(iconSize),
+            )
         }
     }
 }
@@ -1831,11 +2085,25 @@ private fun MainLiquidTabBar(
     }
     val gap = 8.dp
 
+    val isLight = yaxcIsLightTheme()
+    val barBg = if (isLight) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)
+    }
+    val selectedIndicatorColor = if (isLight) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+    } else {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+    }
+
     MainFloatingSurface(
         modifier = modifier.fillMaxWidth(MAIN_FLOATING_BAR_WIDTH_FRACTION),
         shape = YaxcTheme.shapes.pill,
-        contentPadding = YaxcTheme.paddings.dense,
-        shadowElevation = 14.dp,
+        contentPadding = PaddingValues(6.dp),
+        containerColor = barBg,
+        borderColor = yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.85f),
+        shadowElevation = 12.dp,
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -1858,10 +2126,9 @@ private fun MainLiquidTabBar(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(58.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.96f),
+                        .height(54.dp),
+                    color = selectedIndicatorColor,
                     shape = YaxcTheme.shapes.pill,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
                 ) {}
             }
 
@@ -1898,35 +2165,74 @@ private fun MainLiquidTabBar(
 @Composable
 private fun MainTopChrome(
     showAddActions: Boolean,
+    aboutTitle: String?,
+    onCloseAbout: () -> Unit,
     onNewProfile: () -> Unit,
     onNewSource: () -> Unit,
     onScanQr: () -> Unit,
     onImportClipboard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val slideOffset = with(density) { 20.dp.roundToPx() } * if (layoutDirection == LayoutDirection.Ltr) 1 else -1
+
+    AnimatedContent(
+        targetState = aboutTitle,
+        transitionSpec = {
+            val offset = if (targetState != null) slideOffset else -slideOffset
+            (fadeIn(tween(200)) + slideInHorizontally(tween(200)) { offset }) togetherWith
+                (fadeOut(tween(160)) + slideOutHorizontally(tween(160)) { -offset })
+        },
+        label = "main_top_chrome",
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        MainBrandPill()
+    ) { title ->
+        if (title != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(MAIN_TOP_CONTROL_HEIGHT),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                YaxcIconButton(onClick = onCloseAbout) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = textResource(R.string.navigateBack),
+                    )
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                MainBrandPill()
 
-        Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.weight(1f))
 
-        if (showAddActions) {
-            MainAddActionButton(
-                isTv = false,
-                showDeviceTransfer = false,
-                onAction = { action ->
-                    when (action) {
-                        MainAction.NewProfileClicked -> onNewProfile()
-                        MainAction.NewSourceClicked -> onNewSource()
-                        MainAction.ScanQrCodeClicked -> onScanQr()
-                        MainAction.ImportFromClipboardClicked -> onImportClipboard()
-                        else -> Unit
-                    }
-                },
-            )
+                if (showAddActions) {
+                    MainAddActionButton(
+                        isTv = false,
+                        showDeviceTransfer = false,
+                        onAction = { action ->
+                            when (action) {
+                                MainAction.NewProfileClicked -> onNewProfile()
+                                MainAction.NewSourceClicked -> onNewSource()
+                                MainAction.ScanQrCodeClicked -> onScanQr()
+                                MainAction.ImportFromClipboardClicked -> onImportClipboard()
+                                else -> Unit
+                            }
+                        },
+                    )
+                }
+            }
         }
     }
 }
@@ -1943,15 +2249,15 @@ internal fun MainAddActionButton(
     Box {
         var actionsExpanded by remember { mutableStateOf(false) }
 
-        MainFloatingSurface(
-            modifier = modifier.yaxcClickable(
+        if (showLabel) {
+            MainFloatingSurface(
+                modifier = modifier.yaxcClickable(
+                    shape = YaxcTheme.shapes.pill,
+                    onClick = { actionsExpanded = true },
+                ),
                 shape = YaxcTheme.shapes.pill,
-                onClick = { actionsExpanded = true },
-            ),
-            shape = YaxcTheme.shapes.pill,
-            contentPadding = YaxcTheme.paddings.none,
-        ) {
-            if (showLabel) {
+                contentPadding = YaxcTheme.paddings.none,
+            ) {
                 Row(
                     modifier = Modifier
                         .heightIn(min = if (isTv) 46.dp else 48.dp)
@@ -1972,16 +2278,22 @@ internal fun MainAddActionButton(
                         maxLines = 1,
                     )
                 }
-            } else {
-                Box(
-                    modifier = Modifier.size(MAIN_TOP_CONTROL_HEIGHT),
-                    contentAlignment = Alignment.Center,
-                ) {
+            }
+        } else {
+            Surface(
+                onClick = { actionsExpanded = true },
+                modifier = modifier.size(MAIN_TOP_CONTROL_HEIGHT).yaxcTvFocus(CircleShape),
+                shape = CircleShape,
+                color = yaxcSoftFill(darkAlpha = 0.08f, lightAlpha = 0.72f),
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Outlined.Add,
                         contentDescription = label,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
@@ -1990,12 +2302,14 @@ internal fun MainAddActionButton(
         MainActionMenu(label, isTv, actionsExpanded, onDismiss = { actionsExpanded = false }) {
             buildList {
                 if (showDeviceTransfer) {
-                    add(mainMenuAction(R.string.deviceTransferTitle) { onAction(MainAction.OpenDeviceTransferClicked) })
+                    add(mainMenuAction(R.string.deviceTransferTitle, Icons.Outlined.QrCodeScanner) {
+                        onAction(MainAction.OpenDeviceTransferClicked)
+                    })
                 }
-                add(mainMenuAction(R.string.newProfile) { onAction(MainAction.NewProfileClicked) })
-                add(mainMenuAction(R.string.newSource) { onAction(MainAction.NewSourceClicked) })
-                if (!isTv) add(mainMenuAction(R.string.scanQrCode) { onAction(MainAction.ScanQrCodeClicked) })
-                add(mainMenuAction(R.string.fromClipboard) { onAction(MainAction.ImportFromClipboardClicked) })
+                add(mainMenuAction(R.string.newProfile, Icons.AutoMirrored.Outlined.NoteAdd) { onAction(MainAction.NewProfileClicked) })
+                add(mainMenuAction(R.string.newSource, Icons.Outlined.Link) { onAction(MainAction.NewSourceClicked) })
+                if (!isTv) add(mainMenuAction(R.string.scanQrCode, Icons.Outlined.QrCodeScanner) { onAction(MainAction.ScanQrCodeClicked) })
+                add(mainMenuAction(R.string.fromClipboard, Icons.Outlined.ContentPaste) { onAction(MainAction.ImportFromClipboardClicked) })
             }
         }
     }
@@ -2003,36 +2317,35 @@ internal fun MainAddActionButton(
 
 @Composable
 internal fun MainBrandPill(modifier: Modifier = Modifier) {
-    MainFloatingSurface(
-        modifier = modifier,
-        shape = YaxcTheme.shapes.pill,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+    Row(
+        modifier = modifier
+            .height(MAIN_TOP_CONTROL_HEIGHT)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier.height(MAIN_TOP_CONTROL_HEIGHT - 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(modifier = Modifier.size(18.dp)) {
-                Image(
-                    painter = painterResource(R.drawable.ic_brand_x_stroke),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
-                )
-                Image(
-                    painter = painterResource(R.drawable.ic_brand_x_accent),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.tertiary),
-                )
-            }
-            Text(
-                text = textResource(R.string.appName),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+        Box(modifier = Modifier.size(20.dp)) {
+            Image(
+                painter = painterResource(R.drawable.ic_brand_x_stroke),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onBackground),
+            )
+            Image(
+                painter = painterResource(R.drawable.ic_brand_x_accent),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.tertiary),
             )
         }
+        Text(
+            text = textResource(R.string.appName),
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 20.sp,
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
+        )
     }
 }
 
@@ -2107,11 +2420,13 @@ private fun MiniControlBar(
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 700f),
         label = "mini_control_bar_scale",
     )
-    val containerColor by animateColorAsState(
-        targetValue = if (pressed) {
-            mainFloatingContainerColor(pressed = true)
-        } else {
-            mainFloatingContainerColor()
+    val isLight = yaxcIsLightTheme()
+    val pillColor by animateColorAsState(
+        targetValue = when {
+            pressed && isLight -> MaterialTheme.colorScheme.surfaceContainerHigh
+            pressed -> MaterialTheme.colorScheme.surfaceContainerHighest
+            isLight -> MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f)
         },
         animationSpec = spring(dampingRatio = 0.86f, stiffness = 560f),
         label = "mini_control_bar_color",
@@ -2121,7 +2436,7 @@ private fun MiniControlBar(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .height(54.dp)
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
@@ -2135,57 +2450,78 @@ private fun MiniControlBar(
                     onLongClick = { actionsExpanded = true },
                 ),
             shape = YaxcTheme.shapes.pill,
-            color = containerColor,
+            color = pillColor,
             tonalElevation = 0.dp,
             shadowElevation = 10.dp,
-            border = BorderStroke(1.dp, mainFloatingBorderColor()),
+            border = BorderStroke(0.5.dp, yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.85f)),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Column(
+                val dotColor = when {
+                    isBlocked -> MaterialTheme.colorScheme.error
+                    pingState is MainPingState.Success -> YaxcTheme.extendedColors.success
+                    pingState is MainPingState.Error -> YaxcTheme.extendedColors.danger
+                    else -> MaterialTheme.colorScheme.primary
+                }
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(dotColor),
+                )
+                Text(
+                    text = if (isBlocked) textResource(R.string.killSwitchTrafficBlocked)
+                    else selectedProfileName.ifBlank { textResource(R.string.mainNoSelectedProfile) },
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = selectedSourceName,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                )
+                if (isBlocked) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
                         Text(
-                            text = if (isBlocked) textResource(R.string.killSwitchTrafficBlocked)
-                            else selectedProfileName.ifBlank { textResource(R.string.mainNoSelectedProfile) },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = YaxcTheme.extendedColors.textMuted,
+                            text = textResource(R.string.connectionRetry),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.error,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
                         )
-                        Box(
-                            modifier = Modifier.widthIn(min = 40.dp),
-                            contentAlignment = Alignment.CenterEnd,
-                        ) {
-                            if (isBlocked) {
-                                Text(
-                                    text = textResource(R.string.connectionRetry),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            } else {
-                                PingStateBadge(pingState = pingState)
-                            }
+                    }
+                } else {
+                    val badgeTint = when (pingState) {
+                        is MainPingState.Success -> YaxcTheme.extendedColors.success
+                        is MainPingState.Error -> YaxcTheme.extendedColors.danger
+                        else -> MaterialTheme.colorScheme.primary
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(badgeTint.copy(alpha = 0.12f))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        PingStateBadge(pingState = pingState)
+                        if (pingState !is MainPingState.Loading) {
+                            Icon(
+                                imageVector = Icons.Outlined.WifiTethering,
+                                contentDescription = null,
+                                tint = badgeTint,
+                                modifier = Modifier.size(14.dp),
+                            )
                         }
                     }
                 }
@@ -2198,6 +2534,7 @@ private fun MiniControlBar(
         ) {
             YaxcLiquidDropdownMenuItem(
                 text = textResource(R.string.mainBatchPingAction),
+                leadingIcon = Icons.Outlined.WifiTethering,
                 onClick = {
                     actionsExpanded = false
                     onPingAll()
@@ -2205,6 +2542,7 @@ private fun MiniControlBar(
             )
             YaxcLiquidDropdownMenuItem(
                 text = textResource(R.string.updateSource),
+                leadingIcon = Icons.Outlined.Refresh,
                 onClick = {
                     actionsExpanded = false
                     onRefreshSource()
@@ -2245,10 +2583,10 @@ private fun MainBottomTabItem(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(58.dp)
-                .padding(vertical = 8.dp),
+                .height(54.dp)
+                .padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Icon(
                 imageVector = icon,
@@ -2291,7 +2629,7 @@ internal fun MainFloatingSurface(
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
         shadowElevation = shadowElevation,
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(0.5.dp, borderColor),
     ) {
         Box(
             modifier = Modifier.padding(resolvedContentPadding),
@@ -2404,44 +2742,72 @@ private fun SourceGroupHeader(
             )
         }
         if (tvFocus == null) {
-            YaxcActionBubble(
-                icon = Icons.Outlined.WifiTethering,
-                onClick = onPingAll,
-                contentDescription = textResource(R.string.mainBatchPingAction),
-                containerSize = 40.dp,
-                loading = isBatchPingRunning,
-            )
-            YaxcActionBubble(
-                icon = Icons.Outlined.Refresh,
+            if (isBatchPingRunning) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                IconButton(
+                    onClick = onPingAll,
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.WifiTethering,
+                        contentDescription = textResource(R.string.mainBatchPingAction),
+                        tint = YaxcTheme.extendedColors.textMuted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            IconButton(
                 onClick = onRefresh,
-                contentDescription = textResource(R.string.refreshLinks),
-                containerSize = 40.dp,
-            )
+                modifier = Modifier.size(34.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Refresh,
+                    contentDescription = textResource(R.string.refreshLinks),
+                    tint = YaxcTheme.extendedColors.textMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
         Box {
             val menuTag = Modifier.testTag("source:${source.id}:menu")
             val title = textResource(R.string.mainSourceActions)
-            YaxcActionBubble(
-                icon = Icons.Outlined.MoreVert,
-                onClick = { actionsExpanded = true },
-                contentDescription = title,
-                emphasizePress = true,
-                containerSize = if (tvFocus != null) 44.dp else 40.dp,
-                iconSize = if (tvFocus != null) 20.dp else 18.dp,
-                modifier = menuTag.then(
-                    if (tvFocus == null) Modifier else Modifier.focusProperties { end = tvFocus.connect },
-                ),
-            )
+            if (tvFocus != null) {
+                YaxcActionBubble(
+                    icon = Icons.Outlined.MoreVert,
+                    onClick = { actionsExpanded = true },
+                    contentDescription = title,
+                    emphasizePress = true,
+                    containerSize = 44.dp,
+                    iconSize = 20.dp,
+                    modifier = menuTag.focusProperties { end = tvFocus.connect },
+                )
+            } else {
+                IconButton(
+                    onClick = { actionsExpanded = true },
+                    modifier = menuTag.size(34.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.MoreVert,
+                        contentDescription = title,
+                        tint = YaxcTheme.extendedColors.textMuted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
             MainActionMenu(title, tvFocus != null, actionsExpanded, onDismiss = { actionsExpanded = false }) {
                 buildList {
                     if (tvFocus != null) {
-                        add(mainMenuAction(R.string.mainBatchPingAction, onPingAll))
-                        add(mainMenuAction(R.string.refreshLinks, onRefresh))
-                        if (onMoveUp != null) add(mainMenuAction(R.string.mainMoveSourceUp, onMoveUp))
-                        if (onMoveDown != null) add(mainMenuAction(R.string.mainMoveSourceDown, onMoveDown))
+                        add(mainMenuAction(R.string.mainBatchPingAction, Icons.Outlined.WifiTethering, onClick = onPingAll))
+                        add(mainMenuAction(R.string.refreshLinks, Icons.Outlined.Refresh, onClick = onRefresh))
+                        if (onMoveUp != null) add(mainMenuAction(R.string.mainMoveSourceUp, onClick = onMoveUp))
+                        if (onMoveDown != null) add(mainMenuAction(R.string.mainMoveSourceDown, onClick = onMoveDown))
                     }
-                    add(mainMenuAction(R.string.renameSource, onRenameSource))
-                    add(mainMenuAction(R.string.deleteSource, onDeleteSource))
+                    add(mainMenuAction(R.string.renameSource, Icons.Outlined.DriveFileRenameOutline, onClick = onRenameSource))
+                    add(mainMenuAction(R.string.deleteSource, Icons.Outlined.DeleteOutline, isDestructive = true, onClick = onDeleteSource))
                 }
             }
         }
@@ -2506,93 +2872,161 @@ private fun ProfileCard(
             indication = null,
             onClick = onSelect,
         )
-    YaxcGlassPanel(
-        modifier = if (tvFocus == null) selection else Modifier,
-        shape = MaterialTheme.shapes.large,
-        contentPadding = YaxcTheme.paddings.regular,
-        accentColor = accentColor,
-        accentAlpha = accentAlpha,
-        borderColor = borderColor,
-        shadowElevation = shadowElevation,
-    ) {
-        var actionsExpanded by remember { mutableStateOf(false) }
+    var actionsExpanded by remember { mutableStateOf(false) }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+    val rowMenu: @Composable () -> Unit = {
+        Box {
+            val menuTag = Modifier.testTag("profile:${profile.profile.id}:menu")
+            val title = textResource(R.string.mainProfileActions)
+            if (tvFocus != null) {
+                YaxcActionBubble(
+                    icon = Icons.Outlined.MoreVert,
+                    onClick = { actionsExpanded = true },
+                    contentDescription = title,
+                    emphasizePress = true,
+                    containerSize = 44.dp,
+                    iconSize = 20.dp,
+                    modifier = menuTag.focusProperties { end = tvFocus.connect },
+                )
+            } else {
+                IconButton(
+                    onClick = { actionsExpanded = true },
+                    modifier = menuTag.size(34.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.MoreVert,
+                        contentDescription = title,
+                        tint = YaxcTheme.extendedColors.textMuted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            MainActionMenu(title, tvFocus != null, actionsExpanded, onDismiss = { actionsExpanded = false }) {
+                listOf(
+                    mainMenuAction(R.string.mainPingProfileAction, Icons.Outlined.WifiTethering, onClick = onPing),
+                    mainMenuAction(R.string.editProfile, Icons.Outlined.Edit, onClick = onEdit),
+                    mainMenuAction(R.string.copyProfileJson, Icons.Outlined.ContentCopy) {
+                        copyProfileJson(context, profile.profile.config, feedback)
+                    },
+                    mainMenuAction(R.string.copyProfileDeepLink, Icons.Outlined.Link) {
+                        copyProfileDeepLink(context, scope, profile.profile.config, feedback)
+                    },
+                    mainMenuAction(R.string.deleteProfile, Icons.Outlined.DeleteOutline, isDestructive = true, onClick = onDelete),
+                )
+            }
+        }
+    }
+
+    if (tvFocus != null) {
+        YaxcGlassPanel(
+            modifier = Modifier,
+            shape = shape,
+            contentPadding = YaxcTheme.paddings.regular,
+            accentColor = accentColor,
+            accentAlpha = accentAlpha,
+            borderColor = borderColor,
+            shadowElevation = shadowElevation,
         ) {
             Row(
-                modifier = Modifier.weight(1f).then(
-                    if (tvFocus == null) Modifier else Modifier
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f)
                         .yaxcTvFocus(shape).then(selection).heightIn(min = 56.dp)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (tvFocus != null) {
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     Icon(
                         imageVector = if (isSelected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
                         contentDescription = null,
                         tint = if (isSelected) YaxcTheme.extendedColors.success else YaxcTheme.extendedColors.textMuted,
                         modifier = Modifier.size(20.dp),
                     )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = profile.profile.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = profile.summary,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = YaxcTheme.extendedColors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = profile.profile.name,
-                        style = if (tvFocus != null) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = profile.summary,
-                        style = if (tvFocus != null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
-                        color = YaxcTheme.extendedColors.textMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                PingStateBadge(
+                    pingState = profile.pingState,
+                    modifier = Modifier.padding(start = 4.dp, end = 2.dp),
+                )
+                rowMenu()
             }
-
+        }
+    } else {
+        val isLight = yaxcIsLightTheme()
+        val rowBgColor by animateColorAsState(
+            targetValue = when {
+                isSelected && isLight -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.56f)
+                isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)
+                else -> Color.Transparent
+            },
+            animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+            label = "profile_row_bg",
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(rowBgColor)
+                .then(selection)
+                .padding(horizontal = 10.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(26.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = profile.profile.name,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 15.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = profile.summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = YaxcTheme.extendedColors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             PingStateBadge(
                 pingState = profile.pingState,
                 modifier = Modifier.padding(start = 4.dp, end = 2.dp),
             )
-
-            Box {
-                val menuTag = Modifier.testTag("profile:${profile.profile.id}:menu")
-                val title = textResource(R.string.mainProfileActions)
-                YaxcActionBubble(
-                    icon = Icons.Outlined.MoreVert,
-                    onClick = { actionsExpanded = true },
-                    contentDescription = title,
-                    emphasizePress = true,
-                    containerSize = if (tvFocus != null) 44.dp else 34.dp,
-                    iconSize = if (tvFocus != null) 20.dp else 16.dp,
-                    modifier = menuTag.then(
-                        if (tvFocus == null) Modifier else Modifier.focusProperties { end = tvFocus.connect },
-                    ),
-                )
-                MainActionMenu(title, tvFocus != null, actionsExpanded, onDismiss = { actionsExpanded = false }) {
-                    listOf(
-                        mainMenuAction(R.string.mainPingProfileAction, onPing),
-                        mainMenuAction(R.string.editProfile, onEdit),
-                        mainMenuAction(R.string.copyProfileJson) {
-                            copyProfileJson(context, profile.profile.config, feedback)
-                        },
-                        mainMenuAction(R.string.copyProfileDeepLink) {
-                            copyProfileDeepLink(context, scope, profile.profile.config, feedback)
-                        },
-                        mainMenuAction(R.string.deleteProfile, onDelete),
-                    )
-                }
-            }
+            rowMenu()
         }
     }
 }
@@ -2603,14 +3037,7 @@ internal fun PingStateBadge(
     modifier: Modifier = Modifier,
 ) {
     when (pingState) {
-        MainPingState.Idle -> {
-            Text(
-                text = textResource(R.string.noValue),
-                style = MaterialTheme.typography.bodySmall,
-                color = YaxcTheme.extendedColors.textMuted,
-                modifier = modifier,
-            )
-        }
+        MainPingState.Idle -> Unit
 
         MainPingState.Loading -> {
             CircularProgressIndicator(
@@ -2622,7 +3049,10 @@ internal fun PingStateBadge(
         is MainPingState.Success -> {
             Text(
                 text = pingState.label,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.Medium,
+                ),
                 color = YaxcTheme.extendedColors.success,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -2633,7 +3063,10 @@ internal fun PingStateBadge(
         is MainPingState.Error -> {
             Text(
                 text = pingState.label,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.Medium,
+                ),
                 color = YaxcTheme.extendedColors.danger,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -2645,10 +3078,10 @@ internal fun PingStateBadge(
 
 @Composable
 private fun EmptySourcesCard(tvFocus: MainTvFocus?, onAddSource: () -> Unit) {
-    YaxcGlassPanel {
+    YaxcCard(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp)) {
         Text(
             text = textResource(R.string.mainNoSources),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
@@ -2660,7 +3093,7 @@ private fun EmptySourcesCard(tvFocus: MainTvFocus?, onAddSource: () -> Unit) {
         if (tvFocus != null) {
             TextButton(
                 onClick = onAddSource,
-                modifier = Modifier.focusProperties { start = tvFocus.connect }.yaxcTvFocus(CircleShape),
+                modifier = Modifier.padding(top = 8.dp).focusProperties { start = tvFocus.connect }.yaxcTvFocus(CircleShape),
             ) { Text(textResource(R.string.newSource)) }
         }
     }

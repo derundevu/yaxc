@@ -8,10 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -20,10 +18,11 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.helper.SubscriptionRefreshHelper
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogConfirmButton
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvVerticalMargin
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.rememberYaxcDialogExitFocus
@@ -62,97 +61,96 @@ fun SubscriptionRefreshDialog(
     val modified = stringResource(R.string.subscriptionRefreshModified)
     val closeFocus = rememberYaxcDialogExitFocus()
 
-    AlertDialog(
+    YaxcDialog(
         onDismissRequest = {},
         modifier = if (isYaxcTv()) Modifier.padding(vertical = YaxcTvVerticalMargin) else Modifier,
-        title = { Text(stringResource(titleRes)) },
-        text = {
-            val listState = rememberLazyListState()
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)
-                    .yaxcDialogScroll(listState, closeFocus),
-                verticalArrangement = Arrangement.spacedBy(YaxcTheme.spacing.sm),
-            ) {
-                if (summary != null) {
-                    item(key = "summary") {
-                        Text(
-                            text = summary,
-                            color = if (result.failed > 0) MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                if (!warningsOnly && changedSources.isEmpty() && result.refreshed > 0 && result.warnings.isEmpty()) {
-                    item(key = "unchanged") {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (result.failed == 0) R.string.subscriptionRefreshNothingNew
-                                    else R.string.subscriptionRefreshUnchangedPartial,
-                                ),
-                                style = MaterialTheme.typography.titleMedium,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    }
-                }
-                if (result.warnings.isNotEmpty()) {
-                    item(key = "skipped-explanation") {
-                        Text(
-                            text = stringResource(R.string.subscriptionSkippedExplanation),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                    result.warnings.forEach { source ->
-                        item(key = "warning-source:${source.sourceId}") {
-                            Text(
-                                text = source.sourceName.ifBlank { stringResource(R.string.newSource) },
-                                modifier = Modifier.padding(top = YaxcTheme.spacing.sm),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                        items(
-                            count = source.skippedProfiles.size,
-                            key = { "warning:${source.sourceId}:$it" },
-                        ) { index ->
-                            val profile = source.skippedProfiles[index]
-                            Text(
-                                text = stringResource(R.string.subscriptionSkippedEntry, profile.name, profile.protocol),
-                                modifier = Modifier.padding(start = YaxcTheme.spacing.sm),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
-                }
-                changedSources.forEach { source ->
-                    item(key = "source:${source.sourceId}") {
-                        Text(
-                            text = source.sourceName,
-                            modifier = Modifier.padding(top = YaxcTheme.spacing.sm),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    changeSection(source.sourceId, "added", added, source.added)
-                    changeSection(source.sourceId, "removed", removed, source.removed)
-                    changeSection(source.sourceId, "modified", modified, source.modified)
-                }
-            }
-        },
+        title = stringResource(titleRes),
+        dismissOnBackPress = false,
+        dismissOnClickOutside = false,
         confirmButton = {
-            TextButton(
+            YaxcDialogConfirmButton(
+                text = stringResource(R.string.close),
                 onClick = onClose,
                 modifier = Modifier.yaxcDialogAction(initialFocus = true, focusRequester = closeFocus),
-            ) {
-                Text(stringResource(R.string.close))
-            }
+            )
         },
-        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-    )
+    ) {
+        val listState = rememberLazyListState()
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)
+                .yaxcDialogScroll(listState, closeFocus),
+            verticalArrangement = Arrangement.spacedBy(YaxcTheme.spacing.sm),
+        ) {
+            if (summary != null) {
+                item(key = "summary") {
+                    Text(
+                        text = summary,
+                        color = if (result.failed > 0) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (!warningsOnly && changedSources.isEmpty() && result.refreshed > 0 && result.warnings.isEmpty()) {
+                item(key = "unchanged") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (result.failed == 0) R.string.subscriptionRefreshNothingNew
+                                else R.string.subscriptionRefreshUnchangedPartial,
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+            if (result.warnings.isNotEmpty()) {
+                item(key = "skipped-explanation") {
+                    Text(
+                        text = stringResource(R.string.subscriptionSkippedExplanation),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                result.warnings.forEach { source ->
+                    item(key = "warning-source:${source.sourceId}") {
+                        Text(
+                            text = source.sourceName.ifBlank { stringResource(R.string.newSource) },
+                            modifier = Modifier.padding(top = YaxcTheme.spacing.sm),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                    items(
+                        count = source.skippedProfiles.size,
+                        key = { "warning:${source.sourceId}:$it" },
+                    ) { index ->
+                        val profile = source.skippedProfiles[index]
+                        Text(
+                            text = stringResource(R.string.subscriptionSkippedEntry, profile.name, profile.protocol),
+                            modifier = Modifier.padding(start = YaxcTheme.spacing.sm),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+            changedSources.forEach { source ->
+                item(key = "source:${source.sourceId}") {
+                    Text(
+                        text = source.sourceName,
+                        modifier = Modifier.padding(top = YaxcTheme.spacing.sm),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                changeSection(source.sourceId, "added", added, source.added)
+                changeSection(source.sourceId, "removed", removed, source.removed)
+                changeSection(source.sourceId, "modified", modified, source.modified)
+            }
+        }
+    }
 }
 
 private fun LazyListScope.changeSection(sourceId: Long, category: String, title: String, names: List<String>) {

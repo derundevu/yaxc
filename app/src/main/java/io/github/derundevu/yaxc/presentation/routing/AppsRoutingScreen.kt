@@ -2,10 +2,12 @@ package io.github.derundevu.yaxc.presentation.routing
 
 import android.widget.ImageView
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,19 +22,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -41,10 +41,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,7 +61,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -86,10 +85,16 @@ import io.github.derundevu.yaxc.dto.AppList
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionLabel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcIconButton
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSearchField
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOption
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcNavigationBarBottomPadding
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
+import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -200,7 +205,7 @@ fun AppsRoutingScreen(
     ) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize()
-                .then(if (television) Modifier else Modifier.imePadding().navigationBarsPadding())
+                .then(if (television) Modifier else Modifier.imePadding())
                 .padding(horizontal = spacing.md),
         ) {
             if (television || (embedded && maxWidth >= 640.dp)) {
@@ -245,7 +250,7 @@ fun AppsRoutingScreen(
                         }
                     }
                     AppsListBlock(
-                        modifier = Modifier.weight(0.58f).fillMaxHeight().padding(vertical = spacing.sm),
+                        modifier = Modifier.weight(0.58f).fillMaxHeight().padding(top = spacing.sm),
                         listState = listState,
                         filteredApps = filteredApps,
                         isLoading = isLoading,
@@ -255,15 +260,15 @@ fun AppsRoutingScreen(
                     )
                 }
             } else {
-                val listAreaHeight = (maxHeight - with(density) { controlsHeightPx.toDp() } - spacing.sm * 2)
+                val listAreaHeight = (maxHeight - with(density) { controlsHeightPx.toDp() } - spacing.sm - spacing.xs)
                     .coerceAtLeast(96.dp)
 
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(bottom = spacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                        .padding(top = spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
                 ) {
                     controls(Modifier.fillMaxWidth().onSizeChanged { controlsHeightPx = it.height })
                     AppsListBlock(
@@ -295,20 +300,12 @@ fun AppsRoutingScreen(
 private fun AppRoutingRow(
     app: AppList,
     isSelected: Boolean,
+    isFirst: Boolean,
+    isLast: Boolean,
     onClick: () -> Unit,
 ) {
     val television = isYaxcTv()
-    val shape = MaterialTheme.shapes.large
-    YaxcCard(
-        modifier = if (television) {
-            Modifier.yaxcTvFocus(shape).clip(shape).toggleable(
-                value = isSelected,
-                role = Role.Checkbox,
-                onValueChange = { onClick() },
-            )
-        } else Modifier.clip(shape).clickable(onClick = onClick),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-    ) {
+    val rowContent: @Composable () -> Unit = {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -319,7 +316,7 @@ private fun AppRoutingRow(
                     ImageView(it)
                 },
                 update = { it.setImageDrawable(app.appIcon) },
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(44.dp),
             )
 
             Column(modifier = Modifier.weight(1f)) {
@@ -330,7 +327,7 @@ private fun AppRoutingRow(
                 )
                 Text(
                     text = app.packageName,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = YaxcTheme.extendedColors.textMuted,
                 )
             }
@@ -339,6 +336,59 @@ private fun AppRoutingRow(
                 checked = isSelected,
                 onCheckedChange = if (television) null else { _ -> onClick() },
             )
+        }
+    }
+
+    if (television) {
+        val shape = MaterialTheme.shapes.large
+        YaxcCard(
+            modifier = Modifier.yaxcTvFocus(shape).clip(shape).toggleable(
+                value = isSelected,
+                role = Role.Checkbox,
+                onValueChange = { onClick() },
+            ),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            rowContent()
+        }
+    } else {
+        val radius = 22.dp
+        val shape = when {
+            isFirst && isLast -> RoundedCornerShape(radius)
+            isFirst -> RoundedCornerShape(topStart = radius, topEnd = radius)
+            isLast -> RoundedCornerShape(bottomStart = radius, bottomEnd = radius)
+            else -> RectangleShape
+        }
+        val baseColor = if (yaxcIsLightTheme()) {
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = shape,
+            color = baseColor,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                            else androidx.compose.ui.graphics.Color.Transparent,
+                        )
+                        .clickable(onClick = onClick)
+                        .padding(horizontal = 16.dp, vertical = 11.dp),
+                ) {
+                    rowContent()
+                }
+                if (!isLast) {
+                    YaxcDivider(modifier = Modifier.padding(start = 74.dp, end = 16.dp))
+                }
+            }
         }
     }
 }
@@ -403,43 +453,30 @@ private fun AppsRoutingControls(
             }
         }
     } else Modifier
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        OutlinedTextField(
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        YaxcSearchField(
             value = query,
             onValueChange = onQueryChange,
+            placeholder = textResource(R.string.search),
             modifier = Modifier.fillMaxWidth()
                 .focusRequester(searchFocus)
                 .then(fieldNavigation)
                 .then(searchActivation),
             readOnly = television && !searchEditing,
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = null,
-                )
-            },
-            label = { Text(text = textResource(R.string.search)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-            singleLine = true,
         )
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            shape = MaterialTheme.shapes.large,
-        ) {
-            TabRow(selectedTabIndex = mode.tabIndex()) {
-                AppsRoutingMode.entries.forEach { entry ->
-                    Tab(
-                        selected = mode == entry,
-                        onClick = { onModeChange(entry) },
-                        modifier = Modifier.yaxcTvFocus(),
-                        text = { Text(text = textResource(entry.shortTitleRes())) },
-                    )
-                }
-            }
-        }
+        YaxcTabRow(
+            options = AppsRoutingMode.entries.map { entry ->
+                YaxcTabOption(
+                    value = entry,
+                    label = textResource(entry.shortTitleRes()),
+                )
+            },
+            selected = mode,
+            onSelect = onModeChange,
+            compact = !television,
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -449,6 +486,7 @@ private fun AppsRoutingControls(
             ShowSystemAppsToggle(
                 checked = showSystemApps,
                 onCheckedChange = onShowSystemAppsChange,
+                compact = !television,
                 modifier = Modifier.weight(1f).testTag("apps-routing:show-system"),
             )
             VisibleAppsSelection(
@@ -458,6 +496,7 @@ private fun AppsRoutingControls(
                 selectedVisibleCount = selectedVisibleCount,
                 enabled = selectionEnabled,
                 onCheckedChange = onSelectionChange,
+                compact = !television,
             )
         }
     }
@@ -468,26 +507,37 @@ private fun ShowSystemAppsToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val spacing = YaxcTheme.spacing
     Row(
         modifier = modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = if (compact) 36.dp else 48.dp)
             .yaxcTvFocus()
             .clip(MaterialTheme.shapes.medium)
             .toggleable(
                 value = checked,
                 role = Role.Checkbox,
                 onValueChange = onCheckedChange,
-            ),
+            )
+            .padding(horizontal = if (compact) 4.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 0.dp),
     ) {
-        Checkbox(checked = checked, onCheckedChange = null)
+        Checkbox(
+            checked = checked,
+            onCheckedChange = null,
+            modifier = if (compact) Modifier.size(20.dp) else Modifier,
+        )
         Text(
             text = textResource(R.string.appsRoutingShowSystemApps),
-            style = MaterialTheme.typography.bodyMedium,
+            style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = spacing.xs, top = spacing.xs, bottom = spacing.xs),
+            modifier = Modifier.padding(
+                start = if (compact) 0.dp else spacing.xs,
+                top = if (compact) 2.dp else spacing.xs,
+                bottom = if (compact) 2.dp else spacing.xs,
+            ),
         )
     }
 }
@@ -532,18 +582,23 @@ private fun AppsListBlock(
         }
 
         else -> {
+            val television = isYaxcTv()
+            val bottomInset = yaxcNavigationBarBottomPadding()
             LazyColumn(
                 state = listState,
                 modifier = modifier,
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                contentPadding = PaddingValues(bottom = spacing.md + bottomInset),
+                verticalArrangement = Arrangement.spacedBy(if (television) spacing.sm else 0.dp),
             ) {
-                items(
+                itemsIndexed(
                     items = filteredApps,
-                    key = { it.packageName },
-                ) { app ->
+                    key = { _, item -> item.packageName },
+                ) { index, app ->
                     AppRoutingRow(
                         app = app,
                         isSelected = selectedPackages.contains(app.packageName),
+                        isFirst = index == 0,
+                        isLast = index == filteredApps.lastIndex,
                         onClick = { onTogglePackage(app.packageName) },
                     )
                 }
@@ -560,12 +615,6 @@ private fun textResource(id: Int): String {
 @Composable
 private fun textResource(id: Int, arg: Int): String {
     return androidx.compose.ui.res.stringResource(id, arg)
-}
-
-private fun AppsRoutingMode.tabIndex(): Int = when (this) {
-    AppsRoutingMode.Disabled -> 0
-    AppsRoutingMode.Exclude -> 1
-    AppsRoutingMode.Include -> 2
 }
 
 private fun AppsRoutingMode.shortTitleRes(): Int = when (this) {

@@ -18,13 +18,11 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,14 +38,21 @@ import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionLabel
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogConfirmButton
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogDismissButton
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogOption
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcJsonEditor
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSheetSection
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOption
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTonalTextField
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.rememberYaxcDialogExitFocus
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcBottomSheetContainerColor
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogScroll
 import io.github.derundevu.yaxc.presentation.editor.JsonEditorState
@@ -196,23 +201,29 @@ fun ProfileScreen(
     if (detailsOpen) {
         val closeDetails = { detailsOpen = false }
         if (wide) {
-            AlertDialog(
+            YaxcDialog(
                 onDismissRequest = closeDetails,
-                title = { Text(textResource(R.string.profileDetails)) },
-                text = {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(spacing.md),
-                    ) {
-                        ProfileDetailsFields(name, selectedSourceName, onNameChange) { sourcePickerOpen = true }
-                    }
-                },
+                title = textResource(R.string.profileDetails),
                 confirmButton = {
-                    TextButton(onClick = closeDetails) { Text(textResource(R.string.close)) }
+                    YaxcDialogConfirmButton(
+                        text = textResource(R.string.close),
+                        onClick = closeDetails,
+                    )
                 },
-            )
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(spacing.md),
+                ) {
+                    ProfileDetailsFields(name, selectedSourceName, onNameChange) { sourcePickerOpen = true }
+                }
+            }
         } else {
-            ModalBottomSheet(onDismissRequest = closeDetails) {
+            ModalBottomSheet(
+                onDismissRequest = closeDetails,
+                containerColor = yaxcBottomSheetContainerColor(),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
                 Column(
                     modifier = Modifier.fillMaxWidth()
                         .verticalScroll(rememberScrollState())
@@ -224,7 +235,11 @@ fun ProfileScreen(
                         text = textResource(R.string.profileDetails),
                         style = MaterialTheme.typography.titleLarge,
                     )
-                    ProfileDetailsFields(name, selectedSourceName, onNameChange) { sourcePickerOpen = true }
+                    YaxcSheetSection {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                            ProfileDetailsFields(name, selectedSourceName, onNameChange) { sourcePickerOpen = true }
+                        }
+                    }
                 }
             }
         }
@@ -232,64 +247,55 @@ fun ProfileScreen(
 
     if (sourcePickerOpen) {
         val initialSource = availableSources.firstOrNull { it.linkId == selectedSourceId } ?: availableSources.firstOrNull()
-        AlertDialog(
+        YaxcDialog(
             onDismissRequest = { sourcePickerOpen = false },
-            title = {
-                Text(text = textResource(R.string.profileSourceDialogTitle))
-            },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    availableSources.forEach { source ->
-                        YaxcDialogOption(
-                            title = source.name,
-                            selected = source.linkId == selectedSourceId,
-                            initialFocus = source == initialSource,
-                            onClick = {
-                                onSourceChange(source.linkId)
-                                sourcePickerOpen = false
-                            },
-                        )
-                    }
-                }
-            },
-            confirmButton = {},
+            title = textResource(R.string.profileSourceDialogTitle),
             dismissButton = {
-                TextButton(
+                YaxcDialogDismissButton(
+                    text = textResource(R.string.close),
                     onClick = { sourcePickerOpen = false },
                     modifier = Modifier.yaxcDialogAction(initialFocus = initialSource == null),
-                ) {
-                    Text(text = textResource(R.string.close))
-                }
+                )
             },
-        )
+        ) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                availableSources.forEachIndexed { index, source ->
+                    if (index > 0) YaxcDivider()
+                    YaxcDialogOption(
+                        title = source.name,
+                        selected = source.linkId == selectedSourceId,
+                        initialFocus = source == initialSource,
+                        onClick = {
+                            onSourceChange(source.linkId)
+                            sourcePickerOpen = false
+                        },
+                    )
+                }
+            }
+        }
     }
 
     if (helpOpen) {
         val closeFocus = rememberYaxcDialogExitFocus()
-        AlertDialog(
+        YaxcDialog(
             onDismissRequest = { helpOpen = false },
-            title = {
-                Text(text = textResource(R.string.profileHelpTitle))
-            },
-            text = {
-                val scroll = rememberScrollState()
-                Text(
-                    text = textResource(R.string.profileHelpBody),
-                    modifier = Modifier.yaxcDialogScroll(scroll, closeFocus).verticalScroll(scroll),
-                )
-            },
+            title = textResource(R.string.profileHelpTitle),
             confirmButton = {
-                TextButton(
+                YaxcDialogConfirmButton(
+                    text = textResource(R.string.close),
                     onClick = { helpOpen = false },
                     modifier = Modifier.yaxcDialogAction(initialFocus = true, focusRequester = closeFocus),
-                ) {
-                    Text(text = textResource(R.string.close))
-                }
+                )
             },
-        )
+        ) {
+            val scroll = rememberScrollState()
+            Text(
+                text = textResource(R.string.profileHelpBody),
+                modifier = Modifier.yaxcDialogScroll(scroll, closeFocus).verticalScroll(scroll),
+            )
+        }
     }
 }
 
@@ -300,7 +306,7 @@ private fun ProfileDetailsFields(
     onNameChange: (String) -> Unit,
     onOpenSourcePicker: () -> Unit,
 ) {
-    OutlinedTextField(
+    YaxcTonalTextField(
         value = name,
         onValueChange = onNameChange,
         modifier = Modifier.fillMaxWidth(),
@@ -320,7 +326,7 @@ private fun SourceField(
     value: String,
     onClick: () -> Unit,
 ) {
-    OutlinedTextField(
+    YaxcTonalTextField(
         value = value,
         onValueChange = {},
         modifier = Modifier

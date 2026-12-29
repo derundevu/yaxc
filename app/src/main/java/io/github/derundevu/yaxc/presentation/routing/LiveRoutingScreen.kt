@@ -10,6 +10,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -29,7 +30,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -54,7 +54,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -104,13 +103,21 @@ import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKind
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionLabel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogOption
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogShape
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSearchField
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTonalTextField
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcNavigationBarBottomPadding
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogContainerColor
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogInitialFocus
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvStandaloneFrame
+import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftStroke
 import io.github.derundevu.yaxc.viewmodel.LiveRoutingAppOption
 import io.github.derundevu.yaxc.viewmodel.LiveRoutingProfileOption
 import io.github.derundevu.yaxc.viewmodel.LiveRoutingViewModel
@@ -195,8 +202,13 @@ fun LiveRoutingScreen(
     ) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.testTag("live-routing:content").fillMaxSize().navigationBarsPadding().imePadding(),
-            contentPadding = PaddingValues(start = spacing.md, end = spacing.md, top = spacing.md, bottom = spacing.xl),
+            modifier = Modifier.testTag("live-routing:content").fillMaxSize().imePadding(),
+            contentPadding = PaddingValues(
+                start = spacing.md,
+                end = spacing.md,
+                top = spacing.md,
+                bottom = spacing.xl + yaxcNavigationBarBottomPadding(),
+            ),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
             if (draft.rootMode) item(key = "root-warning") {
@@ -552,7 +564,7 @@ private fun GroupCard(
         )
         RuntimeSummary(group, profiles, saved, running, runtime, matched, compact = !expanded || dragging)
         EditorExpansion(expanded, suppressed = dragging, restoreImmediately = reorderActive) {
-            OutlinedTextField(
+            YaxcTonalTextField(
                 value = name,
                 onValueChange = { name = it; onChange(group.copy(name = it.text)) },
                 label = { Text(stringResource(R.string.liveRoutingGroupName)) },
@@ -851,7 +863,7 @@ private fun RuleCard(
                     onMove,
                 )
             }
-            OutlinedTextField(
+            YaxcTonalTextField(
                 value = name,
                 onValueChange = { name = it; onChange(rule.copy(name = it.text)) },
                 label = { Text(stringResource(R.string.routingRuleName)) },
@@ -869,7 +881,7 @@ private fun RuleCard(
             if (rule.packages.isNotEmpty()) TextButton(onClick = onClearApps, enabled = enabled) {
                 Text(stringResource(R.string.liveRoutingClearApps))
             }
-            OutlinedTextField(
+            YaxcTonalTextField(
                 value = domainValue,
                 onValueChange = { domainValue = it; onDomains(it.text) },
                 label = { Text(stringResource(R.string.routingRuleDomains)) },
@@ -1350,16 +1362,14 @@ private fun PickerCheckboxRow(
 
 @Composable
 private fun PickerRadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().yaxcTvFocus().clip(MaterialTheme.shapes.medium).selectable(
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        YaxcDialogOption(
+            title = label,
             selected = selected,
-            role = Role.RadioButton,
             onClick = onClick,
-        ).padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Text(label, Modifier.padding(start = 8.dp))
+            initialFocus = false,
+        )
+        YaxcDivider(modifier = Modifier.padding(horizontal = 12.dp))
     }
 }
 
@@ -1393,9 +1403,12 @@ private fun PickerDialog(
             }
             Surface(
                 modifier = frame,
-                shape = if (bounded) MaterialTheme.shapes.extraLarge else RectangleShape,
-                color = MaterialTheme.colorScheme.surface,
+                shape = if (bounded) YaxcDialogShape else RectangleShape,
+                color = if (bounded) yaxcDialogContainerColor() else MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.onSurface,
+                tonalElevation = 0.dp,
+                shadowElevation = if (bounded) 18.dp else 0.dp,
+                border = if (bounded) BorderStroke(0.5.dp, yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.85f)) else null,
             ) {
                 Column(if (television) Modifier.yaxcTvStandaloneFrame() else Modifier) {
                     YaxcTopAppBar(
@@ -1419,12 +1432,11 @@ private fun PickerDialog(
 
 @Composable
 private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    OutlinedTextField(
+    YaxcSearchField(
         value = value,
         onValueChange = onChange,
-        label = { Text(stringResource(R.string.search)) },
-        singleLine = true,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        placeholder = stringResource(R.string.search),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
     )
 }
 

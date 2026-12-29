@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -36,9 +35,11 @@ import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.database.Link
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionBubble
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcNavigationBarBottomPadding
+import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import java.net.URI
 import java.time.Instant
 import java.time.ZoneId
@@ -83,14 +84,13 @@ fun LinksScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .navigationBarsPadding()
                 .testTag("links:list"),
             horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(
                 start = spacing.md,
                 end = spacing.md,
                 top = spacing.sm,
-                bottom = spacing.xl,
+                bottom = spacing.xl + yaxcNavigationBarBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
@@ -126,10 +126,8 @@ fun LinksScreen(
 
 @Composable
 private fun EmptyLinksCard(modifier: Modifier = Modifier) {
-    YaxcGlassPanel(
-        shape = MaterialTheme.shapes.large,
+    YaxcCard(
         contentPadding = YaxcTheme.paddings.section,
-        shadowElevation = 8.dp,
         modifier = modifier.testTag("links:empty"),
     ) {
         Row(
@@ -183,17 +181,11 @@ private fun LinkRow(
     }
     val subtitle = buildLinkSubtitle(link)
 
-    YaxcGlassPanel(
+    val television = isYaxcTv()
+
+    YaxcCard(
         modifier = modifier.testTag("links:item:${link.id}"),
-        shape = MaterialTheme.shapes.large,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-        accentColor = if (link.isActive) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            YaxcTheme.extendedColors.textMuted
-        },
-        accentAlpha = if (link.isActive) 0.10f else 0.03f,
-        shadowElevation = 8.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         onClick = onEdit,
     ) {
         Row(
@@ -231,25 +223,50 @@ private fun LinkRow(
             }
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (television) 6.dp else 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                YaxcActionBubble(
-                    icon = Icons.Outlined.Edit,
-                    onClick = onEdit,
-                    containerSize = 36.dp,
-                    iconSize = 18.dp,
-                    contentDescription = stringResource(R.string.editIcon),
-                    modifier = Modifier.testTag("links:edit:${link.id}"),
-                )
-                YaxcActionBubble(
-                    icon = Icons.Outlined.DeleteOutline,
-                    onClick = onDelete,
-                    containerSize = 36.dp,
-                    iconSize = 18.dp,
-                    contentDescription = stringResource(R.string.deleteIcon),
-                    modifier = Modifier.testTag("links:delete:${link.id}"),
-                )
+                if (television) {
+                    YaxcActionBubble(
+                        icon = Icons.Outlined.Edit,
+                        onClick = onEdit,
+                        containerSize = 36.dp,
+                        iconSize = 18.dp,
+                        contentDescription = stringResource(R.string.editIcon),
+                        modifier = Modifier.testTag("links:edit:${link.id}"),
+                    )
+                    YaxcActionBubble(
+                        icon = Icons.Outlined.DeleteOutline,
+                        onClick = onDelete,
+                        containerSize = 36.dp,
+                        iconSize = 18.dp,
+                        contentDescription = stringResource(R.string.deleteIcon),
+                        modifier = Modifier.testTag("links:delete:${link.id}"),
+                    )
+                } else {
+                    IconButton(
+                        onClick = onEdit,
+                        modifier = Modifier.size(36.dp).testTag("links:edit:${link.id}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = stringResource(R.string.editIcon),
+                            tint = YaxcTheme.extendedColors.textMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.size(36.dp).testTag("links:delete:${link.id}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = stringResource(R.string.deleteIcon),
+                            tint = YaxcTheme.extendedColors.danger,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             }
         }
     }

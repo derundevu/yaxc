@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -32,15 +32,12 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,12 +67,18 @@ import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcActionBubble
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcAdaptivePanes
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogConfirmButton
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogDismissButton
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogOption
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSettingsRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSwitchRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOption
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTonalTextField
+import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcNavigationBarBottomPadding
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import java.util.UUID
 import kotlinx.coroutines.flow.first
@@ -118,8 +121,11 @@ internal fun ProfileVisualEditor(
     val outbound = visualConfig.activeOutbound
     val outboundId = outbound.id
     val focusManager = LocalFocusManager.current
-    val contentPadding = PaddingValues(top = if (wide) 0.dp else spacing.sm, bottom = spacing.xl)
-    val editorInsets = Modifier.imePadding().navigationBarsPadding()
+    val contentPadding = PaddingValues(
+        top = if (wide) 0.dp else spacing.sm,
+        bottom = spacing.xl + yaxcNavigationBarBottomPadding(),
+    )
+    val editorInsets = Modifier.imePadding()
         .padding(horizontal = if (wide) 0.dp else spacing.md)
     val detailModifier = Modifier.testTag("profile-editor:visual-content").fillMaxWidth()
     var activePicker by rememberSaveable(outboundId) { mutableStateOf<ActivePicker?>(null) }
@@ -638,26 +644,54 @@ private fun VisualProfileMetadata(
 
 @Composable
 private fun VisualOutboundHeader(onAdd: () -> Unit, onDelete: (() -> Unit)?) {
+    val television = isYaxcTv()
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         SectionLabel(stringResource(R.string.profileVisualSectionOutbound))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            YaxcActionBubble(
-                icon = Icons.Outlined.Add,
-                onClick = onAdd,
-                contentDescription = stringResource(R.string.profileVisualAddOutbound),
-                modifier = Modifier.testTag("profile-visual:add-outbound"),
-            )
-            if (onDelete != null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (television) {
                 YaxcActionBubble(
-                    icon = Icons.Outlined.DeleteOutline,
-                    onClick = onDelete,
-                    contentDescription = stringResource(R.string.profileVisualDeleteOutbound),
-                    modifier = Modifier.testTag("profile-visual:delete-outbound"),
+                    icon = Icons.Outlined.Add,
+                    onClick = onAdd,
+                    contentDescription = stringResource(R.string.profileVisualAddOutbound),
+                    modifier = Modifier.testTag("profile-visual:add-outbound"),
                 )
+                if (onDelete != null) {
+                    YaxcActionBubble(
+                        icon = Icons.Outlined.DeleteOutline,
+                        onClick = onDelete,
+                        contentDescription = stringResource(R.string.profileVisualDeleteOutbound),
+                        modifier = Modifier.testTag("profile-visual:delete-outbound"),
+                    )
+                }
+            } else {
+                IconButton(
+                    onClick = onAdd,
+                    modifier = Modifier.size(36.dp).testTag("profile-visual:add-outbound"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = stringResource(R.string.profileVisualAddOutbound),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                if (onDelete != null) {
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.size(36.dp).testTag("profile-visual:delete-outbound"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = stringResource(R.string.profileVisualDeleteOutbound),
+                            tint = YaxcTheme.extendedColors.danger,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                }
             }
         }
     }
@@ -1265,59 +1299,60 @@ private fun ProfileOptionPickerDialog(
     val initialOption = options.firstOrNull { it.value == selectedValue }
         ?: options.firstOrNull().takeUnless { allowCustom }
 
-    AlertDialog(
+    YaxcDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = title) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                options.forEach { option ->
-                    YaxcDialogOption(
-                        title = option.label,
-                        selected = !customExpanded && option.value == selectedValue,
-                        initialFocus = option == initialOption,
-                        onClick = { onSelect(option.value) },
-                    )
-                }
-                if (allowCustom) {
-                    YaxcDialogOption(
-                        title = stringResource(R.string.profileVisualOptionCustom),
-                        selected = customExpanded,
-                        initialFocus = !isKnown,
-                        onClick = { customExpanded = true },
-                    )
-                    if (customExpanded) {
-                        OutlinedTextField(
-                            value = customValue,
-                            onValueChange = { customValue = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(text = stringResource(R.string.profileVisualCustomValueLabel)) },
-                            singleLine = true,
-                        )
-                    }
-                }
+        title = title,
+        confirmButton = if (customExpanded) {
+            {
+                YaxcDialogConfirmButton(
+                    text = stringResource(R.string.profileVisualApplyCustom),
+                    onClick = { onSelect(customValue) },
+                    modifier = Modifier.yaxcDialogAction(),
+                )
             }
-        },
-        confirmButton = {
-            if (customExpanded) {
-                TextButton(onClick = { onSelect(customValue) }, modifier = Modifier.yaxcDialogAction()) {
-                    Text(text = stringResource(R.string.profileVisualApplyCustom))
-                }
-            }
-        },
+        } else null,
         dismissButton = {
-            TextButton(
+            YaxcDialogDismissButton(
+                text = stringResource(R.string.close),
                 onClick = onDismiss,
                 modifier = Modifier.yaxcDialogAction(initialFocus = options.isEmpty() && !allowCustom),
-            ) {
-                Text(text = stringResource(R.string.close))
-            }
+            )
         },
-    )
+    ) {
+        Column(
+            modifier = Modifier
+                .heightIn(max = 420.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            options.forEachIndexed { index, option ->
+                if (index > 0) YaxcDivider()
+                YaxcDialogOption(
+                    title = option.label,
+                    selected = !customExpanded && option.value == selectedValue,
+                    initialFocus = option == initialOption,
+                    onClick = { onSelect(option.value) },
+                )
+            }
+            if (allowCustom) {
+                if (options.isNotEmpty()) YaxcDivider()
+                YaxcDialogOption(
+                    title = stringResource(R.string.profileVisualOptionCustom),
+                    selected = customExpanded,
+                    initialFocus = !isKnown,
+                    onClick = { customExpanded = true },
+                )
+                if (customExpanded) {
+                    YaxcTonalTextField(
+                        value = customValue,
+                        onValueChange = { customValue = it },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        label = { Text(text = stringResource(R.string.profileVisualCustomValueLabel)) },
+                        singleLine = true,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1403,7 +1438,7 @@ private fun VisualTextField(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(YaxcTheme.spacing.xs),
     ) {
-        OutlinedTextField(
+        YaxcTonalTextField(
             value = value,
             onValueChange = onValueChange,
             enabled = enabled,
@@ -1440,7 +1475,7 @@ private fun VisualPasswordField(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        OutlinedTextField(
+        YaxcTonalTextField(
             value = value,
             onValueChange = onValueChange,
             enabled = enabled,

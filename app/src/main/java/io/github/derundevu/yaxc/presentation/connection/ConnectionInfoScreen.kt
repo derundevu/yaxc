@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -42,9 +41,11 @@ import io.github.derundevu.yaxc.helper.HttpHelper
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSettingsRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcNavigationBarBottomPadding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -381,7 +382,6 @@ internal fun ConnectionInfoScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState()),
             contentAlignment = Alignment.TopCenter,
         ) {
@@ -391,7 +391,7 @@ internal fun ConnectionInfoScreen(
                     .fillMaxWidth()
                     .testTag("connection-info:list")
                     .padding(horizontal = spacing.md)
-                    .padding(top = spacing.md, bottom = spacing.xl),
+                    .padding(top = spacing.md, bottom = spacing.xl + yaxcNavigationBarBottomPadding()),
                 verticalArrangement = Arrangement.spacedBy(spacing.lg),
             ) {
                 Text(
@@ -403,6 +403,7 @@ internal fun ConnectionInfoScreen(
                 ConnectionInfoSection(
                     title = textResource(R.string.connectionInfoOverviewSection),
                     items = overviewItems,
+                    hero = true,
                     modifier = Modifier.testTag("connection-info:overview"),
                 )
 
@@ -474,9 +475,23 @@ private fun ConnectionInfoSection(
     title: String,
     items: List<ConnectionInfoItem>,
     modifier: Modifier = Modifier,
+    hero: Boolean = false,
 ) {
     val spacing = YaxcTheme.spacing
-    val rowPadding = PaddingValues(horizontal = 12.dp, vertical = spacing.xs)
+    val rowPadding = PaddingValues(horizontal = 14.dp, vertical = spacing.xs)
+    val rows: @Composable () -> Unit = {
+        items.forEachIndexed { index, item ->
+            if (index > 0) {
+                YaxcDivider(modifier = Modifier.padding(horizontal = 14.dp))
+            }
+            YaxcSettingsRow(
+                title = item.label,
+                modifier = item.modifier,
+                contentPadding = rowPadding,
+                trailing = { ConnectionInfoValue(item) },
+            )
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
         Text(
             text = title,
@@ -484,17 +499,17 @@ private fun ConnectionInfoSection(
             color = YaxcTheme.extendedColors.textMuted,
             modifier = Modifier.padding(horizontal = spacing.xs),
         )
-        YaxcCard(modifier = modifier, contentPadding = YaxcTheme.paddings.none) {
-            items.forEachIndexed { index, item ->
-                if (index > 0) {
-                    YaxcDivider()
-                }
-                YaxcSettingsRow(
-                    title = item.label,
-                    modifier = item.modifier,
-                    contentPadding = rowPadding,
-                    trailing = { ConnectionInfoValue(item) },
-                )
+        if (hero) {
+            YaxcGlassPanel(
+                modifier = modifier,
+                contentPadding = PaddingValues(vertical = 4.dp),
+                shadowElevation = 10.dp,
+            ) {
+                rows()
+            }
+        } else {
+            YaxcCard(modifier = modifier, contentPadding = PaddingValues(vertical = 4.dp)) {
+                rows()
             }
         }
     }
@@ -514,7 +529,7 @@ private fun ConnectionInfoValue(item: ConnectionInfoItem) {
         SelectionContainer(modifier = Modifier.weight(1f, fill = false)) {
             Text(
                 text = item.value,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 color = item.valueColor ?: MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.End,
             )

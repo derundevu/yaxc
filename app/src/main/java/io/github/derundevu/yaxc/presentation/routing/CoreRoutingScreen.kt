@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -40,8 +41,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Done
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Public
@@ -52,9 +56,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -106,6 +110,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessage
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSwitchRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOption
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTonalTextField
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvMaterialControl
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
@@ -213,6 +218,7 @@ fun CoreRoutingScreen(
                         if (!embedded) {
                             YaxcLiquidDropdownMenuItem(
                                 text = textResource(R.string.save),
+                                leadingIcon = Icons.Outlined.Done,
                                 onClick = {
                                     actionsExpanded = false
                                     onSave()
@@ -221,6 +227,7 @@ fun CoreRoutingScreen(
                         }
                         YaxcLiquidDropdownMenuItem(
                             text = textResource(R.string.coreImportTitle),
+                            leadingIcon = Icons.Outlined.Download,
                             onClick = {
                                 actionsExpanded = false
                                 onImportFromProfile()
@@ -228,6 +235,7 @@ fun CoreRoutingScreen(
                         )
                         YaxcLiquidDropdownMenuItem(
                             text = textResource(R.string.routingImportFromClipboard),
+                            leadingIcon = Icons.Outlined.ContentPaste,
                             onClick = {
                                 actionsExpanded = false
                                 onImportFromClipboard()
@@ -235,6 +243,7 @@ fun CoreRoutingScreen(
                         )
                         YaxcLiquidDropdownMenuItem(
                             text = textResource(R.string.routingExportJson),
+                            leadingIcon = Icons.Outlined.ContentCopy,
                             onClick = {
                                 actionsExpanded = false
                                 onExportJson()
@@ -854,17 +863,37 @@ private fun CoreRoutingRuleCard(
                     Switch(checked = rule.enabled, onCheckedChange = onToggleEnabled)
                 }
                 if (!television) {
-                    YaxcActionBubble(
-                        icon = Icons.Outlined.UnfoldMore,
+                    IconButton(
                         onClick = onToggleExpanded,
-                        modifier = Modifier.graphicsLayer { rotationZ = expandRotation },
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.UnfoldMore,
+                            contentDescription = null,
+                            tint = YaxcTheme.extendedColors.textMuted,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .graphicsLayer { rotationZ = expandRotation },
+                        )
+                    }
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = textResource(R.string.liveRoutingDeleteRule),
+                            tint = YaxcTheme.extendedColors.danger,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                } else {
+                    YaxcActionBubble(
+                        icon = Icons.Outlined.DeleteOutline,
+                        onClick = onDelete,
+                        contentDescription = textResource(R.string.liveRoutingDeleteRule),
                     )
                 }
-                YaxcActionBubble(
-                    icon = Icons.Outlined.DeleteOutline,
-                    onClick = onDelete,
-                    contentDescription = textResource(R.string.liveRoutingDeleteRule),
-                )
             }
 
             if (!dragging) AnimatedVisibility(
@@ -881,7 +910,7 @@ private fun CoreRoutingRuleCard(
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    OutlinedTextField(
+                    YaxcTonalTextField(
                         value = rule.name,
                         onValueChange = { onRuleChange(rule.copy(name = it)) },
                         modifier = Modifier.fillMaxWidth(),
@@ -895,7 +924,7 @@ private fun CoreRoutingRuleCard(
                         style = MaterialTheme.typography.labelLarge,
                         color = YaxcTheme.extendedColors.textMuted,
                     )
-                    OutlinedTextField(
+                    YaxcTonalTextField(
                         value = rule.domainsText,
                         onValueChange = { onRuleChange(rule.copy(domainsText = it)) },
                         modifier = Modifier.fillMaxWidth(),
@@ -910,7 +939,7 @@ private fun CoreRoutingRuleCard(
                         style = MaterialTheme.typography.labelLarge,
                         color = YaxcTheme.extendedColors.textMuted,
                     )
-                    OutlinedTextField(
+                    YaxcTonalTextField(
                         value = rule.ipsText,
                         onValueChange = { onRuleChange(rule.copy(ipsText = it)) },
                         modifier = Modifier.fillMaxWidth(),
@@ -920,7 +949,7 @@ private fun CoreRoutingRuleCard(
                     )
                     FieldHint(text = textResource(R.string.routingRuleIpHint))
 
-                    OutlinedTextField(
+                    YaxcTonalTextField(
                         value = rule.portsText,
                         onValueChange = { onRuleChange(rule.copy(portsText = it)) },
                         modifier = Modifier.fillMaxWidth(),
@@ -930,7 +959,7 @@ private fun CoreRoutingRuleCard(
                     )
                     FieldHint(text = textResource(R.string.routingRulePortsHint))
 
-                    OutlinedTextField(
+                    YaxcTonalTextField(
                         value = rule.sourcePortsText,
                         onValueChange = { onRuleChange(rule.copy(sourcePortsText = it)) },
                         modifier = Modifier.fillMaxWidth(),
@@ -940,7 +969,7 @@ private fun CoreRoutingRuleCard(
                     )
                     FieldHint(text = textResource(R.string.routingRuleSourcePortsHint))
 
-                    OutlinedTextField(
+                    YaxcTonalTextField(
                         value = rule.protocolsText,
                         onValueChange = { onRuleChange(rule.copy(protocolsText = it)) },
                         modifier = Modifier.fillMaxWidth(),

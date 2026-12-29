@@ -248,11 +248,10 @@ internal fun DeviceTransferScreen(
                                 }
                                 is DeviceTransferState.Select -> {
                                     item {
-                                        YaxcGlassPanel(
-                                            shadowElevation = 8.dp,
-                                            contentPadding = PaddingValues(20.dp),
+                                        YaxcCard(
+                                            contentPadding = PaddingValues(18.dp),
                                         ) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 TransferHeading(R.string.deviceTransferSelectionTitle)
                                                 TransferDescription(R.string.deviceTransferSelectionHelp)
                                             }
@@ -282,14 +281,11 @@ internal fun DeviceTransferScreen(
                                 }
                                 is DeviceTransferState.Failed -> {
                                     item {
-                                        YaxcGlassPanel(
-                                            shadowElevation = 10.dp,
-                                            contentPadding = PaddingValues(24.dp),
-                                            accentColor = MaterialTheme.colorScheme.error,
-                                            accentAlpha = 0.14f,
-                                            borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.42f),
+                                        YaxcCard(
+                                            contentPadding = PaddingValues(20.dp),
+                                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.40f)),
                                         ) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -522,13 +518,9 @@ private fun TransferProgress(@StringRes text: Int) {
 
 @Composable
 private fun TransferReceipt(sent: Boolean, summary: TransferSummary) {
-    YaxcGlassPanel(
-        shape = MaterialTheme.shapes.large,
-        contentPadding = PaddingValues(24.dp),
-        shadowElevation = 10.dp,
-        accentColor = YaxcTheme.extendedColors.success,
-        accentAlpha = 0.14f,
-        borderColor = YaxcTheme.extendedColors.success.copy(alpha = 0.40f),
+    YaxcCard(
+        contentPadding = PaddingValues(20.dp),
+        border = BorderStroke(0.5.dp, YaxcTheme.extendedColors.success.copy(alpha = 0.40f)),
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(

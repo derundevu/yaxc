@@ -1,6 +1,5 @@
 package io.github.derundevu.yaxc.presentation.logs
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,11 +34,9 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,9 +69,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenu
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSearchField
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
+import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
 import kotlinx.coroutines.launch
 
 private data class LogsFilterKey(
@@ -249,20 +249,12 @@ fun LogsScreen(
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             val searchField: @Composable (Modifier) -> Unit = { searchModifier ->
-                OutlinedTextField(
+                YaxcSearchField(
                     value = queryDraft,
                     onValueChange = updateQuery,
+                    placeholder = stringResource(R.string.logsSearch),
+                    clearContentDescription = stringResource(R.string.logsClearSearch),
                     modifier = searchModifier.testTag("logs_search"),
-                    label = { Text(stringResource(R.string.logsSearch)) },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (queryDraft.isNotEmpty()) {
-                            IconButton(onClick = { updateQuery("") }) {
-                                Icon(Icons.Outlined.Close, stringResource(R.string.logsClearSearch))
-                            }
-                        }
-                    },
-                    singleLine = true,
                 )
             }
             val filterControls: @Composable () -> Unit = {
@@ -346,7 +338,7 @@ fun LogsScreen(
                     Text(
                         text = stringResource(R.string.logsCounts, state.entries.size, state.totalCount),
                         modifier = Modifier.testTag("logs_counts"),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         color = YaxcTheme.extendedColors.textMuted,
                     )
                     if (state.paused) {
@@ -378,15 +370,19 @@ fun LogsScreen(
                     }
                 }
             }
+            val logsSurfaceColor = if (yaxcIsLightTheme()) {
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)
+            }
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(bottom = spacing.sm)
-                    .border(1.dp, YaxcTheme.extendedColors.cardBorder, MaterialTheme.shapes.medium),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    .padding(bottom = spacing.sm),
+                color = logsSurfaceColor,
                 contentColor = MaterialTheme.colorScheme.onSurface,
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.extraLarge,
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp,
             ) {
@@ -533,7 +529,7 @@ private fun LogEntryRow(entry: LogEntry, onCopy: () -> Unit) {
                 color = color,
             )
         }
-        HorizontalDivider(color = YaxcTheme.extendedColors.cardBorder)
+        YaxcDivider()
     }
 }
 
