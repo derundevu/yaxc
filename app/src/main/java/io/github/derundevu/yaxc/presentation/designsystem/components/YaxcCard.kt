@@ -15,11 +15,12 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
+import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
 
 @Composable
 fun YaxcCard(
     modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.large,
+    shape: Shape = MaterialTheme.shapes.extraLarge,
     contentPadding: PaddingValues? = null,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
@@ -28,8 +29,12 @@ fun YaxcCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val resolvedContentPadding = contentPadding ?: YaxcTheme.paddings.card
-    val cardColor = containerColor.takeOrElse { MaterialTheme.colorScheme.surface.copy(alpha = 0.92f) }
-    val cardBorder = border ?: BorderStroke(1.dp, YaxcTheme.extendedColors.cardBorder)
+    val defaultCardColor = if (yaxcIsLightTheme()) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)
+    }
+    val cardColor = containerColor.takeOrElse { defaultCardColor }
     val body: @Composable () -> Unit = {
         Column(
             modifier = Modifier
@@ -49,7 +54,7 @@ fun YaxcCard(
             contentColor = MaterialTheme.colorScheme.onSurface,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
-            border = cardBorder,
+            border = border,
             content = body,
         )
     } else {
@@ -60,7 +65,7 @@ fun YaxcCard(
             contentColor = MaterialTheme.colorScheme.onSurface,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
-            border = cardBorder,
+            border = border,
             content = body,
         )
     }

@@ -61,6 +61,7 @@ import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.helper.ToastHelper
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
+import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftStroke
 import kotlinx.coroutines.flow.collectLatest
 
 enum class FeedbackKind { Info, Success, Warning, Error }
@@ -335,9 +336,9 @@ private fun FeedbackPanel(
         shape = YaxcTheme.shapes.extraLarge,
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 12.dp,
+        shadowElevation = 16.dp,
         tonalElevation = 0.dp,
-        border = BorderStroke(1.dp, YaxcTheme.extendedColors.cardBorder),
+        border = BorderStroke(0.5.dp, yaxcSoftStroke(darkAlpha = 0.14f, lightAlpha = 0.8f)),
     ) {
         Box(
             modifier = Modifier.background(

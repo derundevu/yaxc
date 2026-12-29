@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
+import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftFill
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftStroke
 
@@ -40,6 +41,7 @@ fun <T> YaxcTabRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     nested: Boolean = false,
+    compact: Boolean = false,
 ) {
     val selectedIndex = options.indexOfFirst { it.value == selected }.coerceAtLeast(0)
     val television = isYaxcTv()
@@ -47,13 +49,15 @@ fun <T> YaxcTabRow(
     val horizontalTabPadding = if (options.size >= 4) 4.dp else 8.dp
     val containerColor = if (nested) {
         yaxcSoftFill(darkAlpha = 0.06f, lightAlpha = 0.55f)
+    } else if (yaxcIsLightTheme()) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
     } else {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f)
     }
-    val borderColor = if (nested) {
-        yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.72f)
+    val border = if (nested) {
+        BorderStroke(0.5.dp, yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.72f))
     } else {
-        YaxcTheme.extendedColors.cardBorder
+        null
     }
 
     Surface(
@@ -63,7 +67,7 @@ fun <T> YaxcTabRow(
         shape = shape,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
-        border = BorderStroke(1.dp, borderColor),
+        border = border,
     ) {
         val tabs: @Composable () -> Unit = {
             options.forEachIndexed { index, option ->
@@ -93,8 +97,8 @@ fun <T> YaxcTabRow(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .padding(horizontal = horizontalTabPadding, vertical = 6.dp),
+                            .heightIn(min = if (compact) 38.dp else 48.dp)
+                            .padding(horizontal = horizontalTabPadding, vertical = if (compact) 4.dp else 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
