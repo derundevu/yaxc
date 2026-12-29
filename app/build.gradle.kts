@@ -113,6 +113,7 @@ android {
         targetSdk = 36
         versionCode = appVersionCode
         versionName = "1.7.2"
+        manifestPlaceholders["appLabel"] = "@string/appName"
         testInstrumentationRunner = "io.github.derundevu.yaxc.testing.RegressionTestRunner"
     }
 
@@ -185,6 +186,13 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
+        }
+        create("preview") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".preview"
+            matchingFallbacks += listOf("release", "debug")
+            manifestPlaceholders["appLabel"] = "yaxc Preview"
         }
         create("regression") {
             initWith(getByName("debug"))
