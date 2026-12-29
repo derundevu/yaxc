@@ -16,9 +16,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,15 +48,23 @@ fun <T> YaxcTabRow(
 ) {
     val selectedIndex = options.indexOfFirst { it.value == selected }.coerceAtLeast(0)
     val television = isYaxcTv()
+    val isLight = yaxcIsLightTheme()
+    val scheme = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.large
     val horizontalTabPadding = if (options.size >= 4) 4.dp else 8.dp
     val containerColor = if (nested) {
         yaxcSoftFill(darkAlpha = 0.06f, lightAlpha = 0.55f)
-    } else if (yaxcIsLightTheme()) {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+    } else if (isLight) {
+        scheme.surface.copy(alpha = 0.96f)
     } else {
-        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f)
+        scheme.surfaceContainer.copy(alpha = 0.90f)
     }
+    val selectedFill = if (isLight) {
+        scheme.primaryContainer.copy(alpha = 0.72f)
+    } else {
+        scheme.primary.copy(alpha = 0.24f)
+    }
+    val selectedContent = if (isLight) scheme.onPrimaryContainer else scheme.primary
     val border = if (nested) {
         BorderStroke(0.5.dp, yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.72f))
     } else {
@@ -63,7 +74,7 @@ fun <T> YaxcTabRow(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = containerColor,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        contentColor = scheme.onSurface,
         shape = shape,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
@@ -73,25 +84,39 @@ fun <T> YaxcTabRow(
             options.forEachIndexed { index, option ->
                 val isSelected = option.value == selected
                 val tag = option.testTag?.let { Modifier.testTag(it) } ?: Modifier
+                val tabShape = when {
+                    options.size == 1 -> shape
+                    index == 0 -> shape.copy(topEnd = ZeroCornerSize, bottomEnd = ZeroCornerSize)
+                    index == options.lastIndex -> shape.copy(topStart = ZeroCornerSize, bottomStart = ZeroCornerSize)
+                    else -> RectangleShape
+                }
+                val selectedHighlight = if (isSelected) {
+                    Modifier
+                        .background(selectedFill, tabShape)
+                        .drawBehind {
+                            val strokePx = 2.dp.toPx()
+                            val y = size.height - strokePx / 2f
+                            drawLine(
+                                color = scheme.primary,
+                                start = Offset(0f, y),
+                                end = Offset(size.width, y),
+                                strokeWidth = strokePx,
+                            )
+                        }
+                } else {
+                    Modifier
+                }
                 val tabModifier = if (television) {
-                    val tabShape = when {
-                        options.size == 1 -> shape
-                        index == 0 -> shape.copy(topEnd = ZeroCornerSize, bottomEnd = ZeroCornerSize)
-                        index == options.lastIndex -> shape.copy(topStart = ZeroCornerSize, bottomStart = ZeroCornerSize)
-                        else -> RectangleShape
-                    }
-                    tag.yaxcTvFocus(tabShape).then(
-                        if (isSelected) Modifier.background(MaterialTheme.colorScheme.primaryContainer, tabShape)
-                        else Modifier,
-                    )
-                } else tag
+                    tag.then(selectedHighlight).yaxcTvFocus(tabShape)
+                } else {
+                    tag.then(selectedHighlight)
+                }
                 Tab(
                     selected = isSelected,
                     onClick = { onSelect(option.value) },
                     enabled = enabled,
                     modifier = tabModifier,
-                    selectedContentColor = if (television) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.primary,
+                    selectedContentColor = selectedContent,
                     unselectedContentColor = YaxcTheme.extendedColors.textMuted,
                 ) {
                     Box(
@@ -103,7 +128,9 @@ fun <T> YaxcTabRow(
                     ) {
                         Text(
                             text = option.label,
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
                             textAlign = TextAlign.Center,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -112,23 +139,14 @@ fun <T> YaxcTabRow(
                 }
             }
         }
-        // On TV, use fill for the selected tab and reserve the outline for remote focus.
-        if (television) {
-            TabRow(
-                selectedTabIndex = selectedIndex,
-                modifier = Modifier.clip(shape),
-                containerColor = Color.Transparent,
-                indicator = {},
-                divider = {},
-                tabs = tabs,
-            )
-        } else {
-            TabRow(
-                selectedTabIndex = selectedIndex,
-                modifier = Modifier.clip(shape),
-                containerColor = Color.Transparent,
-                tabs = tabs,
-            )
-        }
+        // Selected fill and bottom bar render directly per tab so TV focus outlines remain distinct.
+        TabRow(
+            selectedTabIndex = selectedIndex,
+            modifier = Modifier.clip(shape),
+            containerColor = Color.Transparent,
+            indicator = {},
+            divider = {},
+            tabs = tabs,
+        )
     }
 }

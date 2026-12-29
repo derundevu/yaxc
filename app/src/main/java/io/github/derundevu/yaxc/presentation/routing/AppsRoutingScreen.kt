@@ -56,20 +56,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -410,59 +400,12 @@ private fun AppsRoutingControls(
 ) {
     val spacing = YaxcTheme.spacing
     val television = isYaxcTv()
-    val keyboard = LocalSoftwareKeyboardController.current
-    var searchEditing by rememberSaveable { mutableStateOf(!television) }
-    val searchFocus = remember { FocusRequester() }
-    LaunchedEffect(searchEditing) {
-        if (television && searchEditing) {
-            searchFocus.requestFocus()
-            keyboard?.show()
-        }
-    }
-    // TV opens the search field only on Select, so focus alone never raises the keyboard.
-    val searchActivation = if (television) {
-        Modifier
-            .onFocusChanged { if (!it.isFocused) searchEditing = false }
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when {
-                    !searchEditing && (event.key == Key.Enter || event.key == Key.DirectionCenter) -> {
-                        searchEditing = true
-                        true
-                    }
-
-                    searchEditing && event.key == Key.Back -> {
-                        keyboard?.hide()
-                        searchEditing = false
-                        true
-                    }
-
-                    else -> false
-                }
-            }
-    } else Modifier
-    // TextField consumes vertical D-pad keys even with the TV keyboard closed.
-    val fieldNavigation = if (television) {
-        val focusManager = LocalFocusManager.current
-        Modifier.onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            when (event.key) {
-                Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Previous)
-                Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Next)
-                else -> false
-            }
-        }
-    } else Modifier
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         YaxcSearchField(
             value = query,
             onValueChange = onQueryChange,
             placeholder = textResource(R.string.search),
-            modifier = Modifier.fillMaxWidth()
-                .focusRequester(searchFocus)
-                .then(fieldNavigation)
-                .then(searchActivation),
-            readOnly = television && !searchEditing,
+            modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
         )
 

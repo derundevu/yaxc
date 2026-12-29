@@ -208,24 +208,14 @@ class LinkFormFragment : DialogFragment() {
         val context = requireContext()
         val settings = remember { Settings(context.applicationContext) }
         val television = isYaxcTv()
-        // Floating TV keyboards report visibility, but no inset for the area they cover.
+        // Floating TV keyboards report visibility without a bottom inset; reserve bounded clearance
+        // without crushing short TV dialogs to half height.
+        val screenHeight = LocalConfiguration.current.screenHeightDp.dp
         val floatingKeyboardClearance = if (television && WindowInsets.isImeVisible &&
             WindowInsets.ime.getBottom(LocalDensity.current) == 0
         ) {
-            LocalConfiguration.current.screenHeightDp.dp / 2
+            (screenHeight - 360.dp).coerceAtLeast(0.dp).coerceAtMost(200.dp)
         } else 0.dp
-        val fieldNavigation = if (television) {
-            val focus = LocalFocusManager.current
-            Modifier.onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                // TextField consumes the vertical D-pad keys even when its TV keyboard is closed.
-                when (event.key) {
-                    Key.DirectionUp -> focus.moveFocus(FocusDirection.Previous)
-                    Key.DirectionDown -> focus.moveFocus(FocusDirection.Next)
-                    else -> false
-                }
-            }
-        } else Modifier
         val defaultLinkName = textResource(R.string.newSource)
         val subscriptionAddressRequiredText = textResource(R.string.subscriptionAddressRequired)
         val invalidLinkText = textResource(R.string.invalidLink)
@@ -318,7 +308,7 @@ class LinkFormFragment : DialogFragment() {
                     vertical = if (television) YaxcTvVerticalMargin else 12.dp,
                 )
                 .padding(bottom = floatingKeyboardClearance),
-            contentAlignment = Alignment.Center,
+            contentAlignment = if (floatingKeyboardClearance > 0.dp) Alignment.TopCenter else Alignment.Center,
         ) {
             Surface(
                 modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().testTag("source:dialog"),
@@ -406,7 +396,7 @@ class LinkFormFragment : DialogFragment() {
                         value = name,
                         onValueChange = { name = it },
                         enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().testTag("source:name").then(fieldNavigation),
+                        modifier = Modifier.fillMaxWidth().testTag("source:name"),
                         label = { Text(text = textResource(R.string.linkName)) },
                         singleLine = true,
                     )
@@ -421,8 +411,7 @@ class LinkFormFragment : DialogFragment() {
                             enabled = !busy,
                             isError = addressError != null,
                             modifier = Modifier.fillMaxWidth().testTag("source:address")
-                                .bringIntoViewRequester(addressBringIntoView)
-                                .then(fieldNavigation),
+                                .bringIntoViewRequester(addressBringIntoView),
                             label = { Text(text = textResource(R.string.linkAddress)) },
                             supportingText = {
                                 Text(text = addressError ?: textResource(R.string.sourceAddressRemoteLead))
@@ -441,8 +430,7 @@ class LinkFormFragment : DialogFragment() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("source:refresh-interval")
-                                .bringIntoViewRequester(intervalBringIntoView)
-                                .then(fieldNavigation),
+                                .bringIntoViewRequester(intervalBringIntoView),
                             label = { Text(text = refreshIntervalLabel) },
                             supportingText = {
                                 Text(
@@ -462,7 +450,7 @@ class LinkFormFragment : DialogFragment() {
                             value = userAgent,
                             onValueChange = { userAgent = it },
                             enabled = !busy,
-                            modifier = Modifier.fillMaxWidth().testTag("source:user-agent").then(fieldNavigation),
+                            modifier = Modifier.fillMaxWidth().testTag("source:user-agent"),
                             label = { Text(text = textResource(R.string.linkUserAgent)) },
                             supportingText = {
                                 Text(text = textResource(R.string.sourceUserAgentLead))
@@ -473,7 +461,7 @@ class LinkFormFragment : DialogFragment() {
                         YaxcTonalTextField(
                             value = xHwid,
                             onValueChange = { xHwid = it },
-                            modifier = Modifier.fillMaxWidth().testTag("source:x-hwid").then(fieldNavigation),
+                            modifier = Modifier.fillMaxWidth().testTag("source:x-hwid"),
                             enabled = !busy,
                             label = { Text(text = textResource(R.string.linkXHwid)) },
                             supportingText = {
@@ -486,7 +474,7 @@ class LinkFormFragment : DialogFragment() {
                             value = customHeaders,
                             onValueChange = { customHeaders = it },
                             enabled = !busy,
-                            modifier = Modifier.fillMaxWidth().testTag("source:custom-headers").then(fieldNavigation),
+                            modifier = Modifier.fillMaxWidth().testTag("source:custom-headers"),
                             label = { Text(text = textResource(R.string.linkCustomHeaders)) },
                             supportingText = {
                                 Text(text = textResource(R.string.sourceHeadersLead))

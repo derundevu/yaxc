@@ -18,10 +18,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -63,6 +65,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -111,6 +114,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabOpti
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTabRow
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTonalTextField
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
+import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcClickable
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcNavigationBarBottomPadding
@@ -822,62 +826,93 @@ fun SettingsScreen(
     }
 
     val formContent: @Composable (Modifier) -> Unit = { modifier ->
-        SubcomposeLayout(modifier) { constraints ->
-            val sideGap = spacing.lg.roundToPx()
-            val topGap = spacing.sm.roundToPx()
-            val tabWidth = minOf(440.dp.roundToPx(), (constraints.maxWidth - 2 * sideGap).coerceAtLeast(0))
-            val tabs = subcompose("tabs") {
-                YaxcTabRow(
-                    options = SettingsTab.entries.map { tab ->
-                        YaxcTabOption(
-                            value = tab,
-                            label = textResource(tab.titleRes),
-                            testTag = "settings:tab:${tab.name.lowercase()}",
-                        )
-                    },
-                    selected = selectedTab,
-                    onSelect = { selectedTab = it },
-                    modifier = Modifier.shadow(6.dp, MaterialTheme.shapes.large, clip = false),
+        val television = isYaxcTv()
+        val tabBar: @Composable (Modifier) -> Unit = { tabModifier ->
+            YaxcTabRow(
+                options = SettingsTab.entries.map { tab ->
+                    YaxcTabOption(
+                        value = tab,
+                        label = textResource(tab.titleRes),
+                        testTag = "settings:tab:${tab.name.lowercase()}",
+                    )
+                },
+                selected = selectedTab,
+                onSelect = { selectedTab = it },
+                modifier = tabModifier.shadow(6.dp, MaterialTheme.shapes.large, clip = false),
+            )
+        }
+        val tabBody: @Composable () -> Unit = {
+            when (selectedTab) {
+                SettingsTab.Basic -> BasicSettingsTab(
+                    formState = formState,
+                    generatedXHwid = generatedXHwid,
+                    onFormStateChange = onFormStateChange,
+                    onLanguageClick = { showLanguageDialog = true },
+                    onThemeClick = { showThemeDialog = true },
+                    onPingPresetClick = { showPingPresetDialog = true },
+                    onPingTypeClick = { showPingTypeDialog = true },
+                    onSystemVpnSettings = onSystemVpnSettings,
                 )
-            }.single().measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = tabWidth))
-            val formTop = (topGap + tabs.height).toDp() + spacing.sm
-            val form = subcompose("form") {
-                val navBarBottom = yaxcNavigationBarBottomPadding()
+
+                SettingsTab.Advanced -> AdvancedSettingsTab(
+                    formState = formState,
+                    tunRoutes = tunRoutes,
+                    onFormStateChange = onFormStateChange,
+                    onDnsPresetClick = { showDnsPresetDialog = true },
+                    onOpenCoreDns = onOpenCoreDns,
+                    onTunRoutesClick = {
+                        tunRoutesDraft = tunRoutes.joinToString("\n")
+                        showTunRoutesDialog = true
+                    },
+                )
+            }
+        }
+        if (television) {
+            // Keep TV tabs above the scrollable Column so SubcomposeLayout bounds do not block DPAD_DOWN.
+            Column(modifier = modifier) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = spacing.lg, vertical = spacing.sm),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    tabBar(Modifier.widthIn(max = 440.dp))
+                }
                 Column(
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(top = formTop, bottom = spacing.xl + navBarBottom),
+                        .padding(top = spacing.xs, bottom = spacing.xl),
                     verticalArrangement = Arrangement.spacedBy(spacing.md),
                 ) {
-                    when (selectedTab) {
-                        SettingsTab.Basic -> BasicSettingsTab(
-                            formState = formState,
-                            generatedXHwid = generatedXHwid,
-                            onFormStateChange = onFormStateChange,
-                            onLanguageClick = { showLanguageDialog = true },
-                            onThemeClick = { showThemeDialog = true },
-                            onPingPresetClick = { showPingPresetDialog = true },
-                            onPingTypeClick = { showPingTypeDialog = true },
-                            onSystemVpnSettings = onSystemVpnSettings,
-                        )
-
-                        SettingsTab.Advanced -> AdvancedSettingsTab(
-                            formState = formState,
-                            tunRoutes = tunRoutes,
-                            onFormStateChange = onFormStateChange,
-                            onDnsPresetClick = { showDnsPresetDialog = true },
-                            onOpenCoreDns = onOpenCoreDns,
-                            onTunRoutesClick = {
-                                tunRoutesDraft = tunRoutes.joinToString("\n")
-                                showTunRoutesDialog = true
-                            },
-                        )
-                    }
+                    tabBody()
                 }
-            }.single().measure(constraints)
-            layout(form.width, form.height) {
-                form.placeRelative(0, 0)
-                tabs.placeRelative((form.width - tabs.width) / 2, topGap)
+            }
+        } else {
+            SubcomposeLayout(modifier) { constraints ->
+                val sideGap = spacing.lg.roundToPx()
+                val topGap = spacing.sm.roundToPx()
+                val tabWidth = minOf(440.dp.roundToPx(), (constraints.maxWidth - 2 * sideGap).coerceAtLeast(0))
+                val tabs = subcompose("tabs") {
+                    tabBar(Modifier)
+                }.single().measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = tabWidth))
+                val formTop = (topGap + tabs.height).toDp() + spacing.sm
+                val form = subcompose("form") {
+                    val navBarBottom = yaxcNavigationBarBottomPadding()
+                    Column(
+                        modifier = Modifier.fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = formTop, bottom = spacing.xl + navBarBottom),
+                        verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    ) {
+                        tabBody()
+                    }
+                }.single().measure(constraints)
+                layout(form.width, form.height) {
+                    form.placeRelative(0, 0)
+                    tabs.placeRelative((form.width - tabs.width) / 2, topGap)
+                }
             }
         }
     }
@@ -1100,6 +1135,7 @@ private fun BasicSettingsTab(
                     }
                 ),
                 icon = Icons.Outlined.Language,
+                position = SettingsCardPosition.Top,
                 onClick = onLanguageClick,
             )
             SettingsDivider()
@@ -1116,6 +1152,7 @@ private fun BasicSettingsTab(
                     }
                 ),
                 icon = Icons.Outlined.Tune,
+                position = SettingsCardPosition.Bottom,
                 onClick = onThemeClick,
             )
         }
@@ -1274,6 +1311,7 @@ private fun BasicSettingsTab(
                 checked = formState.killSwitch,
                 onCheckedChange = { onFormStateChange(formState.copy(killSwitch = it)) },
                 icon = Icons.Outlined.Security,
+                position = SettingsCardPosition.Top,
             )
             SettingsDivider()
             SettingsRow(
@@ -1297,6 +1335,7 @@ private fun BasicSettingsTab(
                 onCheckedChange = { onFormStateChange(formState.copy(bypassLan = it)) },
                 icon = Icons.Outlined.Tune,
                 subtitle = textResource(R.string.settingsBypassLanLead),
+                position = SettingsCardPosition.Top,
             )
             SettingsDivider()
             SettingsSwitch(
@@ -1336,6 +1375,7 @@ private fun BasicSettingsTab(
                     onFormStateChange(formState.copy(refreshLinksOnOpen = it))
                 },
                 icon = Icons.Outlined.Sync,
+                position = SettingsCardPosition.Bottom,
             )
         }
     }
@@ -1435,6 +1475,7 @@ private fun AdvancedSettingsTab(
                 value = textResource(selectedDnsPreset?.nameRes ?: R.string.settingsDnsPresetCustom),
                 icon = Icons.Outlined.Dns,
                 modifier = Modifier.testTag("settings:dns-preset"),
+                position = SettingsCardPosition.Top,
                 onClick = onDnsPresetClick,
             )
             SettingsDivider()
@@ -1472,6 +1513,7 @@ private fun AdvancedSettingsTab(
                 title = textResource(R.string.configCoreDns),
                 subtitle = textResource(R.string.configCoreDnsDescription),
                 icon = Icons.Outlined.Tune,
+                position = SettingsCardPosition.Bottom,
                 onClick = onOpenCoreDns,
             )
         }
@@ -1530,6 +1572,7 @@ private fun AdvancedSettingsTab(
                     }
                 ),
                 enabled = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q,
+                position = SettingsCardPosition.Bottom,
             )
         }
 
@@ -1609,6 +1652,7 @@ private fun AdvancedSettingsTab(
                 },
                 icon = Icons.Outlined.Security,
                 subtitle = textResource(R.string.settingsTransparentProxyLead),
+                position = SettingsCardPosition.Bottom,
             )
         }
 
@@ -1622,6 +1666,7 @@ private fun AdvancedSettingsTab(
                 },
                 value = textResource(R.string.configure),
                 icon = Icons.Outlined.Tune,
+                position = SettingsCardPosition.Single,
                 onClick = onTunRoutesClick,
             )
         }
@@ -1629,6 +1674,24 @@ private fun AdvancedSettingsTab(
 }
 
 private val SettingsRowPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+
+private enum class SettingsCardPosition {
+    Top,
+    Middle,
+    Bottom,
+    Single,
+}
+
+@Composable
+private fun SettingsCardPosition.rowShape(): Shape {
+    val cardShape = MaterialTheme.shapes.extraLarge
+    return when (this) {
+        SettingsCardPosition.Top -> cardShape.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize)
+        SettingsCardPosition.Middle -> RectangleShape
+        SettingsCardPosition.Bottom -> cardShape.copy(topStart = ZeroCornerSize, topEnd = ZeroCornerSize)
+        SettingsCardPosition.Single -> cardShape
+    }
+}
 
 @Composable
 private fun SettingsRow(
@@ -1638,6 +1701,7 @@ private fun SettingsRow(
     value: String? = null,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    position: SettingsCardPosition = SettingsCardPosition.Middle,
     onClick: (() -> Unit)? = null,
 ) {
     YaxcSettingsRow(
@@ -1648,7 +1712,7 @@ private fun SettingsRow(
         icon = icon,
         enabled = enabled,
         onClick = onClick,
-        shape = RectangleShape,
+        shape = position.rowShape(),
         contentPadding = SettingsRowPadding,
     )
 }
@@ -1662,6 +1726,7 @@ private fun SettingsSwitch(
     subtitle: String? = null,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    position: SettingsCardPosition = SettingsCardPosition.Middle,
 ) {
     YaxcSwitchRow(
         title = title,
@@ -1671,7 +1736,7 @@ private fun SettingsSwitch(
         subtitle = subtitle,
         icon = icon,
         enabled = enabled,
-        shape = RectangleShape,
+        shape = position.rowShape(),
         contentPadding = SettingsRowPadding,
     )
 }

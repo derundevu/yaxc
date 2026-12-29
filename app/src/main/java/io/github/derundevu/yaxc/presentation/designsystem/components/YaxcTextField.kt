@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,16 +33,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text as semanticsText
@@ -75,6 +88,13 @@ internal fun YaxcSearchField(
     val isLight = yaxcIsLightTheme()
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
+    val tvGate = rememberTvTextFieldGate(
+        readOnly = readOnly,
+        enabled = enabled,
+        singleLine = true,
+        interactionSource = interactionSource,
+    )
+    val tvFocused = isYaxcTv() && focused
     val bgColor by animateColorAsState(
         targetValue = when {
             focused && isLight -> scheme.surface
@@ -86,7 +106,11 @@ internal fun YaxcSearchField(
         label = "search_field_bg",
     )
     val borderColor by animateColorAsState(
-        targetValue = if (focused) scheme.primary.copy(alpha = 0.72f) else Color.Transparent,
+        targetValue = when {
+            tvFocused -> scheme.primary
+            focused -> scheme.primary.copy(alpha = 0.72f)
+            else -> Color.Transparent
+        },
         animationSpec = tween(160),
         label = "search_field_border",
     )
@@ -94,9 +118,11 @@ internal fun YaxcSearchField(
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.semantics { semanticsText = AnnotatedString(placeholder) },
+        modifier = modifier
+            .then(tvGate.modifier)
+            .semantics { semanticsText = AnnotatedString(placeholder) },
         enabled = enabled,
-        readOnly = readOnly,
+        readOnly = tvGate.effectiveReadOnly,
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
         keyboardOptions = keyboardOptions,
@@ -110,7 +136,7 @@ internal fun YaxcSearchField(
                     .heightIn(min = 42.dp)
                     .clip(CircleShape)
                     .background(bgColor)
-                    .border(1.dp, borderColor, CircleShape)
+                    .border(if (tvFocused) 2.5.dp else 1.dp, borderColor, CircleShape)
                     .padding(start = 14.dp, end = if (value.isNotEmpty()) 4.dp else 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -183,13 +209,19 @@ internal fun YaxcTonalTextField(
     val muted = YaxcTheme.extendedColors.textMuted
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
+    val tvGate = rememberTvTextFieldGate(
+        readOnly = readOnly,
+        enabled = enabled,
+        singleLine = singleLine,
+        interactionSource = interactionSource,
+    )
 
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier,
+        modifier = modifier.then(tvGate.modifier),
         enabled = enabled,
-        readOnly = readOnly,
+        readOnly = tvGate.effectiveReadOnly,
         textStyle = textStyle.copy(color = if (enabled) scheme.onSurface else muted),
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -246,13 +278,19 @@ internal fun YaxcTonalTextField(
     val muted = YaxcTheme.extendedColors.textMuted
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
+    val tvGate = rememberTvTextFieldGate(
+        readOnly = readOnly,
+        enabled = enabled,
+        singleLine = singleLine,
+        interactionSource = interactionSource,
+    )
 
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier,
+        modifier = modifier.then(tvGate.modifier),
         enabled = enabled,
-        readOnly = readOnly,
+        readOnly = tvGate.effectiveReadOnly,
         textStyle = textStyle.copy(color = if (enabled) scheme.onSurface else muted),
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -306,6 +344,13 @@ internal fun YaxcFlatTextField(
     val isLight = yaxcIsLightTheme()
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
+    val tvGate = rememberTvTextFieldGate(
+        readOnly = readOnly,
+        enabled = enabled,
+        singleLine = singleLine,
+        interactionSource = interactionSource,
+    )
+    val tvFocused = isYaxcTv() && focused
     val labelColor by animateColorAsState(
         targetValue = when {
             isError -> scheme.error
@@ -345,9 +390,9 @@ internal fun YaxcFlatTextField(
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier,
+        modifier = modifier.then(tvGate.modifier),
         enabled = enabled,
-        readOnly = readOnly,
+        readOnly = tvGate.effectiveReadOnly,
         textStyle = MaterialTheme.typography.bodyLarge.copy(
             color = if (enabled) scheme.onSurface else muted,
         ),
@@ -377,16 +422,26 @@ internal fun YaxcFlatTextField(
                         .heightIn(min = 34.dp)
                         .clip(wellShape)
                         .background(wellColor)
-                        .drawBehind {
-                            val strokePx = underlineWidth.toPx()
-                            val y = size.height - strokePx / 2f
-                            drawLine(
-                                color = accentBarColor,
-                                start = Offset(0f, y),
-                                end = Offset(size.width, y),
-                                strokeWidth = strokePx,
-                            )
-                        }
+                        .then(
+                            if (tvFocused) {
+                                Modifier.border(
+                                    width = if (tvGate.editing) 2.5.dp else 2.dp,
+                                    color = if (isError) scheme.error else scheme.primary,
+                                    shape = wellShape,
+                                )
+                            } else {
+                                Modifier.drawBehind {
+                                    val strokePx = underlineWidth.toPx()
+                                    val y = size.height - strokePx / 2f
+                                    drawLine(
+                                        color = accentBarColor,
+                                        start = Offset(0f, y),
+                                        end = Offset(size.width, y),
+                                        strokeWidth = strokePx,
+                                    )
+                                }
+                            },
+                        )
                         .padding(
                             horizontal = 10.dp,
                             vertical = if (trailingContent != null) 3.dp else 5.dp,
@@ -467,9 +522,12 @@ private fun TonalFieldDecoration(
         animationSpec = tween(150),
         label = "tonal_field_bg",
     )
+    val television = isYaxcTv()
+    val tvFocused = television && focused
     val borderColor by animateColorAsState(
         targetValue = when {
             isError -> scheme.error.copy(alpha = 0.85f)
+            tvFocused -> scheme.primary
             focused -> scheme.primary.copy(alpha = 0.72f)
             else -> Color.Transparent
         },
@@ -506,7 +564,7 @@ private fun TonalFieldDecoration(
                 .heightIn(min = 44.dp)
                 .clip(shape)
                 .background(resolvedBg)
-                .border(1.dp, borderColor, shape)
+                .border(if (tvFocused) 2.5.dp else 1.dp, borderColor, shape)
                 .padding(
                     start = if (leadingIcon != null) 10.dp else 14.dp,
                     end = if (trailingIcon != null) 6.dp else 14.dp,
@@ -554,4 +612,103 @@ private fun TonalFieldDecoration(
             }
         }
     }
+}
+
+private data class TvTextFieldGate(
+    val effectiveReadOnly: Boolean,
+    val editing: Boolean,
+    val modifier: Modifier,
+)
+
+@Composable
+private fun rememberTvTextFieldGate(
+    readOnly: Boolean,
+    enabled: Boolean,
+    singleLine: Boolean,
+    interactionSource: MutableInteractionSource,
+): TvTextFieldGate {
+    val television = isYaxcTv()
+    if (!television) {
+        return TvTextFieldGate(
+            effectiveReadOnly = readOnly,
+            editing = !readOnly && enabled,
+            modifier = Modifier,
+        )
+    }
+    var editing by remember { mutableStateOf(false) }
+    val editable = !readOnly && enabled
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
+    LaunchedEffect(editable) {
+        if (!editable) editing = false
+    }
+    LaunchedEffect(editing) {
+        if (editing) keyboard?.show()
+    }
+    LaunchedEffect(interactionSource, editable) {
+        if (!editable) return@LaunchedEffect
+        interactionSource.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Release) {
+                editing = true
+            }
+        }
+    }
+
+    // TV activates text fields only on OK/Enter/Tap so D-pad navigation skips past fields without raising the IME.
+    val tvModifier = Modifier
+        .onFocusChanged { if (!it.isFocused && editing) editing = false }
+        .onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (event.key) {
+                Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> {
+                    if (!editing && editable) {
+                        editing = true
+                        true
+                    } else {
+                        false
+                    }
+                }
+                Key.Back -> {
+                    if (editing) {
+                        keyboard?.hide()
+                        editing = false
+                        true
+                    } else {
+                        false
+                    }
+                }
+                Key.DirectionUp -> {
+                    if (!editing || singleLine) {
+                        if (editing) {
+                            keyboard?.hide()
+                            editing = false
+                        }
+                        focusManager.moveFocus(FocusDirection.Up) || focusManager.moveFocus(FocusDirection.Previous)
+                    } else {
+                        false
+                    }
+                }
+                Key.DirectionDown -> {
+                    if (!editing || singleLine) {
+                        if (editing) {
+                            keyboard?.hide()
+                            editing = false
+                        }
+                        focusManager.moveFocus(FocusDirection.Down) || focusManager.moveFocus(FocusDirection.Next)
+                    } else {
+                        false
+                    }
+                }
+                Key.DirectionLeft -> if (!editing) focusManager.moveFocus(FocusDirection.Left) else false
+                Key.DirectionRight -> if (!editing) focusManager.moveFocus(FocusDirection.Right) else false
+                else -> false
+            }
+        }
+
+    return TvTextFieldGate(
+        effectiveReadOnly = readOnly || !editing,
+        editing = editing,
+        modifier = tvModifier,
+    )
 }

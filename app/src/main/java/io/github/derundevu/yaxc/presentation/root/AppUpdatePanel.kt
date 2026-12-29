@@ -128,7 +128,11 @@ internal fun AppUpdateCheckButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
+    // Keep the focusable IconButton mounted during checks so TV focus never jumps away.
+    IconButton(
+        onClick = { if (!state.isChecking && !state.isDownloading) onClick() },
+        modifier = modifier.size(48.dp).yaxcTvFocus(CircleShape),
+    ) {
         if (state.isChecking) {
             CircularProgressIndicator(
                 color = YaxcTheme.extendedColors.textMuted,
@@ -136,17 +140,15 @@ internal fun AppUpdateCheckButton(
                 modifier = Modifier.size(20.dp),
             )
         } else {
-            IconButton(
-                onClick = onClick,
-                enabled = !state.isDownloading,
-                modifier = Modifier.yaxcTvFocus(CircleShape),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Refresh,
-                    contentDescription = stringResource(R.string.appUpdateCheck),
-                    tint = YaxcTheme.extendedColors.textMuted,
-                )
-            }
+            Icon(
+                imageVector = Icons.Outlined.Refresh,
+                contentDescription = stringResource(R.string.appUpdateCheck),
+                tint = if (state.isDownloading) {
+                    YaxcTheme.extendedColors.textMuted.copy(alpha = 0.45f)
+                } else {
+                    YaxcTheme.extendedColors.textMuted
+                },
+            )
         }
     }
 }

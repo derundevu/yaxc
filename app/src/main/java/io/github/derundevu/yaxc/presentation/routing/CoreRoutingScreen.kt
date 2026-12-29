@@ -485,7 +485,7 @@ fun CoreRoutingScreen(
                         checked = antifilterEnabled,
                         onCheckedChange = onAntifilterEnabledChange,
                         icon = Icons.Outlined.Public,
-                        shape = if (television) MaterialTheme.shapes.large else RectangleShape,
+                        shape = if (television) MaterialTheme.shapes.extraLarge else RectangleShape,
                         contentPadding = YaxcTheme.paddings.card,
                     )
                 }
@@ -644,7 +644,7 @@ private fun AntifilterSection(
             checked = enabled,
             onCheckedChange = onEnabledChange,
             icon = Icons.Outlined.Public,
-            shape = if (isYaxcTv()) MaterialTheme.shapes.large else RectangleShape,
+            shape = if (isYaxcTv()) MaterialTheme.shapes.extraLarge else RectangleShape,
             contentPadding = YaxcTheme.paddings.card,
         )
     }

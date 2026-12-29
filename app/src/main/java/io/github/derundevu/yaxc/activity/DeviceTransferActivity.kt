@@ -189,8 +189,11 @@ internal fun DeviceTransferScreen(
     val entryFocus = remember(state::class) { FocusRequester() }
     val listState = key(state::class) { rememberLazyListState() }
     val entryModifier = if (isTv) Modifier.focusRequester(entryFocus) else Modifier
-    val focusingState = state == DeviceTransferState.Home || state is DeviceTransferState.Receive ||
-        state is DeviceTransferState.Select || state is DeviceTransferState.Complete || state is DeviceTransferState.Failed
+    val focusingState = (!embedded && state == DeviceTransferState.Home) ||
+        state is DeviceTransferState.Receive ||
+        state is DeviceTransferState.Select ||
+        state is DeviceTransferState.Complete ||
+        state is DeviceTransferState.Failed
     if (isTv && focusingState) LaunchedEffect(entryFocus) { entryFocus.requestFocus() }
 
     val horizontalPadding = if (embedded) 16.dp else if (isTv) 48.dp else 20.dp
