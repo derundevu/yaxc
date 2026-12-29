@@ -121,25 +121,24 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
@@ -155,6 +154,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -168,7 +168,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.DialogProperties
@@ -176,9 +175,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.database.Link
 import io.github.derundevu.yaxc.dto.SubscriptionMetadata
@@ -199,7 +195,6 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogD
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcIconButton
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcVectorBorderShape
 import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKind
 import io.github.derundevu.yaxc.presentation.designsystem.components.LocalYaxcFeedback
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcFeedbackState
@@ -324,7 +319,7 @@ fun MainScreen(
         if (selectedSourceId != 0L) onAction(MainAction.RefreshSourceClicked(selectedSourceId))
         else onAction(MainAction.RefreshLinksClicked)
     }
-    val renderConnectionCard: @Composable (Float, ((Boolean) -> Unit)?, Boolean) -> Unit =
+    val renderConnectionCard: @Composable (() -> Float, ((Boolean) -> Unit)?, Boolean) -> Unit =
         { collapse, onResize, extraActions ->
             ConnectionTopCard(
                 isRunning = isRunning,
@@ -358,7 +353,7 @@ fun MainScreen(
             hero = hero,
         )
     }
-    val renderConnect: @Composable (Dp, Dp, Boolean, Float, MainTvFocus?) -> Unit =
+    val renderConnect: @Composable (Dp, Dp, Boolean, () -> Float, MainTvFocus?) -> Unit =
         { topPadding, bottomPadding, showConnectionCard, collapseProgress, focus ->
             ConnectContent(
                 tabs = tabs,
@@ -383,7 +378,7 @@ fun MainScreen(
             )
         }
 
-    val renderTab: @Composable (MainRootTab, Dp, Dp, Boolean, Float, MainTvFocus?) -> Unit =
+    val renderTab: @Composable (MainRootTab, Dp, Dp, Boolean, () -> Float, MainTvFocus?) -> Unit =
         { tab, topPadding, bottomPadding, showConnectionCard, collapseProgress, focus ->
             when (tab) {
                 MainRootTab.Connect -> renderConnect(topPadding, bottomPadding, showConnectionCard, collapseProgress, focus)
@@ -461,7 +456,7 @@ fun MainScreen(
                                     .focusRestorer()
                                     .focusGroup(),
                             ) {
-                                renderTab(MainRootTab.Connect, 16.dp, 40.dp, false, 0f, focus)
+                                renderTab(MainRootTab.Connect, 16.dp, 40.dp, false, { 0f }, focus)
                             }
                             TvConnectControlPane(
                                 isRunning = isRunning,
@@ -533,12 +528,12 @@ fun MainScreen(
                                 isRunning = isRunning,
                                 isBlocked = isBlocked,
                                 controls = {
-                                    renderConnectionCard(0f, null, true)
+                                    renderConnectionCard({ 0f }, null, true)
                                     renderConnectControls(true)
                                 },
                                 onAction = onAction,
                             ) {
-                                renderConnect(spacing.md, spacing.lg, false, 0f, null)
+                                renderConnect(spacing.md, spacing.lg, false, { 0f }, null)
                             }
                             MainRootTab.Routing -> TabletRouting(onBack = backToConnect)
                             MainRootTab.Settings -> TabletSettings(
@@ -564,23 +559,28 @@ fun MainScreen(
                         connectListState.firstVisibleItemScrollOffset >= collapseTriggerPx
                 }
             }
-            val collapseProgress by animateFloatAsState(
+            val collapseProgressState = animateFloatAsState(
                 targetValue = if (shouldCollapseControls) 1f else 0f,
                 animationSpec = spring(dampingRatio = 0.9f, stiffness = 520f),
                 label = "main_control_bar_collapse",
             )
-            val backdropBaseColor = MaterialTheme.colorScheme.background
-            val backdrop = rememberLayerBackdrop {
-                drawRect(backdropBaseColor)
-                drawContent()
-            }
+            val readCollapseProgress = remember(collapseProgressState) { { collapseProgressState.value } }
             val pagerState = rememberPagerState(initialPage = rootTab.ordinal, pageCount = { MainRootTab.entries.size })
-            val compactTab = MainRootTab.entries[pagerState.currentPage]
+            val compactTab by remember(pagerState) {
+                derivedStateOf { MainRootTab.entries[pagerState.targetPage] }
+            }
             val compactAboutActive = compactTab == MainRootTab.Settings && settingsAboutVisible
             val coroutineScope = rememberCoroutineScope()
             LaunchedEffect(pagerState) {
-                snapshotFlow { pagerState.currentPage }.collect { rootTab = MainRootTab.entries[it] }
+                snapshotFlow { pagerState.settledPage }.collect { rootTab = MainRootTab.entries[it] }
             }
+            val connectVisible = compactTab == MainRootTab.Connect
+            val connectOverlayProgress by animateFloatAsState(
+                targetValue = if (connectVisible) 1f else 0f,
+                animationSpec = tween(durationMillis = if (connectVisible) 220 else 180),
+                label = "main_connect_overlay_progress",
+            )
+            val connectTranslationPx = with(density) { 24.dp.toPx() }
             Scaffold(
                 modifier = if (analyticsVisible) Modifier.clearAndSetSemantics {} else Modifier,
                 contentWindowInsets = WindowInsets.safeDrawing.only(
@@ -594,9 +594,10 @@ fun MainScreen(
                 ) {
                     HorizontalPager(
                         state = pagerState,
-                        modifier = Modifier.fillMaxSize().clipToBounds().layerBackdrop(backdrop = backdrop),
+                        modifier = Modifier.fillMaxSize().clipToBounds(),
+                        key = { page -> MainRootTab.entries[page] },
                         userScrollEnabled = !compactAboutActive,
-                        beyondViewportPageCount = 1,
+                        beyondViewportPageCount = 2,
                     ) { page ->
                         val tab = MainRootTab.entries[page]
                         renderTab(
@@ -604,7 +605,7 @@ fun MainScreen(
                             topContentPadding,
                             if (tab == MainRootTab.Connect) connectBottomPadding else tabBottomPadding,
                             true,
-                            if (tab == MainRootTab.Connect) collapseProgress else 0f,
+                            if (tab == MainRootTab.Connect) readCollapseProgress else ({ 0f }),
                             null,
                         )
                     }
@@ -626,7 +627,7 @@ fun MainScreen(
                             ),
                     )
                     MainTopChrome(
-                        showAddActions = compactTab == MainRootTab.Connect,
+                        showAddActions = connectVisible,
                         aboutTitle = if (compactAboutActive) textResource(R.string.tvSettingsAbout) else null,
                         onCloseAbout = { settingsAboutVisible = false },
                         onNewProfile = { onAction(MainAction.NewProfileClicked) },
@@ -646,7 +647,8 @@ fun MainScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(if (compactTab == MainRootTab.Connect) 164.dp + reservedBottomInset else 96.dp + reservedBottomInset)
+                                .height(164.dp + reservedBottomInset)
+                                .graphicsLayer { alpha = 0.62f + 0.38f * connectOverlayProgress }
                                 .background(
                                     Brush.verticalGradient(
                                         listOf(
@@ -658,15 +660,29 @@ fun MainScreen(
                                 ),
                         )
                     }
-                    AnimatedVisibility(
-                        visible = compactTab == MainRootTab.Connect,
-                        enter = fadeIn(animationSpec = tween(220)) +
-                            scaleIn(initialScale = 0.82f, animationSpec = tween(220)) +
-                            slideInVertically(initialOffsetY = { it / 2 }, animationSpec = tween(220)),
-                        exit = fadeOut(animationSpec = tween(180)) +
-                            scaleOut(targetScale = 0.82f, animationSpec = tween(180)) +
-                            slideOutVertically(targetOffsetY = { it / 2 }, animationSpec = tween(180)),
-                        modifier = Modifier.align(Alignment.BottomCenter).zIndex(3f)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .zIndex(3f)
+                            .layout { measurable, constraints ->
+                                if (!connectVisible && connectOverlayProgress <= 0.005f) {
+                                    layout(0, 0) {}
+                                } else {
+                                    val placeable = measurable.measure(constraints)
+                                    layout(placeable.width, placeable.height) {
+                                        placeable.placeRelative(0, 0)
+                                    }
+                                }
+                            }
+                            .then(if (connectVisible) Modifier else Modifier.clearAndSetSemantics {})
+                            .graphicsLayer {
+                                val p = connectOverlayProgress
+                                alpha = p
+                                val s = 0.84f + 0.16f * p
+                                scaleX = s
+                                scaleY = s
+                                translationY = (1f - p) * connectTranslationPx
+                            }
                             .padding(horizontal = spacing.lg)
                             .padding(bottom = spacing.lg + reservedBottomInset + MAIN_BOTTOM_CONNECT_ROW_BOTTOM_OFFSET)
                             .fillMaxWidth(MAIN_FLOATING_BAR_WIDTH_FRACTION),
@@ -867,82 +883,79 @@ private fun draggedTargetIndex(
 
 private fun sourceHeaderKey(sourceId: Long): String = "source:$sourceId:header"
 
+private class SourceLayoutMetrics {
+    var headerContentHeightPx: Int = 0
+    var profileStridePx: Int = 0
+    var emptyBodyHeightPx: Int = 0
+}
+
 /**
- * The surface occupies only the source's visible bounds. Its virtual outline keeps
- * offscreen corners outside the viewport; profile content stays in keyed lazy items.
+ * Draws the expanded source container in the draw phase from `LazyListState` layout info,
+ * clipping to viewport bounds with a single hardware rounded rect and zero scroll recompositions.
  */
 @Composable
 private fun ExpandedSourceBackground(
     listState: LazyListState,
     headerIndex: Int,
     bodyCount: Int,
-    headerHeightPx: Int,
-    bodyStridePx: Int,
+    hasProfiles: Boolean,
+    metrics: SourceLayoutMetrics,
+    panelTopPaddingPx: Int,
     bottomPaddingPx: Float,
     horizontalPadding: androidx.compose.ui.unit.Dp,
 ) {
-    val baseShape = YaxcTheme.shapes.extraLarge
-    val density = LocalDensity.current
-    // Keep the virtual corners, border and elevation shadow well outside the viewport
-    // before using the same cached outline for every position in the group's middle.
-    val edgeBleed = with(density) { 96.dp.toPx() }
-    val geometry by remember(listState, headerIndex, bodyCount, headerHeightPx, bodyStridePx, bottomPaddingPx, edgeBleed) {
-        derivedStateOf(structuralEqualityPolicy()) {
-            expandedSourceGeometry(listState, headerIndex, bodyCount, headerHeightPx, bodyStridePx, bottomPaddingPx, edgeBleed)
-        }
-    }
-    val bounds: Modifier
-    val shape: Shape
-    val current = geometry ?: return
-    when (current) {
-        ExpandedSourceGeometry.Middle -> {
-            bounds = Modifier.fillMaxSize()
-            shape = remember(baseShape, edgeBleed) {
-                SourceViewportShape(baseShape, top = -edgeBleed, bottom = edgeBleed, bottomRelativeToSize = true)
-            }
-        }
-        is ExpandedSourceGeometry.Edges -> {
-            bounds = Modifier.offset { IntOffset(0, current.visibleTop) }
-                .fillMaxWidth()
-                .height(with(density) { current.visibleHeight.toDp() })
-            shape = if (current.clipped) SourceViewportShape(baseShape, current.top, current.bottom) else baseShape
-        }
-    }
     val containerColor = if (yaxcIsLightTheme()) {
         MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
     } else {
         MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.86f)
     }
-    Surface(
-        modifier = bounds.padding(horizontal = horizontalPadding),
-        shape = shape,
-        color = containerColor,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-    ) {}
+    val baseShape = YaxcTheme.shapes.extraLarge
+    val density = LocalDensity.current
+    val cornerRadiusPx = remember(baseShape, density) {
+        when (val outline = baseShape.createOutline(Size(1000f, 1000f), LayoutDirection.Ltr, density)) {
+            is Outline.Rounded -> outline.roundRect.topLeftCornerRadius.x
+            else -> with(density) { 24.dp.toPx() }
+        }
+    }
+    val horizontalPaddingPx = with(density) { horizontalPadding.toPx() }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .drawBehind {
+                val cardWidth = (size.width - horizontalPaddingPx * 2f).coerceAtLeast(0f)
+                if (cardWidth <= 0f) return@drawBehind
+                val headerHeightPx = if (metrics.headerContentHeightPx == 0) 0 else metrics.headerContentHeightPx + panelTopPaddingPx
+                val bodyStridePx = if (hasProfiles) metrics.profileStridePx else metrics.emptyBodyHeightPx
+                val bounds = expandedSourceVerticalSpan(
+                    listState = listState,
+                    headerIndex = headerIndex,
+                    bodyCount = bodyCount,
+                    headerHeightPx = headerHeightPx,
+                    bodyStridePx = bodyStridePx,
+                    bottomPaddingPx = bottomPaddingPx,
+                ) ?: return@drawBehind
+                val drawTop = bounds.first.coerceAtLeast(-cornerRadiusPx * 2f)
+                val drawBottom = bounds.second.coerceAtMost(size.height + cornerRadiusPx * 2f)
+                if (drawBottom <= 0f || drawTop >= size.height || drawBottom <= drawTop) return@drawBehind
+                drawRoundRect(
+                    color = containerColor,
+                    topLeft = Offset(horizontalPaddingPx, drawTop),
+                    size = Size(cardWidth, drawBottom - drawTop),
+                    cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
+                )
+            },
+    )
 }
 
-private sealed interface ExpandedSourceGeometry {
-    data object Middle : ExpandedSourceGeometry
-
-    data class Edges(
-        val visibleTop: Int,
-        val visibleHeight: Float,
-        val top: Float,
-        val bottom: Float,
-        val clipped: Boolean,
-    ) : ExpandedSourceGeometry
-}
-
-private fun expandedSourceGeometry(
+private fun expandedSourceVerticalSpan(
     listState: LazyListState,
     headerIndex: Int,
     bodyCount: Int,
     headerHeightPx: Int,
     bodyStridePx: Int,
     bottomPaddingPx: Float,
-    edgeBleed: Float,
-): ExpandedSourceGeometry? {
+): Pair<Float, Float>? {
     val layout = listState.layoutInfo
     val footerIndex = headerIndex + bodyCount + 1
     val visibleItems = layout.visibleItemsInfo
@@ -951,7 +964,6 @@ private fun expandedSourceGeometry(
     var measuredHeaderHeight = headerHeightPx
     var measuredStride = bodyStridePx
     var hasMeasuredStride = false
-    // Single-line profile cards share their stride even at non-default font scales.
     for (i in visibleItems.indices) {
         val item = visibleItems[i]
         if (item.index !in headerIndex..footerIndex) continue
@@ -972,25 +984,10 @@ private fun expandedSourceGeometry(
         footerIndex -> measuredHeaderHeight + bodyCount * measuredStride
         else -> measuredHeaderHeight + (anchorIndex - headerIndex - 1) * measuredStride
     }
-    val sourceTop = anchorOffset + layout.beforeContentPadding - anchorWithinSource
+    val sourceTop = (anchorOffset + layout.beforeContentPadding - anchorWithinSource).toFloat()
     val sourceBottom = sourceTop + measuredHeaderHeight + bodyCount * measuredStride + bottomPaddingPx
-    val viewportHeight = layout.viewportSize.height
-    val visibleTop = sourceTop.coerceIn(0, viewportHeight)
-    val visibleHeight = sourceBottom.coerceAtMost(viewportHeight.toFloat()) - visibleTop
-    if (visibleHeight <= 0f) return null
-
-    val top = if (measuredHeaderHeight == 0 && anchorIndex > headerIndex) -viewportHeight.toFloat()
-        else (sourceTop - visibleTop).toFloat().coerceAtLeast(-viewportHeight.toFloat())
-    if (visibleTop == 0 && top <= -edgeBleed && sourceBottom >= viewportHeight + edgeBleed) {
-        return ExpandedSourceGeometry.Middle
-    }
-    return ExpandedSourceGeometry.Edges(
-        visibleTop = visibleTop,
-        visibleHeight = visibleHeight,
-        top = top,
-        bottom = (sourceBottom - visibleTop).coerceAtMost(viewportHeight * 2f),
-        clipped = sourceTop < 0 || sourceBottom > viewportHeight,
-    )
+    if (sourceBottom <= sourceTop) return null
+    return sourceTop to sourceBottom
 }
 
 // Clip vertically to the scrolling viewport while allowing card elevation shadows to bleed horizontally.
@@ -998,41 +995,6 @@ private val VerticalViewportClipShape: Shape = object : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val horizontalBleed = with(density) { 48.dp.toPx() }
         return Outline.Rectangle(Rect(-horizontalBleed, 0f, size.width + horizontalBleed, size.height))
-    }
-}
-
-private data class SourceViewportShape(
-    val shape: Shape,
-    val top: Float,
-    val bottom: Float,
-    val bottomRelativeToSize: Boolean = false,
-) : YaxcVectorBorderShape {
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: Density,
-    ): Outline {
-        val virtualBottom = if (bottomRelativeToSize) size.height + bottom else bottom
-        if (virtualBottom <= top) return Outline.Rectangle(Rect.Zero)
-        val offset = Offset(0f, top)
-        return when (val outline = shape.createOutline(Size(size.width, virtualBottom - top), layoutDirection, density)) {
-            is Outline.Rectangle -> Outline.Rectangle(outline.rect.translate(offset))
-            is Outline.Rounded -> with(outline.roundRect) {
-                val translated = RoundRect(
-                    left = left,
-                    top = top + offset.y,
-                    right = right,
-                    bottom = bottom + offset.y,
-                    topLeftCornerRadius = topLeftCornerRadius,
-                    topRightCornerRadius = topRightCornerRadius,
-                    bottomRightCornerRadius = bottomRightCornerRadius,
-                    bottomLeftCornerRadius = bottomLeftCornerRadius,
-                )
-                // Keep the translated contour for the clip and hardware shadow.
-                Outline.Generic(Path().apply { addRoundRect(translated) })
-            }
-            is Outline.Generic -> Outline.Generic(Path().apply { addPath(outline.path, offset) })
-        }
     }
 }
 
@@ -1070,12 +1032,11 @@ private fun ConnectContent(
     val dragHysteresisPx = with(density) { 16.dp.toPx() }
     val overscrollEffect = if (isTv) null else rememberOverscrollEffect()
     val scrollOnlyEffect = remember(overscrollEffect) { overscrollEffect?.withoutVisualEffect() }
-    var headerContentHeightPx by remember(density) { mutableIntStateOf(0) }
-    var profileStridePx by remember(density) { mutableIntStateOf(0) }
-    var emptyBodyHeightPx by remember(density) { mutableIntStateOf(0) }
+    val panelTopPaddingPx = with(density) { panelTopPadding.roundToPx() }
+    val panelVerticalPaddingPx = with(density) { (panelTopPadding + panelBottomPadding).roundToPx() }
+    val layoutMetrics = remember { SourceLayoutMetrics() }
     var connectionCardResizing by remember { mutableStateOf(false) }
-    val collapsedSourceHeightPx = headerContentHeightPx +
-        with(density) { (panelTopPadding + panelBottomPadding).roundToPx() }
+    val collapsedSourceHeightPx = { layoutMetrics.headerContentHeightPx + panelVerticalPaddingPx }
     val tabIds = remember(tabs) { tabs.map { it.id } }
     val tabsById = remember(tabs) { tabs.associateBy { it.id } }
     var localSourceOrder by remember { mutableStateOf<List<Long>?>(null) }
@@ -1100,7 +1061,6 @@ private fun ConnectContent(
     val orderedTabIds = remember(orderedTabs) { orderedTabs.map { it.id } }
     val currentTabIds = rememberUpdatedState(tabIds)
     val currentOrderedTabIds = rememberUpdatedState(orderedTabIds)
-    val currentCollapsedSourceHeight = rememberUpdatedState(collapsedSourceHeightPx)
     val currentSelectedTabId = rememberUpdatedState(selectedTabId)
     val currentBodyCount = rememberUpdatedState(profiles.size.coerceAtLeast(1))
     val currentSourceHeaderOffset = rememberUpdatedState(sourceHeaderOffset)
@@ -1120,7 +1080,7 @@ private fun ConnectContent(
         val restoredCenter = if (cancelled) dragStartCenters[sourceId] ?: draggedCenterY else draggedCenterY
         listState.requestScrollToItem(
             index = headerIndex.coerceAtLeast(0),
-            scrollOffset = -(restoredCenter - currentCollapsedSourceHeight.value / 2f).roundToInt(),
+            scrollOffset = -(restoredCenter - collapsedSourceHeightPx() / 2f).roundToInt(),
         )
         if (!cancelled && finalOrder != currentTabIds.value) {
             onAction(MainAction.CommitSourceOrder(finalOrder))
@@ -1195,10 +1155,9 @@ private fun ConnectContent(
                 listState = listState,
                 headerIndex = sourceHeaderOffset + expandedSourceIndex,
                 bodyCount = profiles.size.coerceAtLeast(1),
-                headerHeightPx = if (headerContentHeightPx == 0) 0 else {
-                    headerContentHeightPx + with(density) { panelTopPadding.roundToPx() }
-                },
-                bodyStridePx = if (profiles.isEmpty()) emptyBodyHeightPx else profileStridePx,
+                hasProfiles = profiles.isNotEmpty(),
+                metrics = layoutMetrics,
+                panelTopPaddingPx = panelTopPaddingPx,
                 bottomPaddingPx = with(density) { panelBottomPadding.toPx() },
                 horizontalPadding = spacing.md,
             )
@@ -1241,7 +1200,7 @@ private fun ConnectContent(
                                 val header = listState.layoutInfo.visibleItemsInfo.firstOrNull {
                                     it.key == sourceHeaderKey(source.id)
                                 } ?: return@detectDragGesturesAfterLongPress
-                                val height = currentCollapsedSourceHeight.value.toFloat()
+                                val height = collapsedSourceHeightPx().toFloat()
                                 val center = header.offset + height / 2f
                                 // Reordering temporarily collapses the selected source. Measuring a
                                 // header as if it were the whole expanded group gives wrong slots,
@@ -1295,7 +1254,7 @@ private fun ConnectContent(
                                     }
                                 } else null
                                 translationY = if (header != null) {
-                                    draggedCenterY - header.offset - currentCollapsedSourceHeight.value / 2f
+                                    draggedCenterY - header.offset - collapsedSourceHeightPx() / 2f
                                 } else 0f
                             }
                             .zIndex(if (isDragging) 3f else 0f)
@@ -1336,7 +1295,7 @@ private fun ConnectContent(
                                 top = panelTopPadding,
                                 bottom = if (isExpanded) 0.dp else panelBottomPadding,
                             ),
-                            onHeaderHeight = { headerContentHeightPx = it },
+                            onHeaderHeight = { layoutMetrics.headerContentHeightPx = it },
                         )
                     }
                 }
@@ -1351,8 +1310,7 @@ private fun ConnectContent(
                             profiles[profileIndex + 1].profile.id == selectedProfileId
                         Column(
                             modifier = Modifier
-                                .animateItem(placementSpec = null)
-                                .onSizeChanged { profileStridePx = it.height }
+                                .onSizeChanged { layoutMetrics.profileStridePx = it.height }
                                 .padding(
                                     start = if (isTv) panelStartPadding else 6.dp,
                                     end = if (isTv) panelEndPadding else 6.dp,
@@ -1380,7 +1338,7 @@ private fun ConnectContent(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = YaxcTheme.extendedColors.textMuted,
                                 modifier = Modifier
-                                    .onSizeChanged { emptyBodyHeightPx = it.height }
+                                    .onSizeChanged { layoutMetrics.emptyBodyHeightPx = it.height }
                                     .padding(start = panelStartPadding, end = panelEndPadding, top = 8.dp),
                             )
                         }
@@ -1642,7 +1600,7 @@ private fun ConnectionTopCard(
     selectedSourceLastRefreshedAt: Long?,
     selectedProfileName: String,
     pingState: MainPingState,
-    collapseProgress: Float,
+    collapseProgress: () -> Float,
     onOpenConnectionAnalytics: () -> Unit,
     onOpenConnectionInfo: () -> Unit,
     onReconnect: () -> Unit,
@@ -1651,8 +1609,6 @@ private fun ConnectionTopCard(
     onResizingChanged: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
     val resizeObserver = if (onResizingChanged != null) {
         var contentHeightPx by remember { mutableIntStateOf(0) }
         DisposableEffect(Unit) {
@@ -1670,12 +1626,6 @@ private fun ConnectionTopCard(
         metadata = selectedSourceMetadata,
         lastRefreshedAt = selectedSourceLastRefreshedAt,
     )
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.992f else 1f,
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 720f),
-        label = "main_control_bar_scale",
-    )
-    val shadowElevation = 20.dp * (1f - collapseProgress)
 
     val heroAccent = when {
         isBlocked -> MaterialTheme.colorScheme.error
@@ -1685,9 +1635,7 @@ private fun ConnectionTopCard(
 
     YaxcGlassPanel(
         modifier = modifier.graphicsLayer {
-            alpha = 1f - collapseProgress * 0.38f
-            scaleX = pressScale
-            scaleY = pressScale
+            alpha = 1f - collapseProgress() * 0.38f
         }.testTag("main:connection-analytics")
             .semantics { contentDescription = analyticsDescription }
             .yaxcClickable(shape = MaterialTheme.shapes.extraLarge, onClick = onOpenConnectionAnalytics),
@@ -1696,7 +1644,7 @@ private fun ConnectionTopCard(
         accentColor = heroAccent,
         accentAlpha = if (isRunning || isBlocked) 0.18f else 0.10f,
         borderColor = yaxcSoftStroke(darkAlpha = 0.14f, lightAlpha = 0.78f),
-        shadowElevation = shadowElevation,
+        shadowElevation = 16.dp,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth()
@@ -2299,17 +2247,19 @@ internal fun MainAddActionButton(
             }
         }
 
-        MainActionMenu(label, isTv, actionsExpanded, onDismiss = { actionsExpanded = false }) {
-            buildList {
-                if (showDeviceTransfer) {
-                    add(mainMenuAction(R.string.deviceTransferTitle, Icons.Outlined.QrCodeScanner) {
-                        onAction(MainAction.OpenDeviceTransferClicked)
-                    })
+        if (actionsExpanded) {
+            MainActionMenu(label, isTv, actionsExpanded, onDismiss = { actionsExpanded = false }) {
+                buildList {
+                    if (showDeviceTransfer) {
+                        add(mainMenuAction(R.string.deviceTransferTitle, Icons.Outlined.QrCodeScanner) {
+                            onAction(MainAction.OpenDeviceTransferClicked)
+                        })
+                    }
+                    add(mainMenuAction(R.string.newProfile, Icons.AutoMirrored.Outlined.NoteAdd) { onAction(MainAction.NewProfileClicked) })
+                    add(mainMenuAction(R.string.newSource, Icons.Outlined.Link) { onAction(MainAction.NewSourceClicked) })
+                    if (!isTv) add(mainMenuAction(R.string.scanQrCode, Icons.Outlined.QrCodeScanner) { onAction(MainAction.ScanQrCodeClicked) })
+                    add(mainMenuAction(R.string.fromClipboard, Icons.Outlined.ContentPaste) { onAction(MainAction.ImportFromClipboardClicked) })
                 }
-                add(mainMenuAction(R.string.newProfile, Icons.AutoMirrored.Outlined.NoteAdd) { onAction(MainAction.NewProfileClicked) })
-                add(mainMenuAction(R.string.newSource, Icons.Outlined.Link) { onAction(MainAction.NewSourceClicked) })
-                if (!isTv) add(mainMenuAction(R.string.scanQrCode, Icons.Outlined.QrCodeScanner) { onAction(MainAction.ScanQrCodeClicked) })
-                add(mainMenuAction(R.string.fromClipboard, Icons.Outlined.ContentPaste) { onAction(MainAction.ImportFromClipboardClicked) })
             }
         }
     }
@@ -2528,26 +2478,28 @@ private fun MiniControlBar(
             }
         }
 
-        YaxcLiquidDropdownMenu(
-            expanded = actionsExpanded,
-            onDismissRequest = { actionsExpanded = false },
-        ) {
-            YaxcLiquidDropdownMenuItem(
-                text = textResource(R.string.mainBatchPingAction),
-                leadingIcon = Icons.Outlined.WifiTethering,
-                onClick = {
-                    actionsExpanded = false
-                    onPingAll()
-                },
-            )
-            YaxcLiquidDropdownMenuItem(
-                text = textResource(R.string.updateSource),
-                leadingIcon = Icons.Outlined.Refresh,
-                onClick = {
-                    actionsExpanded = false
-                    onRefreshSource()
-                },
-            )
+        if (actionsExpanded) {
+            YaxcLiquidDropdownMenu(
+                expanded = actionsExpanded,
+                onDismissRequest = { actionsExpanded = false },
+            ) {
+                YaxcLiquidDropdownMenuItem(
+                    text = textResource(R.string.mainBatchPingAction),
+                    leadingIcon = Icons.Outlined.WifiTethering,
+                    onClick = {
+                        actionsExpanded = false
+                        onPingAll()
+                    },
+                )
+                YaxcLiquidDropdownMenuItem(
+                    text = textResource(R.string.updateSource),
+                    leadingIcon = Icons.Outlined.Refresh,
+                    onClick = {
+                        actionsExpanded = false
+                        onRefreshSource()
+                    },
+                )
+            }
         }
     }
 }
@@ -2798,16 +2750,18 @@ private fun SourceGroupHeader(
                     )
                 }
             }
-            MainActionMenu(title, tvFocus != null, actionsExpanded, onDismiss = { actionsExpanded = false }) {
-                buildList {
-                    if (tvFocus != null) {
-                        add(mainMenuAction(R.string.mainBatchPingAction, Icons.Outlined.WifiTethering, onClick = onPingAll))
-                        add(mainMenuAction(R.string.refreshLinks, Icons.Outlined.Refresh, onClick = onRefresh))
-                        if (onMoveUp != null) add(mainMenuAction(R.string.mainMoveSourceUp, onClick = onMoveUp))
-                        if (onMoveDown != null) add(mainMenuAction(R.string.mainMoveSourceDown, onClick = onMoveDown))
+            if (actionsExpanded) {
+                MainActionMenu(title, tvFocus != null, actionsExpanded, onDismiss = { actionsExpanded = false }) {
+                    buildList {
+                        if (tvFocus != null) {
+                            add(mainMenuAction(R.string.mainBatchPingAction, Icons.Outlined.WifiTethering, onClick = onPingAll))
+                            add(mainMenuAction(R.string.refreshLinks, Icons.Outlined.Refresh, onClick = onRefresh))
+                            if (onMoveUp != null) add(mainMenuAction(R.string.mainMoveSourceUp, onClick = onMoveUp))
+                            if (onMoveDown != null) add(mainMenuAction(R.string.mainMoveSourceDown, onClick = onMoveDown))
+                        }
+                        add(mainMenuAction(R.string.renameSource, Icons.Outlined.DriveFileRenameOutline, onClick = onRenameSource))
+                        add(mainMenuAction(R.string.deleteSource, Icons.Outlined.DeleteOutline, isDestructive = true, onClick = onDeleteSource))
                     }
-                    add(mainMenuAction(R.string.renameSource, Icons.Outlined.DriveFileRenameOutline, onClick = onRenameSource))
-                    add(mainMenuAction(R.string.deleteSource, Icons.Outlined.DeleteOutline, isDestructive = true, onClick = onDeleteSource))
                 }
             }
         }
@@ -2825,53 +2779,8 @@ private fun ProfileCard(
     onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val feedback = LocalYaxcFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.988f else 1f,
-        animationSpec = spring(dampingRatio = 0.84f, stiffness = 760f),
-        label = "profile_card_scale",
-    )
-    val accentColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            YaxcTheme.extendedColors.success
-        } else {
-            MaterialTheme.colorScheme.primary
-        },
-        animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
-        label = "profile_card_accent",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            YaxcTheme.extendedColors.success.copy(alpha = 0.82f)
-        } else {
-            yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.92f)
-        },
-        animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
-        label = "profile_card_border",
-    )
-    val accentAlpha by animateFloatAsState(
-        targetValue = if (isSelected) 0.38f else 0.08f,
-        animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
-        label = "profile_card_accent_alpha",
-    )
-    val shadowElevation by animateDpAsState(
-        targetValue = if (isSelected) 20.dp else 10.dp,
-        animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
-        label = "profile_card_shadow",
-    )
-
     val shape = MaterialTheme.shapes.large
-    val selection = Modifier.testTag("profile:${profile.profile.id}")
-        .semantics { selected = isSelected }
-        .scale(pressScale)
-        .clickable(
-            interactionSource = interactionSource,
-            indication = null,
-            onClick = onSelect,
-        )
     var actionsExpanded by remember { mutableStateOf(false) }
 
     val rowMenu: @Composable () -> Unit = {
@@ -2901,23 +2810,69 @@ private fun ProfileCard(
                     )
                 }
             }
-            MainActionMenu(title, tvFocus != null, actionsExpanded, onDismiss = { actionsExpanded = false }) {
-                listOf(
-                    mainMenuAction(R.string.mainPingProfileAction, Icons.Outlined.WifiTethering, onClick = onPing),
-                    mainMenuAction(R.string.editProfile, Icons.Outlined.Edit, onClick = onEdit),
-                    mainMenuAction(R.string.copyProfileJson, Icons.Outlined.ContentCopy) {
-                        copyProfileJson(context, profile.profile.config, feedback)
-                    },
-                    mainMenuAction(R.string.copyProfileDeepLink, Icons.Outlined.Link) {
-                        copyProfileDeepLink(context, scope, profile.profile.config, feedback)
-                    },
-                    mainMenuAction(R.string.deleteProfile, Icons.Outlined.DeleteOutline, isDestructive = true, onClick = onDelete),
-                )
+            if (actionsExpanded) {
+                val scope = rememberCoroutineScope()
+                MainActionMenu(title, tvFocus != null, actionsExpanded, onDismiss = { actionsExpanded = false }) {
+                    listOf(
+                        mainMenuAction(R.string.mainPingProfileAction, Icons.Outlined.WifiTethering, onClick = onPing),
+                        mainMenuAction(R.string.editProfile, Icons.Outlined.Edit, onClick = onEdit),
+                        mainMenuAction(R.string.copyProfileJson, Icons.Outlined.ContentCopy) {
+                            copyProfileJson(context, profile.profile.config, feedback)
+                        },
+                        mainMenuAction(R.string.copyProfileDeepLink, Icons.Outlined.Link) {
+                            copyProfileDeepLink(context, scope, profile.profile.config, feedback)
+                        },
+                        mainMenuAction(R.string.deleteProfile, Icons.Outlined.DeleteOutline, isDestructive = true, onClick = onDelete),
+                    )
+                }
             }
         }
     }
 
     if (tvFocus != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        val pressScale by animateFloatAsState(
+            targetValue = if (pressed) 0.988f else 1f,
+            animationSpec = spring(dampingRatio = 0.84f, stiffness = 760f),
+            label = "profile_card_scale",
+        )
+        val accentColor by animateColorAsState(
+            targetValue = if (isSelected) {
+                YaxcTheme.extendedColors.success
+            } else {
+                MaterialTheme.colorScheme.primary
+            },
+            animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+            label = "profile_card_accent",
+        )
+        val borderColor by animateColorAsState(
+            targetValue = if (isSelected) {
+                YaxcTheme.extendedColors.success.copy(alpha = 0.82f)
+            } else {
+                yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.92f)
+            },
+            animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+            label = "profile_card_border",
+        )
+        val accentAlpha by animateFloatAsState(
+            targetValue = if (isSelected) 0.38f else 0.08f,
+            animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+            label = "profile_card_accent_alpha",
+        )
+        val shadowElevation by animateDpAsState(
+            targetValue = if (isSelected) 20.dp else 10.dp,
+            animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+            label = "profile_card_shadow",
+        )
+        val tvSelection = Modifier.testTag("profile:${profile.profile.id}")
+            .semantics { selected = isSelected }
+            .scale(pressScale)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onSelect,
+            )
         YaxcGlassPanel(
             modifier = Modifier,
             shape = shape,
@@ -2934,7 +2889,7 @@ private fun ProfileCard(
             ) {
                 Row(
                     modifier = Modifier.weight(1f)
-                        .yaxcTvFocus(shape).then(selection).heightIn(min = 56.dp)
+                        .yaxcTvFocus(shape).then(tvSelection).heightIn(min = 56.dp)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -2974,21 +2929,20 @@ private fun ProfileCard(
         }
     } else {
         val isLight = yaxcIsLightTheme()
-        val rowBgColor by animateColorAsState(
-            targetValue = when {
-                isSelected && isLight -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.56f)
-                isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)
-                else -> Color.Transparent
-            },
-            animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
-            label = "profile_row_bg",
-        )
+        val rowBgColor = when {
+            isSelected && isLight -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.56f)
+            isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)
+            else -> Color.Transparent
+        }
+        val rowShape = RoundedCornerShape(14.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .testTag("profile:${profile.profile.id}")
+                .semantics { selected = isSelected }
+                .clip(rowShape)
                 .background(rowBgColor)
-                .then(selection)
+                .clickable(onClick = onSelect)
                 .padding(horizontal = 10.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),

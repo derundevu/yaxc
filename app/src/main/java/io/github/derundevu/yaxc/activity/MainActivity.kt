@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -181,8 +182,8 @@ class MainActivity : AppCompatActivity() {
                     batchPingCompleted = uiState.batchPingCompleted,
                     batchPingTotal = uiState.batchPingTotal,
                     appVersion = BuildConfig.VERSION_NAME,
-                    xrayVersion = XrayCore.version(),
-                    tun2socksVersion = getString(R.string.tun2socksVersion),
+                    xrayVersion = remember { XrayCore.version() },
+                    tun2socksVersion = remember { getString(R.string.tun2socksVersion) },
                     appUpdateState = appUpdateManager.uiState,
                     onCheckAppUpdate = ::checkAppUpdate,
                     onDownloadAppUpdate = ::downloadAppUpdate,
