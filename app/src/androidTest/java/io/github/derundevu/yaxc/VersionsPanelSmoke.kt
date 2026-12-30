@@ -79,6 +79,13 @@ class VersionsPanelSmoke {
                         compose.onAllNodes(androidx.compose.ui.test.hasText("Настройки")).fetchSemanticsNodes().isNotEmpty()
                     }
                     compose.onNodeWithText("Настройки").performClick()
+                    compose.waitUntil(15_000) {
+                        compose.onAllNodes(androidx.compose.ui.test.hasText("О приложении")).fetchSemanticsNodes().isNotEmpty()
+                    }
+                    compose.onNodeWithText("О приложении").performClick()
+                    compose.waitUntil(15_000) {
+                        compose.onAllNodes(hasTestTag("settings:versions")).fetchSemanticsNodes().isNotEmpty()
+                    }
                     compose.onNodeWithTag("settings:versions").performScrollTo().assertIsDisplayed()
                     capture(activity, "versions-panel-ru")
                     compose.onNodeWithTag("settings:whats-new").performClick()

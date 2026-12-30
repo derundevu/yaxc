@@ -830,8 +830,7 @@ class SubscriptionRefreshHelperTest : RoomTestSupport() {
                     saved.forEach {
                         val outbound = JSONObject(it.config).getJSONArray("outbounds").getJSONObject(0)
                         assertEquals("vless", outbound.getString("protocol"))
-                        assertEquals("127.0.0.1", outbound.getJSONObject("settings").getJSONArray("vnext")
-                            .getJSONObject(0).getString("address"))
+                        assertEquals("127.0.0.1", outbound.getJSONObject("settings").getString("address"))
                     }
                 }
                 assertEquals(if (index == 0) Link.Type.Json else Link.Type.Subscription, links.find(link.id)!!.type)

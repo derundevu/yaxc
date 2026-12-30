@@ -135,10 +135,11 @@ class SubscriptionImportIntegrationTest {
             stored.forEach { profile ->
                 val outbound = JSONObject(profile.config).getJSONArray("outbounds").getJSONObject(0)
                 assertEquals("vless", outbound.getString("protocol"))
-                val endpoint = outbound.getJSONObject("settings").getJSONArray("vnext").getJSONObject(0)
+                val endpoint = outbound.getJSONObject("settings")
+                assertFalse(endpoint.has("vnext"))
                 assertEquals("127.0.0.1", endpoint.getString("address"))
                 assertEquals(9443, endpoint.getInt("port"))
-                assertEquals("00000000-0000-4000-8000-000000000001", endpoint.getJSONArray("users").getJSONObject(0).getString("id"))
+                assertEquals("00000000-0000-4000-8000-000000000001", endpoint.getString("id"))
                 assertEquals("/synthetic?token=a+b", outbound.getJSONObject("streamSettings")
                     .getJSONObject("wsSettings").getString("path"))
             }

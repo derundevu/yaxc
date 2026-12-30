@@ -16,12 +16,12 @@ import (
 
 	"github.com/xtls/xray-core/app/observatory"
 	"github.com/xtls/xray-core/app/router"
+	"github.com/xtls/xray-core/app/routing"
+	"github.com/xtls/xray-core/common/buf"
 	v2net "github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/serial"
 	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/core"
-	"github.com/xtls/xray-core/features/routing"
-	"github.com/xtls/xray-core/transport"
 )
 
 const liveHealthMetadata = "_yaxcLiveHealth"
@@ -140,7 +140,7 @@ type liveHealth struct {
 
 type healthProbeDispatcher struct{ routing.Dispatcher }
 
-func (d healthProbeDispatcher) Dispatch(ctx context.Context, dest v2net.Destination) (*transport.Link, error) {
+func (d healthProbeDispatcher) Dispatch(ctx context.Context, dest v2net.Destination) (*buf.Link, error) {
 	// Tagged dialing creates a fresh session and suppresses DNS for its
 	// bootstrap callers. A health GET is application traffic: keep its forced
 	// outbound tag, but let that outbound apply its configured targetStrategy.
@@ -271,8 +271,8 @@ func prepareLiveHealth(server *core.Instance, document map[string]any, entries m
 	}
 	monitor := previous
 	if monitor == nil {
-		dispatcher, ok := server.GetFeature(routing.DispatcherType()).(routing.Dispatcher)
-		if !ok {
+		dispatcher := server.Dispatcher
+		if dispatcher == nil {
 			return nil, nil, errors.New("managed availability requires the core dispatcher")
 		}
 		ctx, cancel := context.WithCancel(server.Context())
@@ -324,8 +324,8 @@ func (p *healthPlan) managedCandidates() map[string]router.ManagedBalancerCandid
 }
 
 func bindInitialHealth(server *core.Instance, config *core.Config, plan *healthPlan) error {
-	runtimeRouter, ok := server.GetFeature(routing.RouterType()).(*router.Router)
-	if !ok {
+	runtimeRouter := server.Router
+	if runtimeRouter == nil {
 		return errors.New("managed availability requires the mutable router")
 	}
 	for _, app := range config.App {

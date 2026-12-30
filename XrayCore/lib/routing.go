@@ -15,15 +15,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/xtls/xray-core/app/outbound"
+	outboundmanager "github.com/xtls/xray-core/app/proxyman/outbound"
 	"github.com/xtls/xray-core/app/router"
 	"github.com/xtls/xray-core/common/serial"
 	"github.com/xtls/xray-core/core"
-	"github.com/xtls/xray-core/features/inbound"
-	"github.com/xtls/xray-core/features/outbound"
-	"github.com/xtls/xray-core/features/routing"
 	"github.com/xtls/xray-core/infra/conf"
 	jsonreader "github.com/xtls/xray-core/infra/conf/json"
-	"github.com/xtls/xray-core/proxy"
 	"github.com/xtls/xray-core/proxy/socks"
 )
 
@@ -142,7 +140,10 @@ func newRoutingState(document map[string]any, server *core.Instance, config *cor
 		originals: make(map[string]bool, len(outbounds)),
 		prefix:    "_yaxc.live." + hex.EncodeToString(nonce[:]) + ".", retained: len(outbounds),
 	}
-	manager := server.GetFeature(outbound.ManagerType()).(outbound.Manager)
+	manager := server.Outbound
+	if manager == nil {
+		return nil, errors.New("core outbound manager is unavailable")
+	}
 	var untagged []outbound.Handler
 	for _, handler := range manager.ListHandlers(context.Background()) {
 		if handler.Tag() == "" {
@@ -265,7 +266,10 @@ func prepareAccounts(server *core.Instance, before, after map[string]any) ([]acc
 	oldValues, _ := before["inbounds"].([]any)
 	newValues, _ := after["inbounds"].([]any)
 	var replacements []accountReplacement
-	manager := server.GetFeature(inbound.ManagerType()).(inbound.Manager)
+	manager := server.Inbound
+	if manager == nil {
+		return nil, errors.New("cannot locate SOCKS inbound manager for live accounts")
+	}
 	for i, value := range newValues {
 		entry := object(value)
 		protocol := stringValue(entry["protocol"])
@@ -308,11 +312,7 @@ func prepareAccounts(server *core.Instance, before, after map[string]any) ([]acc
 		if err != nil {
 			return nil, errors.New("cannot locate SOCKS inbound for live accounts")
 		}
-		provider, ok := handler.(interface{ GetInbound() proxy.Inbound })
-		if !ok {
-			return nil, errors.New("SOCKS inbound does not support live accounts")
-		}
-		instance, ok := provider.GetInbound().(*socks.Server)
+		instance, ok := handler.Proxy.(*socks.Server)
 		if !ok {
 			return nil, errors.New("inbound is not a SOCKS server")
 		}
@@ -414,11 +414,10 @@ func liveRouterConfig(document map[string]any, entries map[string]*liveOutbound,
 		if healthBased {
 			// Observatory results use logical tags. Preserve those tags while the
 			// observed handlers are unchanged; never apply stale health to a new version.
-			selector, ok := manager.(outbound.HandlerSelector)
-			if !ok {
+			if manager == nil {
 				return nil, errors.New("outbound manager cannot select observed members")
 			}
-			for _, tag := range selector.Select(balancer.OutboundSelector) {
+			for _, tag := range manager.Select(balancer.OutboundSelector) {
 				if state.originals[tag] && (entries[tag] == nil || !entries[tag].original) {
 					return nil, errors.New("changing observatory-backed balancer members requires an explicit reconnect")
 				}
@@ -562,7 +561,10 @@ func ApplyRouting(configText string) error {
 	if newVersions > 0 && state.retained+newVersions > maxLiveOutboundVersions {
 		return errors.New("live outbound retention limit reached; restart explicitly to release retired connections")
 	}
-	manager := coreServer.GetFeature(outbound.ManagerType()).(outbound.Manager)
+	manager := coreServer.Outbound
+	if manager == nil {
+		return errors.New("core outbound manager is unavailable")
+	}
 	candidateRouter, err := liveRouterConfig(document, entries, state, manager)
 	if err != nil {
 		return err
@@ -618,11 +620,11 @@ func ApplyRouting(configText string) error {
 			if err != nil {
 				return rollback(err)
 			}
-			raw, err := core.CreateObject(coreServer, config)
+			raw, err := outboundmanager.NewHandler(coreServer.Ctx, config, coreServer.Policy, coreServer.Stats, core.NewOutboundProxy)
 			if err != nil {
 				return rollback(err)
 			}
-			entry.handler = &exactOutboundHandler{Handler: raw.(outbound.Handler)}
+			entry.handler = &exactOutboundHandler{Handler: raw}
 		}
 		// AddHandler inserts before calling Start; include the failing handler
 		// in rollback too. RemoveHandler does not Close it in this core.
@@ -631,8 +633,8 @@ func ApplyRouting(configText string) error {
 			return rollback(err)
 		}
 	}
-	runtimeRouter, ok := coreServer.GetFeature(routing.RouterType()).(*router.Router)
-	if !ok {
+	runtimeRouter := coreServer.Router
+	if runtimeRouter == nil {
 		return rollback(errors.New("running router does not support live replacement"))
 	}
 	// Old routers keep their old physical tags. Publish identities first, then

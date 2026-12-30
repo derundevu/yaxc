@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/xtls/xray-core/common/session"
-	"github.com/xtls/xray-core/features/stats"
 )
 
 func TestConnectionCapturePreferenceSurvivesClearStopStartWithoutReplacingNativeCore(t *testing.T) {
@@ -48,7 +47,7 @@ func TestConnectionCapturePreferenceSurvivesClearStopStartWithoutReplacingNative
 	if observation := ledger.Open(connectionMetadataFixture(1)); observation != nil {
 		t.Fatal("disabled ledger admitted observation")
 	}
-	counter, err := server.GetFeature(stats.ManagerType()).(stats.Manager).RegisterCounter("capture-lifecycle-sentinel")
+	counter, err := server.Stats.RegisterCounter("capture-lifecycle-sentinel")
 	if err != nil {
 		t.Fatal(err)
 	}

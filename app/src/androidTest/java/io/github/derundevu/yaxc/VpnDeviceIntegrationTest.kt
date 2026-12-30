@@ -1066,6 +1066,9 @@ class VpnDeviceIntegrationTest {
         settings.primaryDns = "192.0.2.53"
         settings.secondaryDns = "192.0.2.54"
         settings.connectionHistoryOnDisk = false
+        val repository = (context.applicationContext as Yaxc).connectionRepository
+        repository.setCaptureEnabled(true)
+        compose.waitUntil(10_000) { repository.state.value.captureEnabled }
         val coreBeforeImport = """{"domainStrategy":"AsIs","rules":[
             {"port":"53,853","outboundTag":"block"},
             {"domain":["full:proxy.invalid","full:mode-only.invalid"],"outboundTag":"proxy"}
@@ -1167,7 +1170,6 @@ class VpnDeviceIntegrationTest {
                 captureActivitySurface(activity, "core-routing-restored-mode")
             }
 
-            val repository = (context.applicationContext as Yaxc).connectionRepository
             suspend fun requireRoute(stage: String, host: String, peer: LoopbackTarget, route: String, throughTun: Boolean = false) {
                 val before = repository.state.value.connections.mapTo(HashSet()) { it.id }
                 val actual = if (throughTun) transferTunHttp(stage, direct.port, host) else transferSocksHttp(stage, direct.port, host)
@@ -1225,6 +1227,9 @@ class VpnDeviceIntegrationTest {
 
     @Test
     fun ordinaryVpnIgnoresSavedLiveRulesAndSurvivesSubscriptionMemberRemoval() = runBlocking {
+        val repository = (context.applicationContext as Yaxc).connectionRepository
+        repository.setCaptureEnabled(true)
+        compose.waitUntil(10_000) { repository.state.value.captureEnabled }
         // Permit these sniffed domains in the ordinary profile itself; its IP-only fixture rule
         // otherwise falls through to the fixture's catch-all block after HTTP sniffing.
         val ordinaryConfig = JSONObject(profile.config)
@@ -1264,7 +1269,7 @@ class VpnDeviceIntegrationTest {
             start()
             requireOrdinary("saved-rules-ignored")
             val unknownOwner = withTimeout(15_000) {
-                (context.applicationContext as Yaxc).connectionRepository.state.first { state ->
+                repository.state.first { state ->
                     state.connections.any { it.profileId == profile.id && it.uid == -1 }
                 }.connections.first { it.profileId == profile.id && it.uid == -1 }
             }

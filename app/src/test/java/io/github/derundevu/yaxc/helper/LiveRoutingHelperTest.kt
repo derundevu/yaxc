@@ -403,7 +403,7 @@ class LiveRoutingHelperTest : HelperSettingsTest() {
         val one = profile(1, linkId = 40, outbounds = """[
             {"tag":"proxy","protocol":"socks","settings":{"address":"192.0.2.1","port":1080},
              "streamSettings":{"sockopt":{"dialerProxy":"hop"},"xhttpSettings":{"extra":{"downloadSettings":{"sockopt":{"dialerProxy":"exit"}}}}}},
-            {"tag":"hop","protocol":"socks","streamSettings":{"sockopt":{"dialerProxy":"exit"}},"mux":{"enabled":true}},
+            {"tag":"hop","protocol":"vless","settings":{"address":"192.0.2.3","port":443,"id":"00000000-0000-4000-8000-000000000001","encryption":"none"},"streamSettings":{"sockopt":{"dialerProxy":"exit"}},"mux":{"enabled":true}},
             {"tag":"exit","protocol":"freedom","settings":{"domainStrategy":"UseIPv4"}}
         ]""")
         val two = profile(2, linkId = 70, outbounds = """[
@@ -423,7 +423,8 @@ class LiveRoutingHelperTest : HelperSettingsTest() {
         val download = primary.getJSONObject("streamSettings").getJSONObject("xhttpSettings").getJSONObject("extra").getJSONObject("downloadSettings")
         assertEquals(cloned[2].getString("tag"), download.getJSONObject("sockopt").getString("dialerProxy"))
         assertEquals(cloned[2].getString("tag"), cloned[1].getJSONObject("streamSettings").getJSONObject("sockopt").getString("dialerProxy"))
-        assertTrue(cloned[1].getJSONObject("mux").getBoolean("enabled"))
+        assertFalse(cloned[1].has("mux"))
+        assertEquals(8, cloned[1].getJSONObject("settings").getJSONObject("multiplex").getInt("maxInnerConns"))
         assertEquals("UseIPv4", cloned[2].getJSONObject("settings").getString("domainStrategy"))
         assertEquals(primary.getString("tag"), built.getJSONObject("routing").getJSONArray("rules").getJSONObject(0).getString("outboundTag"))
         assertEquals(listOf(primary.getString("tag"), cloned[3].getString("tag")),

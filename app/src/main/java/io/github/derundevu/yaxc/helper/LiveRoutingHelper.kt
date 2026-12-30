@@ -490,6 +490,7 @@ object LiveRoutingHelper {
                 edges[index].add(indices.getValue(newTag))
                 newTag
             }
+            ConfigHelper.normalizeLegacyOutbound(outbound)
         }
         val states = IntArray(objects.size)
         fun visit(index: Int) {

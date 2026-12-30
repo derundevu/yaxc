@@ -11,12 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/xtls/xray-core/app/outbound"
 	"github.com/xtls/xray-core/app/proxyman"
 	outboundmanager "github.com/xtls/xray-core/app/proxyman/outbound"
 	statscommand "github.com/xtls/xray-core/app/stats/command"
 	"github.com/xtls/xray-core/common/platform"
-	"github.com/xtls/xray-core/features/outbound"
-	"github.com/xtls/xray-core/features/stats"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -26,7 +25,9 @@ type routingTestOutbound struct {
 	tag string
 }
 
-func (h *routingTestOutbound) Tag() string { return h.tag }
+func (h *routingTestOutbound) Tag() string  { return h.tag }
+func (h *routingTestOutbound) Start() error { return nil }
+func (h *routingTestOutbound) Close() error { return nil }
 
 func TestStagedVersionsAreInvisibleToOldPrefixBalancers(t *testing.T) {
 	manager, err := outboundmanager.New(context.Background(), &proxyman.OutboundConfig{})
@@ -135,7 +136,7 @@ func TestServiceRegisteredApiTargetKeepsItsCounterAndListenerThroughApply(t *tes
 			t.Error(err)
 		}
 	})
-	counter, err := coreServer.GetFeature(stats.ManagerType()).(stats.Manager).RegisterCounter("live-sentinel")
+	counter, err := coreServer.Stats.RegisterCounter("live-sentinel")
 	if err != nil {
 		t.Fatal(err)
 	}

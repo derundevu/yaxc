@@ -370,18 +370,12 @@ class LinkHelper(
         val id = uri.userInfo?.takeIf { it.isNotBlank() } ?: return null
         val query = parseQuery(uri.rawQuery)
 
-        val user = JSONObject()
-        user.put("id", id)
-        user.put("encryption", query["encryption"].orEmpty().ifBlank { "none" })
-        putIfNotBlank(user, "flow", query["flow"])
-
-        val vnext = JSONObject()
-        vnext.put("address", address)
-        vnext.put("port", port)
-        vnext.put("users", JSONArray().put(user))
-
         val settings = JSONObject()
-        settings.put("vnext", JSONArray().put(vnext))
+        settings.put("address", address)
+        settings.put("port", port)
+        settings.put("id", id)
+        settings.put("encryption", query["encryption"].orEmpty().ifBlank { "none" })
+        putIfNotBlank(settings, "flow", query["flow"])
 
         val streamSettings = JSONObject()
         streamSettings.put("network", normalizeNetwork(query["type"]))
