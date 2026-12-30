@@ -432,6 +432,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     ?.optJSONObject(0)
                     ?.optString("address")
                     ?.takeIf { it.isNotBlank() }
+                ?: settings.optJSONArray("servers")
+                    ?.optJSONObject(0)
+                    ?.optString("address")
+                    ?.takeIf { it.isNotBlank() }
                 ?: streamSettings.optJSONObject("realitySettings")
                     ?.optString("serverName")
                     ?.takeIf { it.isNotBlank() }

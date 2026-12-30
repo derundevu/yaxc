@@ -823,9 +823,9 @@
     <string name="profileVisualRealityShortId">Short ID</string>
     <string name="profileVisualRealitySpiderX">SpiderX</string>
     <string name="profileVisualRealityMldsa">ML-DSA-65 verify</string>
-    <string name="profileVisualMuxEnabled">Enable Mux</string>
-    <string name="profileVisualMuxConcurrency">Mux concurrency</string>
-    <string name="profileVisualMuxXudpConcurrency">XUDP concurrency</string>
+    <string name="profileVisualMuxEnabled">Enable Multiplex</string>
+    <string name="profileVisualMuxConcurrency">Max inner connections</string>
+    <string name="profileVisualMuxXudpConcurrency">XUDP max inner connections</string>
     <string name="profileVisualTcpFastOpen">TCP Fast Open</string>
     <string name="profileVisualTriStateDefault">Default</string>
     <string name="profileVisualTriStateOn">On</string>

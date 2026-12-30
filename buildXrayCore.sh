@@ -99,6 +99,7 @@ prepare_go() {
 
 build_android() {
   echo "Building XrayCore for $TARGET"
+  export CGO_LDFLAGS_ALLOW="${CGO_LDFLAGS_ALLOW:--l:libcronet\\.a}"
   local targets="android/$TARGET"
   if [[ "$TARGET" == "all" ]]; then
     targets="android/arm,android/arm64,android/386,android/amd64"

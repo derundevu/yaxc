@@ -19,21 +19,23 @@ The tunnel's nested submodules have their own URLs and pinned commits; they were
 [`XrayCore/go.mod`](../XrayCore/go.mod) replaces `github.com/xtls/xray-core` and `github.com/xtls/libxray`
 with local directories. Do not rename module paths/imports just because the Git remote is a fork.
 
-### Current candidate: proxide 26.11.9.7 with Naive
+### Current candidate: proxide 26.12.22.1 with Naive
 
-The Android build uses the source tagged [proxide v26.11.9.7](https://github.com/derundevu/proxide/tree/v26.11.9.7),
-commit `895bf1b157591d1c725ce77507fc018f9aed11f5`, based on upstream Xray **26.11.9**.
-The canonical module path and local replacements remain unchanged; `XrayCore/go.mod` records
-`v1.260327.1-0.20261206162441-895bf1b15759`.
+The Android build uses the source tagged [proxide v26.12.22.1](https://github.com/derundevu/proxide/tree/v26.12.22.1),
+commit `bd7ae3589d06a76ba3940207619100baf905181b`, based on upstream Xray **26.12.22**.
+The canonical module path and local `replace` directives in `XrayCore/go.mod` (`./Xray-core` and `./libXray`)
+remain unchanged.
 
-This revision fixes VLESS Vision with cancellable probes and retains `settings.quicCongestionControl`,
-which preserves an explicit BBR choice in sing-box Naive JSON. The standard proxide CLI release ZIPs are
-built without Naive; build the Android AAR from the pinned source, not a downloaded CLI binary.
+This revision merges upstream Xray **26.12.22** (flat outbound `settings`, `raw` transport naming, VLESS/VMess
+`settings.multiplex`, `core.Instance` field APIs, `buf.Link`) with `proxide`'s cancellable VLESS Vision probes,
+Naive outbound (`settings.quicCongestionControl`, sing UoT v2), and `XrayCore/lib` wrappers. The standard proxide
+CLI release ZIPs are built without Naive; build the Android AAR from the pinned source, not a downloaded CLI binary.
 
-The retained libXray pin remains `ae5f78b63aee108c4fc21d08be8221fb2f5f8e41`; the parent owns Naive share conversion.
-Its standalone builder still targets upstream .31, while app imports use the replaced core. Go **1.27.3**,
-gomobile, XrayHelper and tunnel pins remain unchanged. Cronet Go bindings are pinned to `0d28acc44093`,
-native archives to `c10c03c318db`, through the locked module graph.
+The `libXray` submodule is pinned to commit `3fd0ecb48c09141362b44ae1fd01eff4ba194406` (`yaxc/migration-26.12.22`),
+updated for `v26.12.22` (`conf.Address` value fields, addressable share-config marshaling, flat VMess settings);
+the parent still owns Naive share conversion. Go **1.27.3**, gomobile, XrayHelper and tunnel pins remain unchanged.
+Cronet Go bindings are pinned to `0d28acc44093`, native archives to `c10c03c318db`, through the locked module graph.
+`buildXrayCore.sh` sets `CGO_LDFLAGS_ALLOW="${CGO_LDFLAGS_ALLOW:--l:libcronet\.a}"` for Go 1.27+ cgo builds.
 
 `buildXrayCore.sh` enables `with_naive_outbound` and statically links the matching Android Cronet archive into
 each `libgojni.so`; no separately loaded `libcronet.so` is required on Android. Host regressions use

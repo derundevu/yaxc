@@ -1,0 +1,16 @@
+## What's new in 2.0.0
+
+### Interface redesign
+
+- Refreshed the entire app with an edge-to-edge layout, a glass Hero connection card, borderless tonal groups with hairline dividers, unified dialogs and sheets, tonal inputs, and improved dark-theme contrast.
+- Unified tablet and Android TV workspaces with inline master-detail Routing and Settings panes (including Live, Apps and Core routing, Preferences, Resources, Links, Logs, Device Transfer, and About).
+- Updated the visual profile editor, share/import links, and runtime generation for flat Xray 26.12.22 outbound settings (`raw` transport, VLESS/VMess `settings.multiplex`), while automatically migrating existing stored profiles.
+
+### Performance and navigation
+
+- Sped up startup, profile list scrolling, and root tab transitions by eliminating offscreen passes and moving profile mapping off the UI thread.
+- Improved Android TV D-pad navigation: text fields stay non-editing during focus traversal until selected, focus rings stay crisp inside rounded cards, and Preferences/Logs focus movement stays predictable.
+
+### Core and dependencies
+
+- Upgraded Xray core to **26.12.22** (**proxide 26.12.22.1** with Naive) and updated `libXray` share conversion to match.

@@ -43,7 +43,7 @@ class NaiveUiSmoke {
         val context = instrumentation.targetContext
         check(context.packageName == "io.github.derundevu.yaxc.regression")
         check(!TProxyService.isActive())
-        assertEquals("26.11.9.4", XrayCore.version())
+        assertEquals("26.12.22.1", XrayCore.version())
         val settings = Settings(context)
         val oldLanguage = settings.languageTag
         val oldRefresh = settings.refreshLinksOnOpen
@@ -57,12 +57,12 @@ class NaiveUiSmoke {
             SourcePeer().use { peer ->
                 ActivityScenario.launch<LinksManagerActivity>(LinksManagerActivity.openLink(context,
                     Link(name = "Synthetic Naive smoke", address = peer.url))).use {
-                    compose.onNodeWithText(context.getString(R.string.createSource)).performScrollTo().performClick()
+                    compose.onNodeWithText(context.getString(R.string.createSource)).performClick()
                     waitText(context.getString(R.string.subscriptionHttpWarningTitle))
                     assertEquals(0, peer.requests.get())
                     compose.onNodeWithText(context.getString(R.string.cancel)).performClick()
                     assertEquals(0, peer.requests.get())
-                    compose.onNodeWithText(context.getString(R.string.createSource)).performScrollTo().performClick()
+                    compose.onNodeWithText(context.getString(R.string.createSource)).performClick()
                     compose.onNodeWithText(context.getString(R.string.subscriptionHttpConfirm)).performClick()
                     waitText("Unavailable node · anytls")
                     capture("naive-source-warning")
@@ -120,6 +120,9 @@ class NaiveUiSmoke {
                 ActivityScenario.launch(MainActivity::class.java).use {
                     waitText("Settings")
                     compose.onNodeWithText("Settings").performClick()
+                    waitText("About")
+                    compose.onNodeWithText("About").performClick()
+                    compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("settings:licenses")).fetchSemanticsNodes().isNotEmpty() }
                     compose.onNodeWithTag("settings:licenses").performScrollTo().performClick()
                     compose.waitUntil(15_000) { compose.onAllNodesWithText("NOTICE.txt").fetchSemanticsNodes().isNotEmpty() }
                     compose.onNodeWithTag("licenses:dialog").assertIsDisplayed()

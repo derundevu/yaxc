@@ -237,6 +237,10 @@ object ProfileVisualConfigHelper {
         return normalized !in setOf("freedom", "blackhole", "dns")
     }
 
+    fun supportsMultiplex(protocol: String): Boolean {
+        return protocol.trim().lowercase() in setOf("vless", "vmess")
+    }
+
     private fun pickDefaultOutboundIndex(outbounds: List<ProfileOutboundDraft>): Int {
         val proxyTagged = outbounds.indexOfFirst { it.tag.equals("proxy", ignoreCase = true) }
         if (proxyTagged >= 0) return proxyTagged
@@ -277,39 +281,40 @@ object ProfileVisualConfigHelper {
         when (normalizedProtocol) {
             "vless", "vmess" -> {
                 val server = settings.optJSONArray("vnext")?.optJSONObject(0)
-                if (server != null) {
-                    address = server.optString("address")
-                    port = optPort(server, "port")
-                    val user = server.optJSONArray("users")?.optJSONObject(0)
-                    if (user != null) {
-                        userId = user.optString("id")
-                        if (normalizedProtocol == "vless") {
-                            vlessFlow = user.optString("flow")
-                            vlessEncryption = user.optString("encryption").ifBlank { "none" }
-                        } else {
-                            vmessSecurity = user.optString("security").ifBlank { "auto" }
-                            vmessAlterId = optIntString(user, "alterId")
-                        }
+                val user = server?.optJSONArray("users")?.optJSONObject(0)
+                address = settings.optString("address").ifBlank { server?.optString("address").orEmpty() }
+                port = optPort(settings, "port").ifBlank { server?.let { optPort(it, "port") }.orEmpty() }
+                userId = settings.optString("id").ifBlank { user?.optString("id").orEmpty() }
+                if (normalizedProtocol == "vless") {
+                    vlessFlow = settings.optString("flow").ifBlank { user?.optString("flow").orEmpty() }
+                    vlessEncryption = settings.optString("encryption").ifBlank {
+                        user?.optString("encryption").orEmpty()
+                    }.ifBlank { "none" }
+                } else {
+                    vmessSecurity = settings.optString("security").ifBlank {
+                        user?.optString("security").orEmpty()
+                    }.ifBlank { "auto" }
+                    vmessAlterId = optIntString(settings, "alterId").ifBlank {
+                        user?.let { optIntString(it, "alterId") }.orEmpty()
                     }
                 }
             }
             "trojan" -> {
                 val server = settings.optJSONArray("servers")?.optJSONObject(0)
-                if (server != null) {
-                    address = server.optString("address")
-                    port = optPort(server, "port")
-                    password = server.optString("password")
-                }
+                address = settings.optString("address").ifBlank { server?.optString("address").orEmpty() }
+                port = optPort(settings, "port").ifBlank { server?.let { optPort(it, "port") }.orEmpty() }
+                password = settings.optString("password").ifBlank { server?.optString("password").orEmpty() }
             }
             "shadowsocks" -> {
                 val server = settings.optJSONArray("servers")?.optJSONObject(0)
-                if (server != null) {
-                    address = server.optString("address")
-                    port = optPort(server, "port")
-                    ssMethod = server.optString("method").ifBlank { "aes-256-gcm" }
-                    password = server.optString("password")
-                    ssUot = server.optBoolean("uot", false)
-                }
+                address = settings.optString("address").ifBlank { server?.optString("address").orEmpty() }
+                port = optPort(settings, "port").ifBlank { server?.let { optPort(it, "port") }.orEmpty() }
+                ssMethod = settings.optString("method").ifBlank {
+                    server?.optString("method").orEmpty()
+                }.ifBlank { "aes-256-gcm" }
+                password = settings.optString("password").ifBlank { server?.optString("password").orEmpty() }
+                ssUot = if (settings.has("uot")) settings.optBoolean("uot", false)
+                else server?.optBoolean("uot", false) ?: false
             }
             "naive" -> {
                 address = settings.optString("address")
@@ -327,15 +332,11 @@ object ProfileVisualConfigHelper {
             }
             "socks", "http" -> {
                 val server = settings.optJSONArray("servers")?.optJSONObject(0)
-                if (server != null) {
-                    address = server.optString("address")
-                    port = optPort(server, "port")
-                    val user = server.optJSONArray("users")?.optJSONObject(0)
-                    if (user != null) {
-                        username = user.optString("user")
-                        password = user.optString("pass")
-                    }
-                }
+                val user = server?.optJSONArray("users")?.optJSONObject(0)
+                address = settings.optString("address").ifBlank { server?.optString("address").orEmpty() }
+                port = optPort(settings, "port").ifBlank { server?.let { optPort(it, "port") }.orEmpty() }
+                username = settings.optString("user").ifBlank { user?.optString("user").orEmpty() }
+                password = settings.optString("pass").ifBlank { user?.optString("pass").orEmpty() }
             }
             "hysteria" -> {
                 val server = settings.optJSONArray("servers")?.optJSONObject(0)
@@ -414,10 +415,23 @@ object ProfileVisualConfigHelper {
         val realitySpiderX = reality?.optString("spiderX").orEmpty()
         val realityMldsa65Verify = reality?.optString("mldsa65Verify").orEmpty()
 
+        val multiplex = if (supportsMultiplex(normalizedProtocol)) settings.optJSONObject("multiplex") else null
         val mux = obj.optJSONObject("mux")
-        val muxEnabled = mux?.optBoolean("enabled", false) ?: false
-        val muxConcurrency = optIntString(mux, "concurrency")
-        val muxXudpConcurrency = optIntString(mux, "xudpConcurrency")
+        val muxEnabled = when {
+            multiplex != null -> multiplex.optInt("maxInnerConns", 0) > 0 || multiplex.optInt("xudpMaxInnerConns", 0) > 0
+            supportsMultiplex(normalizedProtocol) && mux != null -> mux.optBoolean("enabled", false)
+            else -> false
+        }
+        val muxConcurrency = when {
+            multiplex != null -> multiplex.optInt("maxInnerConns", 0).takeIf { it > 0 }?.toString().orEmpty()
+            supportsMultiplex(normalizedProtocol) && mux != null -> optIntString(mux, "concurrency").takeIf { it.toIntOrNull()?.let { c -> c > 0 } == true }.orEmpty()
+            else -> ""
+        }
+        val muxXudpConcurrency = when {
+            multiplex != null -> multiplex.optInt("xudpMaxInnerConns", 0).takeIf { it > 0 }?.toString().orEmpty()
+            supportsMultiplex(normalizedProtocol) && mux != null -> optIntString(mux, "xudpConcurrency").takeIf { it.toIntOrNull()?.let { c -> c > 0 } == true }.orEmpty()
+            else -> ""
+        }
 
         val sockopt = stream.optJSONObject("sockopt")
         val tcpFastOpen = if (sockopt?.has("tcpFastOpen") == true && !sockopt.isNull("tcpFastOpen")) {
@@ -510,7 +524,7 @@ object ProfileVisualConfigHelper {
             }
         }
 
-        serializeMux(result, draft)
+        serializeMux(result, draft, normalizedProtocol)
         return result
     }
 
@@ -527,48 +541,35 @@ object ProfileVisualConfigHelper {
 
         when (normalizedProtocol) {
             "vless", "vmess" -> {
-                val vnext = settings.optJSONArray("vnext") ?: JSONArray()
-                val server = vnext.optJSONObject(0) ?: JSONObject()
-                putOrRemove(server, "address", draft.address.trim())
-                if (portNum != null) server.put("port", portNum) else server.remove("port")
-                val users = server.optJSONArray("users") ?: JSONArray()
-                val user = users.optJSONObject(0) ?: JSONObject()
-                putOrRemove(user, "id", draft.userId.trim())
+                settings.remove("vnext")
+                putOrRemove(settings, "address", draft.address.trim())
+                if (portNum != null) settings.put("port", portNum) else settings.remove("port")
+                putOrRemove(settings, "id", draft.userId.trim())
                 if (normalizedProtocol == "vless") {
-                    user.put("encryption", draft.vlessEncryption.trim().ifBlank { "none" })
-                    putOrRemove(user, "flow", draft.vlessFlow.trim())
+                    settings.put("encryption", draft.vlessEncryption.trim().ifBlank { "none" })
+                    putOrRemove(settings, "flow", draft.vlessFlow.trim())
                 } else {
-                    user.put("security", draft.vmessSecurity.trim().ifBlank { "auto" })
-                    draft.vmessAlterId.trim().toIntOrNull()?.let { user.put("alterId", it) } ?: user.remove("alterId")
+                    settings.put("security", draft.vmessSecurity.trim().ifBlank { "auto" })
+                    settings.remove("alterId")
                 }
-                users.put(0, user)
-                server.put("users", users)
-                vnext.put(0, server)
-                settings.put("vnext", vnext)
                 result.put("settings", settings)
             }
             "trojan" -> {
-                val servers = settings.optJSONArray("servers") ?: JSONArray()
-                val server = servers.optJSONObject(0) ?: JSONObject()
-                putOrRemove(server, "address", draft.address.trim())
-                if (portNum != null) server.put("port", portNum) else server.remove("port")
-                putOrRemove(server, "password", draft.password)
-                servers.put(0, server)
-                settings.put("servers", servers)
+                settings.remove("servers")
+                putOrRemove(settings, "address", draft.address.trim())
+                if (portNum != null) settings.put("port", portNum) else settings.remove("port")
+                putOrRemove(settings, "password", draft.password)
                 result.put("settings", settings)
             }
             "shadowsocks" -> {
-                val servers = settings.optJSONArray("servers") ?: JSONArray()
-                val server = servers.optJSONObject(0) ?: JSONObject()
-                putOrRemove(server, "address", draft.address.trim())
-                if (portNum != null) server.put("port", portNum) else server.remove("port")
-                putOrRemove(server, "method", draft.ssMethod.trim())
-                putOrRemove(server, "password", draft.password)
-                if (draft.ssUot || server.has("uot")) {
-                    if (draft.ssUot) server.put("uot", true) else server.remove("uot")
+                settings.remove("servers")
+                putOrRemove(settings, "address", draft.address.trim())
+                if (portNum != null) settings.put("port", portNum) else settings.remove("port")
+                putOrRemove(settings, "method", draft.ssMethod.trim())
+                putOrRemove(settings, "password", draft.password)
+                if (draft.ssUot || settings.has("uot")) {
+                    if (draft.ssUot) settings.put("uot", true) else settings.remove("uot")
                 }
-                servers.put(0, server)
-                settings.put("servers", servers)
                 result.put("settings", settings)
             }
             "naive" -> {
@@ -586,38 +587,23 @@ object ProfileVisualConfigHelper {
                 result.put("settings", settings)
             }
             "socks", "http" -> {
-                val servers = settings.optJSONArray("servers") ?: JSONArray()
-                val server = servers.optJSONObject(0) ?: JSONObject()
-                putOrRemove(server, "address", draft.address.trim())
-                if (portNum != null) server.put("port", portNum) else server.remove("port")
+                settings.remove("servers")
+                putOrRemove(settings, "address", draft.address.trim())
+                if (portNum != null) settings.put("port", portNum) else settings.remove("port")
                 if (draft.username.isNotBlank() || draft.password.isNotBlank()) {
-                    val users = server.optJSONArray("users") ?: JSONArray()
-                    val user = users.optJSONObject(0) ?: JSONObject()
-                    user.put("user", draft.username)
-                    user.put("pass", draft.password)
-                    users.put(0, user)
-                    server.put("users", users)
+                    settings.put("user", draft.username)
+                    settings.put("pass", draft.password)
                 } else {
-                    server.remove("users")
+                    settings.remove("user")
+                    settings.remove("pass")
                 }
-                servers.put(0, server)
-                settings.put("servers", servers)
                 result.put("settings", settings)
             }
             "hysteria" -> {
                 draft.hysteriaVersion.trim().toIntOrNull()?.let { settings.put("version", it) } ?: settings.remove("version")
-                val servers = settings.optJSONArray("servers")
-                if (servers != null || !settings.has("address")) {
-                    val targetServers = servers ?: JSONArray()
-                    val server = targetServers.optJSONObject(0) ?: JSONObject()
-                    putOrRemove(server, "address", draft.address.trim())
-                    if (portNum != null) server.put("port", portNum) else server.remove("port")
-                    targetServers.put(0, server)
-                    settings.put("servers", targetServers)
-                } else {
-                    putOrRemove(settings, "address", draft.address.trim())
-                    if (portNum != null) settings.put("port", portNum) else settings.remove("port")
-                }
+                settings.remove("servers")
+                putOrRemove(settings, "address", draft.address.trim())
+                if (portNum != null) settings.put("port", portNum) else settings.remove("port")
                 if (draft.hysteriaAuth.isNotBlank() && !result.optJSONObject("streamSettings")?.has("hysteriaSettings").orFalse()) {
                     settings.put("auth", draft.hysteriaAuth)
                 } else if (settings.has("auth") && draft.hysteriaAuth.isBlank()) {
@@ -791,22 +777,40 @@ object ProfileVisualConfigHelper {
         if (sockopt.length() > 0) stream.put("sockopt", sockopt) else stream.remove("sockopt")
     }
 
-    private fun serializeMux(result: JSONObject, draft: ProfileOutboundDraft) {
-        val existing = result.optJSONObject("mux")
-        val concurrency = draft.muxConcurrency.trim().toIntOrNull()
-        val xudpConcurrency = draft.muxXudpConcurrency.trim().toIntOrNull()
-        if (!draft.muxEnabled && existing == null && concurrency == null && xudpConcurrency == null) {
+    private fun serializeMux(result: JSONObject, draft: ProfileOutboundDraft, normalizedProtocol: String) {
+        if (!supportsMultiplex(normalizedProtocol)) {
+            if (normalizedProtocol != "naive") {
+                result.remove("mux")
+            }
+            result.optJSONObject("settings")?.let { settings ->
+                settings.remove("multiplex")
+                if (settings.length() == 0) result.remove("settings")
+            }
             return
         }
-        val mux = existing ?: JSONObject()
-        mux.put("enabled", draft.muxEnabled)
-        if (concurrency != null) mux.put("concurrency", concurrency) else mux.remove("concurrency")
-        if (xudpConcurrency != null) mux.put("xudpConcurrency", xudpConcurrency) else mux.remove("xudpConcurrency")
-        if (!draft.muxEnabled && mux.length() == 1 && existing == null) {
-            result.remove("mux")
+        result.remove("mux")
+        val settings = result.optJSONObject("settings") ?: JSONObject()
+        val maxInner = draft.muxConcurrency.trim().toIntOrNull()?.takeIf { it > 0 }
+        val xudpMaxInner = draft.muxXudpConcurrency.trim().toIntOrNull()?.takeIf { it > 0 }
+        if (!draft.muxEnabled) {
+            settings.remove("multiplex")
         } else {
-            result.put("mux", mux)
+            val multiplex = settings.optJSONObject("multiplex") ?: JSONObject()
+            if (maxInner != null) {
+                multiplex.put("maxInnerConns", maxInner)
+            } else if (xudpMaxInner == null) {
+                multiplex.put("maxInnerConns", 8)
+            } else {
+                multiplex.remove("maxInnerConns")
+            }
+            if (xudpMaxInner != null) {
+                multiplex.put("xudpMaxInnerConns", xudpMaxInner)
+            } else {
+                multiplex.remove("xudpMaxInnerConns")
+            }
+            settings.put("multiplex", multiplex)
         }
+        if (settings.length() > 0) result.put("settings", settings) else result.remove("settings")
     }
 
     private fun parseHeaders(text: String): JSONObject {

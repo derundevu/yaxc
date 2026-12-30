@@ -17,7 +17,6 @@ import (
 	"github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/core"
-	"github.com/xtls/xray-core/features/routing"
 )
 
 const connectionMetadataKey = "_yaxcConnectionProfiles"
@@ -185,7 +184,7 @@ func newConnectionLedger(server *core.Instance, document map[string]any, state *
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return nil, err
 	}
-	observer, ok := server.GetFeature(routing.DispatcherType()).(*dispatcher.DefaultDispatcher)
+	observer, ok := server.Dispatcher.(*dispatcher.DefaultDispatcher)
 	if !ok {
 		return nil, errors.New("core dispatcher does not support connection observation")
 	}

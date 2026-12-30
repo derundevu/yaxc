@@ -257,13 +257,13 @@ private fun VisualDetailList(
     val normalizedNetwork = outbound.network.trim().lowercase()
     val normalizedSecurity = outbound.security.trim().lowercase()
     val supportsTransportSecurity = ProfileVisualConfigHelper.supportsTransportAndSecurity(normalizedProtocol)
+    val supportsMultiplex = ProfileVisualConfigHelper.supportsMultiplex(normalizedProtocol)
 
     var advancedExpanded by rememberSaveable(outbound.id) {
         mutableStateOf(
-            outbound.muxEnabled ||
+            (supportsMultiplex && (outbound.muxEnabled || outbound.muxConcurrency.isNotBlank() || outbound.muxXudpConcurrency.isNotBlank())) ||
                 outbound.tcpFastOpen != null ||
-                outbound.dialerProxy.isNotBlank() ||
-                outbound.muxConcurrency.isNotBlank(),
+                outbound.dialerProxy.isNotBlank(),
         )
     }
     val expandRotation by animateFloatAsState(
@@ -459,36 +459,38 @@ private fun VisualDetailList(
                 )
                 AnimatedVisibility(visible = advancedExpanded) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        YaxcDivider()
-                        VisualSwitchRow(
-                            title = stringResource(R.string.profileVisualMuxEnabled),
-                            checked = outbound.muxEnabled,
-                            onCheckedChange = { checked ->
-                                onUpdate { it.copy(muxEnabled = checked) }
-                            },
-                            enabled = enabled,
-                        )
-                        if (outbound.muxEnabled) {
+                        if (supportsMultiplex) {
                             YaxcDivider()
-                            VisualTextField(
-                                label = stringResource(R.string.profileVisualMuxConcurrency),
-                                value = outbound.muxConcurrency,
-                                onValueChange = { value ->
-                                    onUpdate { it.copy(muxConcurrency = value.filter { ch -> ch.isDigit() || ch == '-' }) }
+                            VisualSwitchRow(
+                                title = stringResource(R.string.profileVisualMuxEnabled),
+                                checked = outbound.muxEnabled,
+                                onCheckedChange = { checked ->
+                                    onUpdate { it.copy(muxEnabled = checked) }
                                 },
-                                keyboardType = KeyboardType.Number,
                                 enabled = enabled,
                             )
-                            YaxcDivider()
-                            VisualTextField(
-                                label = stringResource(R.string.profileVisualMuxXudpConcurrency),
-                                value = outbound.muxXudpConcurrency,
-                                onValueChange = { value ->
-                                    onUpdate { it.copy(muxXudpConcurrency = value.filter { ch -> ch.isDigit() || ch == '-' }) }
-                                },
-                                keyboardType = KeyboardType.Number,
-                                enabled = enabled,
-                            )
+                            if (outbound.muxEnabled) {
+                                YaxcDivider()
+                                VisualTextField(
+                                    label = stringResource(R.string.profileVisualMuxConcurrency),
+                                    value = outbound.muxConcurrency,
+                                    onValueChange = { value ->
+                                        onUpdate { it.copy(muxConcurrency = value.filter { ch -> ch.isDigit() }) }
+                                    },
+                                    keyboardType = KeyboardType.Number,
+                                    enabled = enabled,
+                                )
+                                YaxcDivider()
+                                VisualTextField(
+                                    label = stringResource(R.string.profileVisualMuxXudpConcurrency),
+                                    value = outbound.muxXudpConcurrency,
+                                    onValueChange = { value ->
+                                        onUpdate { it.copy(muxXudpConcurrency = value.filter { ch -> ch.isDigit() }) }
+                                    },
+                                    keyboardType = KeyboardType.Number,
+                                    enabled = enabled,
+                                )
+                            }
                         }
                         YaxcDivider()
                         Column(

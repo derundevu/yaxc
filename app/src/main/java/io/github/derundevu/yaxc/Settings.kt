@@ -85,6 +85,9 @@ class Settings private constructor(private val context: Context, private val ini
         private val subscriptionWarningsLock = Any()
         private const val LEGACY_DEFAULT_USER_AGENT = "${BuildConfig.APPLICATION_ID}/${BuildConfig.VERSION_NAME}"
         private const val DEFAULT_USER_AGENT = "yaxc/${BuildConfig.VERSION_NAME}"
+        private val PREVIOUS_DEFAULT_USER_AGENT_PATTERN = Regex(
+            """^(?:yaxc|${Regex.escape(BuildConfig.APPLICATION_ID)}|io\.github\.derundevu\.yaxc(?:\.[^/\s]+)?)/\d+(?:\.\d+)*(?:[-+][^\s]+)?$""",
+        )
         private const val PREVIOUS_DEFAULT_PING_ADDRESS = "https://www.google.com"
         private const val DEFAULT_PING_TYPE = "get"
         private const val DEFAULT_ENCRYPTED_DNS = "https://1.1.1.1/dns-query"
@@ -305,7 +308,9 @@ class Settings private constructor(private val context: Context, private val ini
             val storedValue = sharedPreferences.getString("userAgent", null)?.trim()
             return when {
                 storedValue.isNullOrEmpty() -> DEFAULT_USER_AGENT
-                storedValue == LEGACY_DEFAULT_USER_AGENT -> {
+                storedValue == DEFAULT_USER_AGENT -> DEFAULT_USER_AGENT
+                storedValue == LEGACY_DEFAULT_USER_AGENT ||
+                    PREVIOUS_DEFAULT_USER_AGENT_PATTERN.matches(storedValue) -> {
                     if (initialize) sharedPreferences.edit { putString("userAgent", DEFAULT_USER_AGENT) }
                     DEFAULT_USER_AGENT
                 }
@@ -313,7 +318,14 @@ class Settings private constructor(private val context: Context, private val ini
                 else -> storedValue
             }
         }
-        set(value) = sharedPreferences.edit { putString("userAgent", value) }
+        set(value) {
+            val trimmed = value.trim()
+            if (trimmed.isEmpty() || trimmed == DEFAULT_USER_AGENT) {
+                sharedPreferences.edit { remove("userAgent") }
+            } else {
+                sharedPreferences.edit { putString("userAgent", trimmed) }
+            }
+        }
     val generatedXHwid: String
         get() {
             val storedValue = sharedPreferences.getString("generatedXHwid", null)?.trim()

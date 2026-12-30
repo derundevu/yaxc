@@ -105,14 +105,17 @@ internal object ProxyImportHelper {
         }
         optionalString(source, "network")?.let { if (it != "tcp") unsupported("Unsupported VLESS network restriction") }
         optionalString(source, "packet_encoding")?.let { if (it.isNotEmpty()) unsupported("Unsupported VLESS packet encoding") }
-        val account = JSONObject().put("id", user).put("encryption", "none")
-        optionalString(source, "flow")?.let { account.put("flow", it) }
+        val settings = JSONObject()
+            .put("address", server)
+            .put("port", port)
+            .put("id", user)
+            .put("encryption", "none")
+        optionalString(source, "flow")?.let { settings.put("flow", it) }
         val stream = JSONObject().put("network", "raw").put("security", "none")
         tls?.let { vlessTls(it, stream) }
         if (source.has("transport")) vlessTransport(source.getJSONObject("transport"), stream)
         if (source.has("tcp_fast_open")) stream.put("sockopt", JSONObject().put("tcpFastOpen", requiredBoolean(source, "tcp_fast_open")))
-        return JSONObject().put("protocol", "vless").put("settings", JSONObject().put("vnext", JSONArray()
-            .put(JSONObject().put("address", server).put("port", port).put("users", JSONArray().put(account)))))
+        return JSONObject().put("protocol", "vless").put("settings", settings)
             .put("streamSettings", stream)
     }
 

@@ -174,7 +174,7 @@ func TestFacadeValidationPreservesActiveDialerAndLogger(t *testing.T) {
 			{"tag":"hop","listen":"127.0.0.1","port":%d,"protocol":"socks","settings":{"auth":"noauth"}}
 		],
 		"outbounds":[
-			{"tag":"proxy","protocol":"socks","settings":{"servers":[{"address":"127.0.0.1","port":%d}]},"streamSettings":{"sockopt":{"dialerProxy":"bridge"}}},
+			{"tag":"proxy","protocol":"socks","settings":{"address":"127.0.0.1","port":%d},"streamSettings":{"sockopt":{"dialerProxy":"bridge"}}},
 			{"tag":"bridge","protocol":"freedom"},
 			{"tag":"direct","protocol":"freedom"}
 		],

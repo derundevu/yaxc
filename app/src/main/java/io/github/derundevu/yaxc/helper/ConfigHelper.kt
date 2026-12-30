@@ -265,6 +265,7 @@ class ConfigHelper(
 
     private fun ensureManagedOutbounds(currentOutbounds: JSONArray): JSONArray {
         val outbounds = JSONArray(currentOutbounds.toString())
+        normalizeLegacyOutbounds(outbounds)
         if (target == Target.Profile && findRoleTag(outbounds, "proxy") == null) {
             for (index in 0 until outbounds.length()) {
                 val outbound = outbounds.optJSONObject(index) ?: continue
@@ -479,6 +480,90 @@ class ConfigHelper(
                 add(settings.primaryDnsV6)
                 add(settings.secondaryDnsV6)
             }
+        }
+
+        internal fun normalizeLegacyOutbounds(outbounds: JSONArray) {
+            for (index in 0 until outbounds.length()) {
+                outbounds.optJSONObject(index)?.let(::normalizeLegacyOutbound)
+            }
+        }
+
+        internal fun normalizeLegacyOutbound(outbound: JSONObject) {
+            val protocol = outbound.optString("protocol").trim().lowercase()
+            val settings = outbound.optJSONObject("settings")
+            when (protocol) {
+                "vless", "vmess" -> {
+                    val targetSettings = settings ?: JSONObject()
+                    val server = targetSettings.optJSONArray("vnext")?.optJSONObject(0)
+                    if (server != null) {
+                        copyMissingFields(server, targetSettings, skipKeys = setOf("users"))
+                        val user = server.optJSONArray("users")?.optJSONObject(0)
+                        if (user != null) {
+                            val skipUserKeys = if (protocol == "vmess") setOf("alterId") else emptySet()
+                            copyMissingFields(user, targetSettings, skipKeys = skipUserKeys)
+                        }
+                    }
+                    targetSettings.remove("vnext")
+                    val legacyMux = outbound.optJSONObject("mux")
+                    if (legacyMux != null) {
+                        if (legacyMux.optBoolean("enabled", false) && !targetSettings.has("multiplex")) {
+                            buildMultiplexFromLegacy(legacyMux)?.let {
+                                targetSettings.put("multiplex", it)
+                            }
+                        }
+                        outbound.remove("mux")
+                    }
+                    if (settings != null || targetSettings.length() > 0) {
+                        outbound.put("settings", targetSettings)
+                    }
+                }
+                "trojan", "shadowsocks", "socks", "http", "hysteria" -> {
+                    if (settings != null) {
+                        val server = settings.optJSONArray("servers")?.optJSONObject(0)
+                        if (server != null) {
+                            copyMissingFields(server, settings, skipKeys = setOf("users"))
+                            val user = server.optJSONArray("users")?.optJSONObject(0)
+                            if (user != null) {
+                                copyMissingFields(user, settings)
+                            }
+                        }
+                        settings.remove("servers")
+                    }
+                    if (outbound.has("mux")) outbound.remove("mux")
+                }
+                "naive" -> Unit
+                else -> if (outbound.has("mux")) outbound.remove("mux")
+            }
+        }
+
+        private fun copyMissingFields(source: JSONObject, target: JSONObject, skipKeys: Set<String> = emptySet()) {
+            val keys = source.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                if (key in skipKeys || source.isNull(key) || target.has(key)) continue
+                target.put(key, source.get(key))
+            }
+        }
+
+        private fun buildMultiplexFromLegacy(legacyMux: JSONObject): JSONObject? {
+            val multiplex = JSONObject()
+            val hasConcurrency = legacyMux.has("concurrency") && !legacyMux.isNull("concurrency")
+            val concurrency = if (hasConcurrency) legacyMux.optInt("concurrency", 0) else 8
+            if (concurrency > 0) {
+                multiplex.put("maxInnerConns", concurrency)
+            } else if (!hasConcurrency || concurrency == 0) {
+                multiplex.put("maxInnerConns", 8)
+            }
+            if (legacyMux.has("xudpConcurrency") && !legacyMux.isNull("xudpConcurrency")) {
+                val xudpConcurrency = legacyMux.optInt("xudpConcurrency", 0)
+                if (xudpConcurrency > 0) multiplex.put("xudpMaxInnerConns", xudpConcurrency)
+            }
+            legacyMux.optString("xudpProxyUDP443").trim().takeIf { it.isNotEmpty() }?.let {
+                multiplex.put("xudpProxyUDP443", it)
+            }
+            val maxInner = multiplex.optInt("maxInnerConns", 0)
+            val xudpMaxInner = multiplex.optInt("xudpMaxInnerConns", 0)
+            return if (maxInner > 0 || xudpMaxInner > 0) multiplex else null
         }
     }
 }

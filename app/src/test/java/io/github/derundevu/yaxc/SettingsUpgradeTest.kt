@@ -7,6 +7,7 @@ import io.github.derundevu.yaxc.helper.SubscriptionRefreshHelper.SkippedProfile
 import io.github.derundevu.yaxc.helper.SubscriptionRefreshHelper.SourceWarning
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -150,6 +151,27 @@ class SettingsUpgradeTest {
         assertEquals("http://127.0.0.1:18881/chosen", reopened.pingAddress)
         assertEquals(Settings.PingType.Head, reopened.pingType)
         assertEquals("synthetic-chosen/1", reopened.userAgent)
+    }
+
+    @Test
+    fun previousReleaseDefaultUserAgentsAutoUpgradeWhileCustomUserAgentsStayPinned() {
+        for (previousDefault in listOf("yaxc/1.5.2", "  yaxc/1.7.2  ", "io.github.derundevu.yaxc/1.5.2")) {
+            preferences.edit().putString("userAgent", previousDefault).commit()
+            val upgraded = Settings(application)
+            assertEquals("yaxc/${BuildConfig.VERSION_NAME}", upgraded.userAgent)
+            assertEquals("yaxc/${BuildConfig.VERSION_NAME}", Settings(application).userAgent)
+        }
+
+        val current = Settings(application)
+        current.userAgent = "yaxc/${BuildConfig.VERSION_NAME}"
+        assertFalse(preferences.contains("userAgent"))
+        assertEquals("yaxc/${BuildConfig.VERSION_NAME}", current.userAgent)
+
+        for (custom in listOf("v2rayNG/1.8.5", "Happ/2.1.0", "ClashMetaForAndroid/2.10", "yaxc-custom/1")) {
+            current.userAgent = custom
+            assertEquals(custom, preferences.getString("userAgent", null))
+            assertEquals(custom, Settings(application).userAgent)
+        }
     }
 
     @Test

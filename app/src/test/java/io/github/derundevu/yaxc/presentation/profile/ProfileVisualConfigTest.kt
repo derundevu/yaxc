@@ -128,10 +128,9 @@ class ProfileVisualConfigTest : RoomTestSupport() {
         assertEquals("UseIP", outbounds.getJSONObject(1).getJSONObject("settings").getString("domainStrategy"))
 
         val updatedProxy = outbounds.getJSONObject(0)
-        assertEquals(
-            "new.example.net",
-            updatedProxy.getJSONObject("settings").getJSONArray("vnext").getJSONObject(0).getString("address"),
-        )
+        val updatedSettings = updatedProxy.getJSONObject("settings")
+        assertFalse(updatedSettings.has("vnext"))
+        assertEquals("new.example.net", updatedSettings.getString("address"))
         val stream = updatedProxy.getJSONObject("streamSettings")
         assertEquals("updated.example.org", stream.getJSONObject("realitySettings").getString("serverName"))
         assertEquals("firefox", stream.getJSONObject("realitySettings").getString("fingerprint"))
@@ -139,8 +138,8 @@ class ProfileVisualConfigTest : RoomTestSupport() {
             16,
             stream.getJSONObject("xhttpSettings").getJSONObject("extra").getJSONObject("xmux").getInt("maxConcurrency"),
         )
-        assertTrue(updatedProxy.getJSONObject("mux").getBoolean("enabled"))
-        assertEquals(8, updatedProxy.getJSONObject("mux").getInt("concurrency"))
+        assertFalse(updatedProxy.has("mux"))
+        assertEquals(8, updatedSettings.getJSONObject("multiplex").getInt("maxInnerConns"))
     }
 
     @Test
@@ -181,9 +180,10 @@ class ProfileVisualConfigTest : RoomTestSupport() {
             ProfileVisualConfigHelper.buildJson(ProfileVisualConfig(outbounds = listOf(ss))),
         ).getJSONArray("outbounds").getJSONObject(0)
         assertEquals("shadowsocks", ssObj.getString("protocol"))
-        val ssServer = ssObj.getJSONObject("settings").getJSONArray("servers").getJSONObject(0)
-        assertEquals("2022-blake3-aes-128-gcm", ssServer.getString("method"))
-        assertEquals("secret", ssServer.getString("password"))
+        val ssSettings = ssObj.getJSONObject("settings")
+        assertFalse(ssSettings.has("servers"))
+        assertEquals("2022-blake3-aes-128-gcm", ssSettings.getString("method"))
+        assertEquals("secret", ssSettings.getString("password"))
         assertTrue(ssObj.getJSONObject("streamSettings").getJSONObject("sockopt").getBoolean("tcpFastOpen"))
     }
 
@@ -216,7 +216,8 @@ class ProfileVisualConfigTest : RoomTestSupport() {
         val json = JSONObject(editor.document.text)
         val outbound = json.getJSONArray("outbounds").getJSONObject(0)
         assertEquals("trojan", outbound.getString("protocol"))
-        assertEquals("trojan.example.org", outbound.getJSONObject("settings").getJSONArray("servers").getJSONObject(0).getString("address"))
+        assertFalse(outbound.getJSONObject("settings").has("servers"))
+        assertEquals("trojan.example.org", outbound.getJSONObject("settings").getString("address"))
         assertEquals("chrome", outbound.getJSONObject("streamSettings").getJSONObject("tlsSettings").getString("fingerprint"))
 
         editor.document.text = "{not-valid-json"
@@ -235,10 +236,9 @@ class ProfileVisualConfigTest : RoomTestSupport() {
         assertEquals(ProfileSaveResult.Saved, editor.save(check = true))
         val saved = app.profileRepository.all.first().single()
         val stored = JSONObject(saved.config)
-        assertEquals(
-            443,
-            stored.getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings").getJSONArray("vnext").getJSONObject(0).getInt("port"),
-        )
+        val savedSettings = stored.getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings")
+        assertFalse(savedSettings.has("vnext"))
+        assertEquals(443, savedSettings.getInt("port"))
         assertNotNull(ProfileVisualConfigHelper.parse(editor.document.text))
     }
 
