@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -19,7 +18,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Done
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,15 +46,19 @@ import io.github.derundevu.yaxc.database.Config
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcAdaptivePanes
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogConfirmButton
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcJsonEditor
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenu
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenuItem
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcNavigationBarBottomPadding
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.rememberYaxcDialogExitFocus
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogScroll
+import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
 import io.github.derundevu.yaxc.presentation.editor.JsonEditorState
 import kotlinx.coroutines.CancellationException
 
@@ -180,16 +182,22 @@ private fun ConfigSectionList(selectedSection: ConfigSection, onSelect: (ConfigS
     val colors = MaterialTheme.colorScheme
     val shape = YaxcTheme.shapes.large
     Box(
-        Modifier.imePadding().navigationBarsPadding().verticalScroll(rememberScrollState())
-            .padding(start = spacing.md, top = spacing.sm, bottom = spacing.sm),
+        Modifier.imePadding().verticalScroll(rememberScrollState())
+            .padding(start = spacing.md, top = spacing.sm, bottom = spacing.sm + yaxcNavigationBarBottomPadding()),
     ) {
         YaxcCard(contentPadding = PaddingValues(spacing.sm)) {
+            val isLight = yaxcIsLightTheme()
+            val selectedFill = if (isLight) {
+                colors.primaryContainer.copy(alpha = 0.72f)
+            } else {
+                colors.primary.copy(alpha = 0.16f)
+            }
             Column(Modifier.selectableGroup()) {
                 ConfigSection.entries.forEach { section ->
                     val selected = section == selectedSection
                     Row(
                         modifier = Modifier.fillMaxWidth().clip(shape)
-                            .background(if (selected) colors.primaryContainer else Color.Transparent)
+                            .background(if (selected) selectedFill else Color.Transparent)
                             .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(section) })
                             .heightIn(min = 48.dp)
                             .padding(horizontal = spacing.md, vertical = spacing.xs),
@@ -197,7 +205,7 @@ private fun ConfigSectionList(selectedSection: ConfigSection, onSelect: (ConfigS
                     ) {
                         Text(
                             text = textResource(section.titleRes),
-                            color = if (selected) colors.onPrimaryContainer else colors.onSurface,
+                            color = if (selected) colors.primary else colors.onSurface,
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
@@ -256,45 +264,44 @@ private fun EffectiveDnsDialog(loadPreview: suspend () -> DnsPreview?, onDismiss
         }
     }
     val closeFocus = rememberYaxcDialogExitFocus()
-    AlertDialog(
+    YaxcDialog(
         onDismissRequest = onDismiss,
-        title = { Text(textResource(R.string.configDnsPreview)) },
-        text = {
-            val scroll = rememberScrollState()
-            Column(Modifier.yaxcDialogScroll(scroll, closeFocus).verticalScroll(scroll)) {
-                when (val state = result) {
-                    DnsPreviewState.Loading -> Text(textResource(R.string.loadingConfig))
-                    DnsPreviewState.Failed -> Text(textResource(R.string.configDnsPreviewFailed))
-                    DnsPreviewState.Unavailable -> Text(textResource(R.string.configDnsPreviewNoSelection))
-                    is DnsPreviewState.Ready -> {
-                        val preview = state.preview
-                        Text(
-                            stringResource(R.string.configDnsPreviewConnection, preview.connection),
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            textResource(R.string.configDnsPreviewDescription),
-                            modifier = Modifier.padding(vertical = YaxcTheme.spacing.sm),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        if (preview.noUpstreams) Text(textResource(R.string.configDnsPreviewSystemDefault))
-                        if (isYaxcTv()) Text(preview.json, fontFamily = FontFamily.Monospace)
-                        else SelectionContainer {
-                            Text(preview.json, fontFamily = FontFamily.Monospace)
-                        }
+        title = textResource(R.string.configDnsPreview),
+        confirmButton = {
+            YaxcDialogConfirmButton(
+                text = textResource(R.string.close),
+                onClick = onDismiss,
+                modifier = Modifier.yaxcDialogAction(initialFocus = true, focusRequester = closeFocus),
+            )
+        },
+    ) {
+        val scroll = rememberScrollState()
+        Column(Modifier.yaxcDialogScroll(scroll, closeFocus).verticalScroll(scroll)) {
+            when (val state = result) {
+                DnsPreviewState.Loading -> Text(textResource(R.string.loadingConfig))
+                DnsPreviewState.Failed -> Text(textResource(R.string.configDnsPreviewFailed))
+                DnsPreviewState.Unavailable -> Text(textResource(R.string.configDnsPreviewNoSelection))
+                is DnsPreviewState.Ready -> {
+                    val preview = state.preview
+                    Text(
+                        stringResource(R.string.configDnsPreviewConnection, preview.connection),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        textResource(R.string.configDnsPreviewDescription),
+                        modifier = Modifier.padding(vertical = YaxcTheme.spacing.sm),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = YaxcTheme.extendedColors.textMuted,
+                    )
+                    if (preview.noUpstreams) Text(textResource(R.string.configDnsPreviewSystemDefault))
+                    if (isYaxcTv()) Text(preview.json, fontFamily = FontFamily.Monospace)
+                    else SelectionContainer {
+                        Text(preview.json, fontFamily = FontFamily.Monospace)
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.yaxcDialogAction(initialFocus = true, focusRequester = closeFocus),
-            ) {
-                Text(textResource(R.string.close))
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable

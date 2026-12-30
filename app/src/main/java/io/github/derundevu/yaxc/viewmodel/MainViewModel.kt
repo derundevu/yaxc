@@ -79,9 +79,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _effects = MutableSharedFlow<MainEffect>(extraBufferCapacity = 16)
 
     private val tabs = linkRepository.tabs.flowOn(Dispatchers.IO)
-    private val allProfiles = profileRepository.all.flowOn(Dispatchers.IO).onEach { profiles ->
+    private val allProfiles = profileRepository.all.onEach { profiles ->
         // Validate only authoritative Room snapshots, never stateIn's initial empty placeholder.
         profileRepository.normalizeIndices()
+    }.flowOn(Dispatchers.IO).onEach { profiles ->
         val validProfileIds = profiles.map { it.id }.toSet()
         pingTracker.retain(validProfileIds)
         pingState.value = pingTracker.snapshot
@@ -192,7 +193,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             batchPingCompleted = runtime.ping.completed,
             batchPingTotal = runtime.ping.total,
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
         MainUiState(

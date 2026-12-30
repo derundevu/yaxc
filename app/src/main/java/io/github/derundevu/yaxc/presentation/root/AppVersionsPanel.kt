@@ -23,13 +23,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.NewReleases
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,11 +40,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -55,10 +57,12 @@ import io.github.derundevu.yaxc.helper.InstalledChangelog
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKind
 import io.github.derundevu.yaxc.presentation.designsystem.components.LocalYaxcFeedback
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcFeedbackState
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.rememberYaxcDialogExitFocus
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcClickable
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogScroll
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
@@ -83,66 +87,101 @@ internal fun AppVersionsPanel(
     val feedback = LocalYaxcFeedback.current
     var showChangelog by rememberSaveable { mutableStateOf(false) }
     var showLicenses by rememberSaveable { mutableStateOf(false) }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        YaxcGlassPanel(modifier = Modifier.testTag("settings:versions")) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = stringResource(R.string.appName),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(R.string.appInstalledVersion, appVersion),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = YaxcTheme.extendedColors.textMuted,
-                    )
-                }
-                AppUpdateCheckButton(state = updateState, onClick = onCheckUpdate)
+    Column(
+        modifier = modifier.fillMaxWidth().testTag("settings:versions"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = stringResource(R.string.appName),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = stringResource(R.string.appInstalledVersion, appVersion),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    color = YaxcTheme.extendedColors.textMuted,
+                )
             }
-            Spacer(Modifier.height(16.dp))
-            OutlinedButton(
+            AppUpdateCheckButton(state = updateState, onClick = onCheckUpdate)
+        }
+
+        AppUpdatePanel(
+            state = updateState,
+            onDownload = onDownloadUpdate,
+            onInstall = onInstallUpdate,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+
+        Spacer(Modifier.height(14.dp))
+        YaxcDivider()
+        Spacer(Modifier.height(4.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            AboutActionRow(
+                label = stringResource(R.string.appWhatsNew, appVersion),
                 onClick = { showChangelog = true },
-                modifier = Modifier.fillMaxWidth().yaxcTvFocus(CircleShape).testTag("settings:whats-new"),
-            ) {
-                Icon(Icons.Outlined.NewReleases, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                Text(stringResource(R.string.appWhatsNew, appVersion), textAlign = TextAlign.Center)
-            }
-            AppUpdatePanel(
-                state = updateState,
-                onDownload = onDownloadUpdate,
-                onInstall = onInstallUpdate,
-                modifier = Modifier.padding(top = 12.dp),
+                modifier = Modifier.testTag("settings:whats-new"),
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.NewReleases,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
             )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 20.dp), color = YaxcTheme.extendedColors.cardBorder)
+            YaxcDivider(modifier = Modifier.padding(horizontal = 4.dp))
+            AboutActionRow(
+                label = stringResource(R.string.appSourceCode),
+                onClick = { openRepositoryUrl(context, feedback) },
+                modifier = Modifier.testTag("settings:source-code"),
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_github),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(19.dp),
+                    )
+                },
+            )
+            YaxcDivider(modifier = Modifier.padding(horizontal = 4.dp))
+            AboutActionRow(
+                label = stringResource(R.string.appOpenSourceLicenses),
+                onClick = { showLicenses = true },
+                modifier = Modifier.testTag("settings:licenses"),
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Description,
+                        contentDescription = null,
+                        tint = YaxcTheme.extendedColors.textMuted,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+            )
+        }
+
+        Spacer(Modifier.height(4.dp))
+        YaxcDivider()
+        Spacer(Modifier.height(14.dp))
+
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Text(
                 text = stringResource(R.string.appComponents),
                 style = MaterialTheme.typography.labelLarge,
                 color = YaxcTheme.extendedColors.textMuted,
             )
-            Spacer(Modifier.height(12.dp))
             ComponentVersionRow(stringResource(R.string.xrayLabel), xrayVersion)
-            Spacer(Modifier.height(12.dp))
             ComponentVersionRow(stringResource(R.string.tun2socksLabel), tun2socksVersion)
-            Spacer(Modifier.height(16.dp))
-            OutlinedButton(
-                onClick = { openRepositoryUrl(context, feedback) },
-                modifier = Modifier.fillMaxWidth().yaxcTvFocus(CircleShape).testTag("settings:source-code"),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_github),
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 8.dp).size(18.dp),
-                )
-                Text(stringResource(R.string.appSourceCode), textAlign = TextAlign.Center)
-            }
-            TextButton(
-                onClick = { showLicenses = true },
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).yaxcTvFocus(CircleShape).testTag("settings:licenses"),
-            ) {
-                Text(stringResource(R.string.appOpenSourceLicenses))
-            }
         }
+
+        Spacer(Modifier.height(16.dp))
         Text(
             text = stringResource(R.string.madeWithPeople),
             style = MaterialTheme.typography.bodySmall,
@@ -156,6 +195,40 @@ internal fun AppVersionsPanel(
     }
     if (showLicenses) {
         OpenSourceLicensesDialog(onDismiss = { showLicenses = false })
+    }
+}
+
+@Composable
+private fun AboutActionRow(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: @Composable () -> Unit,
+) {
+    val shape = MaterialTheme.shapes.medium
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .yaxcTvFocus(shape)
+            .yaxcClickable(shape = shape, onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        leadingIcon()
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = null,
+            tint = YaxcTheme.extendedColors.textMuted,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 
@@ -179,7 +252,11 @@ private fun ComponentVersionRow(label: String, version: String) {
             color = YaxcTheme.extendedColors.textMuted,
             modifier = Modifier.weight(1f),
         )
-        Text(text = version, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            text = version,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onBackground,
+        )
     }
 }
 

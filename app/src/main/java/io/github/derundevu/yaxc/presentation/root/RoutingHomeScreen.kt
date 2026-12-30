@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvStandaloneFrame
 
@@ -104,29 +106,32 @@ internal fun LazyListScope.routingHomeEntries(
     onOpenCoreRouting: () -> Unit,
     onOpenLiveRouting: () -> Unit,
 ) {
-    item {
-        RootSectionCard(
-            icon = Icons.AutoMirrored.Outlined.AltRoute,
-            title = textResource(R.string.liveRouting),
-            description = textResource(R.string.liveRoutingEntryLead),
-            onClick = onOpenLiveRouting,
-        )
-    }
-    item {
-        RootSectionCard(
-            icon = Icons.AutoMirrored.Outlined.AltRoute,
-            title = textResource(R.string.appsRouting),
-            description = textResource(R.string.appsRoutingLead),
-            onClick = onOpenAppsRouting,
-        )
-    }
-    item {
-        RootSectionCard(
-            icon = Icons.AutoMirrored.Outlined.Subject,
-            title = textResource(R.string.coreRouting),
-            description = textResource(R.string.coreRoutingLead),
-            onClick = onOpenCoreRouting,
-        )
+    item(key = "routing-home-group") {
+        YaxcCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+            TonalNavigationRow(
+                icon = Icons.AutoMirrored.Outlined.AltRoute,
+                title = textResource(R.string.liveRouting),
+                subtitle = textResource(R.string.liveRoutingEntryLead),
+                onClick = onOpenLiveRouting,
+                showChevron = true,
+            )
+            YaxcDivider(modifier = Modifier.padding(horizontal = 16.dp))
+            TonalNavigationRow(
+                icon = Icons.AutoMirrored.Outlined.AltRoute,
+                title = textResource(R.string.appsRouting),
+                subtitle = textResource(R.string.appsRoutingLead),
+                onClick = onOpenAppsRouting,
+                showChevron = true,
+            )
+            YaxcDivider(modifier = Modifier.padding(horizontal = 16.dp))
+            TonalNavigationRow(
+                icon = Icons.AutoMirrored.Outlined.Subject,
+                title = textResource(R.string.coreRouting),
+                subtitle = textResource(R.string.coreRoutingLead),
+                onClick = onOpenCoreRouting,
+                showChevron = true,
+            )
+        }
     }
 }
 

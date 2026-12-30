@@ -1,7 +1,6 @@
 package io.github.derundevu.yaxc.presentation.main
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +24,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.AltRoute
@@ -34,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +48,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
@@ -58,17 +59,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcAdaptivePanes
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogDismissButton
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenu
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenuItem
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogInitialFocus
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
+import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftOnSurface
 
 internal enum class MainRootTab { Connect, Routing, Settings }
@@ -153,6 +155,12 @@ internal fun AdaptiveMain(
                     } else {
                         yaxcSoftOnSurface(darkAlpha = 0.68f, lightAlpha = 0.66f)
                     }
+                    val isLight = yaxcIsLightTheme()
+                    val selectedFill = if (isLight) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                    } else {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                    }
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -161,18 +169,9 @@ internal fun AdaptiveMain(
                             .yaxcTvFocus(itemShape)
                             .clip(itemShape)
                             .selectable(selected = selected, role = Role.Tab) { onSelectTab(destination) },
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.96f)
-                        } else {
-                            Color.Transparent
-                        },
+                        color = if (selected) selectedFill else Color.Transparent,
                         contentColor = itemColor,
                         shape = itemShape,
-                        border = if (selected) {
-                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
-                        } else {
-                            null
-                        },
                     ) {
                         Column(
                             modifier = Modifier
@@ -266,22 +265,38 @@ internal fun AdaptiveConnect(
             }
         },
         secondary = {
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.md).padding(top = spacing.xs)
-                        .heightIn(min = headerMinHeight),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AdaptiveConnectHeading(stringResource(R.string.mainProfilesTitle), Modifier.weight(1f))
-                    MainAddActionButton(
-                        isTv = false,
-                        showDeviceTransfer = true,
-                        onAction = onAction,
-                        modifier = Modifier.testTag("main:adaptive:add"),
-                    )
+            val paneColor = if (yaxcIsLightTheme()) {
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f)
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = spacing.md),
+                shape = RoundedCornerShape(24.dp),
+                color = paneColor,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.md).padding(top = spacing.sm)
+                            .heightIn(min = headerMinHeight),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AdaptiveConnectHeading(stringResource(R.string.mainProfilesTitle), Modifier.weight(1f))
+                        MainAddActionButton(
+                            isTv = false,
+                            showDeviceTransfer = true,
+                            onAction = onAction,
+                            modifier = Modifier.testTag("main:adaptive:add"),
+                        )
+                    }
+                    profiles()
                 }
-                profiles()
             }
         },
     )
@@ -297,10 +312,25 @@ private fun AdaptiveConnectHeading(title: String, modifier: Modifier = Modifier)
     )
 }
 
-internal data class MainMenuAction(val label: String, val onClick: () -> Unit)
+internal data class MainMenuAction(
+    val label: String,
+    val icon: ImageVector? = null,
+    val isDestructive: Boolean = false,
+    val onClick: () -> Unit,
+)
 
 @Composable
-internal fun mainMenuAction(label: Int, onClick: () -> Unit) = MainMenuAction(stringResource(label), onClick)
+internal fun mainMenuAction(
+    label: Int,
+    icon: ImageVector? = null,
+    isDestructive: Boolean = false,
+    onClick: () -> Unit,
+) = MainMenuAction(
+    label = stringResource(label),
+    icon = icon,
+    isDestructive = isDestructive,
+    onClick = onClick,
+)
 
 @Composable
 internal fun MainActionMenu(
@@ -312,53 +342,96 @@ internal fun MainActionMenu(
 ) {
     if (isTv) {
         if (!expanded) return
-        Dialog(onDismissRequest = onDismiss) {
-            val menuActions = actions()
-            YaxcGlassPanel(
-                modifier = Modifier.widthIn(max = 420.dp),
-                contentPadding = PaddingValues(18.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 12.dp),
+        val menuActions = actions()
+        YaxcDialog(
+            onDismissRequest = onDismiss,
+            title = title,
+            maxWidth = 420.dp,
+            dismissButton = {
+                YaxcDialogDismissButton(
+                    text = stringResource(R.string.connectionDismiss),
+                    onClick = onDismiss,
+                    modifier = Modifier.yaxcDialogAction(
+                        initialFocus = menuActions.isEmpty(),
+                        shape = CircleShape,
+                    ),
                 )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    menuActions.forEachIndexed { index, action ->
-                        YaxcCard(
-                            onClick = { onDismiss(); action.onClick() },
-                            shape = MaterialTheme.shapes.medium,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                            modifier = Modifier.yaxcDialogInitialFocus(index == 0),
+            },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val itemShape = MaterialTheme.shapes.large
+                menuActions.forEachIndexed { index, action ->
+                    if (action.isDestructive && index > 0 && !menuActions[index - 1].isDestructive) {
+                        YaxcDivider(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
+                    val contentColor = if (action.isDestructive) {
+                        YaxcTheme.extendedColors.danger
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                    val iconColor = if (action.isDestructive) {
+                        YaxcTheme.extendedColors.danger
+                    } else {
+                        YaxcTheme.extendedColors.textMuted
+                    }
+                    Surface(
+                        onClick = { onDismiss(); action.onClick() },
+                        shape = itemShape,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                        contentColor = contentColor,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp)
+                            .yaxcDialogInitialFocus(index == 0)
+                            .yaxcTvFocus(itemShape),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            action.icon?.let { icon ->
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = iconColor,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                             Text(
                                 text = action.label,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = contentColor,
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
-                }
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.End).padding(top = 8.dp)
-                        .yaxcDialogAction(initialFocus = menuActions.isEmpty()),
-                ) {
-                    Text(stringResource(R.string.connectionDismiss))
                 }
             }
         }
     } else {
         YaxcLiquidDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-            actions().forEach { action ->
-                YaxcLiquidDropdownMenuItem(text = action.label, onClick = { onDismiss(); action.onClick() })
+            val menuActions = actions()
+            menuActions.forEachIndexed { index, action ->
+                if (action.isDestructive && index > 0 && !menuActions[index - 1].isDestructive) {
+                    YaxcDivider(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                }
+                YaxcLiquidDropdownMenuItem(
+                    text = action.label,
+                    leadingIcon = action.icon,
+                    isDestructive = action.isDestructive,
+                    onClick = { onDismiss(); action.onClick() },
+                )
             }
         }
     }

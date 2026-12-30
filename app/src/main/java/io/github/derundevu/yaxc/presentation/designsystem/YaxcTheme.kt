@@ -352,12 +352,12 @@ private fun midnightBlueColorScheme() = darkColorScheme(
     onTertiaryContainer = Color(0xFFC8F4EC),
     background = Color(0xFF040912),
     onBackground = Color(0xFFF2F6FC),
-    surface = Color(0xFF08111B),
+    surface = Color(0xFF091320),
     onSurface = Color(0xFFF2F6FC),
-    surfaceVariant = Color(0xFF0E1A28),
+    surfaceVariant = Color(0xFF101E2E),
     onSurfaceVariant = Color(0xFF97A7BA),
-    surfaceContainer = Color(0xFF09121D),
-    surfaceContainerHigh = Color(0xFF0D1724),
+    surfaceContainer = Color(0xFF0C1726),
+    surfaceContainerHigh = Color(0xFF122034),
     outline = Color(0xFF1D3147),
     outlineVariant = Color(0xFF132236),
     error = Color(0xFFFF7C82),
@@ -379,12 +379,12 @@ private fun graphiteColorScheme() = darkColorScheme(
     onTertiaryContainer = Color(0xFFD5F1F4),
     background = Color(0xFF111317),
     onBackground = Color(0xFFF4F5F7),
-    surface = Color(0xFF171A20),
+    surface = Color(0xFF191D24),
     onSurface = Color(0xFFF4F5F7),
-    surfaceVariant = Color(0xFF20252D),
+    surfaceVariant = Color(0xFF222832),
     onSurfaceVariant = Color(0xFFAAB1BC),
-    surfaceContainer = Color(0xFF181D24),
-    surfaceContainerHigh = Color(0xFF212630),
+    surfaceContainer = Color(0xFF1B2028),
+    surfaceContainerHigh = Color(0xFF232934),
     outline = Color(0xFF343B48),
     outlineVariant = Color(0xFF282E39),
     error = Color(0xFFFF8A8A),
@@ -464,9 +464,9 @@ private fun midnightBlueExtendedColors() = YaxcExtendedColors(
     textMuted = Color(0xFF738399),
     cardBorder = Color(0xFF18283B),
     backgroundGradient = listOf(
-        Color(0xFF050A13),
+        Color(0xFF050B16),
         Color(0xFF040912),
-        Color(0xFF081220),
+        Color(0xFF03070F),
     ),
 )
 
@@ -478,9 +478,9 @@ private fun graphiteExtendedColors() = YaxcExtendedColors(
     textMuted = Color(0xFF9199A4),
     cardBorder = Color(0xFF2D3643),
     backgroundGradient = listOf(
-        Color(0xFF16191E),
+        Color(0xFF13161B),
         Color(0xFF111317),
-        Color(0xFF1A1F28),
+        Color(0xFF0E1014),
     ),
 )
 
@@ -493,8 +493,8 @@ private fun mintExtendedColors() = YaxcExtendedColors(
     cardBorder = Color(0xFF33463F),
     backgroundGradient = listOf(
         Color(0xFF111A28),
-        Color(0xFF101B24),
-        Color(0xFF132824),
+        Color(0xFF0F1822),
+        Color(0xFF0D161E),
     ),
 )
 

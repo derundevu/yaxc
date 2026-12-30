@@ -101,7 +101,7 @@ class AdaptiveMainUiTest {
         compose.onNodeWithText(app.getString(R.string.connectionDismiss)).performClick()
 
         compose.onNodeWithTag("main:rail:routing").performClick()
-        compose.onNodeWithText(app.getString(R.string.liveRoutingEntryLead)).assertIsDisplayed()
+        compose.onNodeWithTag("live-routing:content").assertIsDisplayed()
         compose.onNodeWithTag("main:rail:settings").performClick()
         compose.onNodeWithTag("main:tv:settings:about").assertIsDisplayed().performClick()
         compose.onNodeWithTag("settings:versions").assertIsDisplayed()
@@ -258,5 +258,37 @@ class AdaptiveMainUiTest {
         val categoriesCenter = (firstCategory.top.value + lastCategory.bottom.value) / 2f
         val rootCenter = (rootBounds.top.value + rootBounds.bottom.value) / 2f
         assertEquals(rootCenter, categoriesCenter, 24f)
+    }
+
+    @Test
+    fun tabletSettingsRendersAllDestinationsInlineWithoutLeavingMain() {
+        val app = RuntimeEnvironment.getApplication()
+        val actions = mutableListOf<MainAction>()
+        compose.setContent {
+            YaxcTheme(style = YaxcThemeStyle.Mint) {
+                Box(Modifier.size(1280.dp, 800.dp)) {
+                    MainScreenTestContent(state = MainUiState(), onAction = actions::add)
+                }
+            }
+        }
+
+        compose.onNodeWithTag("main:rail:settings").performClick()
+
+        compose.onNodeWithTag("main:tablet:settings:device-transfer").assertIsDisplayed().performClick()
+        compose.onNodeWithText(app.getString(R.string.deviceTransferReceive)).assertIsDisplayed()
+
+        compose.onNodeWithTag("main:tablet:settings:assets").assertIsDisplayed().performClick()
+        compose.onNodeWithText(app.getString(R.string.assetsScreenLead)).assertIsDisplayed()
+
+        compose.onNodeWithTag("main:tablet:settings:links").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("links:list").assertIsDisplayed()
+
+        compose.onNodeWithTag("main:tablet:settings:logs").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("logs_clear").assertIsDisplayed()
+
+        compose.onNodeWithTag("main:tablet:settings:about").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("settings:versions").assertIsDisplayed()
+
+        assertTrue("Expected inline editors instead of launching external activities, got $actions", actions.isEmpty())
     }
 }

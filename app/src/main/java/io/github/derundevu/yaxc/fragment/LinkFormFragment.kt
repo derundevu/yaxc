@@ -33,9 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
@@ -82,13 +80,20 @@ import io.github.derundevu.yaxc.database.Link
 import io.github.derundevu.yaxc.helper.HttpHelper
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcAppTheme
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogConfirmButton
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogDismissButton
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogShape
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcProgressDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTonalTextField
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvHorizontalMargin
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvVerticalMargin
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvMaterialControl
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogContainerColor
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
+import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftStroke
 import io.github.derundevu.yaxc.presentation.links.SubscriptionRefreshDialog
 import java.net.URI
 import kotlinx.coroutines.Dispatchers
@@ -203,24 +208,14 @@ class LinkFormFragment : DialogFragment() {
         val context = requireContext()
         val settings = remember { Settings(context.applicationContext) }
         val television = isYaxcTv()
-        // Floating TV keyboards report visibility, but no inset for the area they cover.
+        // Floating TV keyboards report visibility without a bottom inset; reserve bounded clearance
+        // without crushing short TV dialogs to half height.
+        val screenHeight = LocalConfiguration.current.screenHeightDp.dp
         val floatingKeyboardClearance = if (television && WindowInsets.isImeVisible &&
             WindowInsets.ime.getBottom(LocalDensity.current) == 0
         ) {
-            LocalConfiguration.current.screenHeightDp.dp / 2
+            (screenHeight - 360.dp).coerceAtLeast(0.dp).coerceAtMost(200.dp)
         } else 0.dp
-        val fieldNavigation = if (television) {
-            val focus = LocalFocusManager.current
-            Modifier.onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                // TextField consumes the vertical D-pad keys even when its TV keyboard is closed.
-                when (event.key) {
-                    Key.DirectionUp -> focus.moveFocus(FocusDirection.Previous)
-                    Key.DirectionDown -> focus.moveFocus(FocusDirection.Next)
-                    else -> false
-                }
-            }
-        } else Modifier
         val defaultLinkName = textResource(R.string.newSource)
         val subscriptionAddressRequiredText = textResource(R.string.subscriptionAddressRequired)
         val invalidLinkText = textResource(R.string.invalidLink)
@@ -313,18 +308,18 @@ class LinkFormFragment : DialogFragment() {
                     vertical = if (television) YaxcTvVerticalMargin else 12.dp,
                 )
                 .padding(bottom = floatingKeyboardClearance),
-            contentAlignment = Alignment.Center,
+            contentAlignment = if (floatingKeyboardClearance > 0.dp) Alignment.TopCenter else Alignment.Center,
         ) {
             Surface(
                 modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().testTag("source:dialog"),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.985f),
+                shape = YaxcDialogShape,
+                color = yaxcDialogContainerColor(),
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 tonalElevation = 0.dp,
                 shadowElevation = 18.dp,
                 border = BorderStroke(
-                    width = 1.dp,
-                    color = YaxcTheme.extendedColors.cardBorder.copy(alpha = 0.88f),
+                    width = 0.5.dp,
+                    color = yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.85f),
                 ),
             ) {
                 LinkFormLayout(fields = {
@@ -397,17 +392,17 @@ class LinkFormFragment : DialogFragment() {
                         )
                     }
 
-                    OutlinedTextField(
+                    YaxcTonalTextField(
                         value = name,
                         onValueChange = { name = it },
                         enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().testTag("source:name").then(fieldNavigation),
+                        modifier = Modifier.fillMaxWidth().testTag("source:name"),
                         label = { Text(text = textResource(R.string.linkName)) },
                         singleLine = true,
                     )
 
                     if (sourceMode == SourceMode.Subscription) {
-                        OutlinedTextField(
+                        YaxcTonalTextField(
                             value = address,
                             onValueChange = {
                                 address = it
@@ -416,8 +411,7 @@ class LinkFormFragment : DialogFragment() {
                             enabled = !busy,
                             isError = addressError != null,
                             modifier = Modifier.fillMaxWidth().testTag("source:address")
-                                .bringIntoViewRequester(addressBringIntoView)
-                                .then(fieldNavigation),
+                                .bringIntoViewRequester(addressBringIntoView),
                             label = { Text(text = textResource(R.string.linkAddress)) },
                             supportingText = {
                                 Text(text = addressError ?: textResource(R.string.sourceAddressRemoteLead))
@@ -425,7 +419,7 @@ class LinkFormFragment : DialogFragment() {
                             singleLine = true,
                         )
 
-                        OutlinedTextField(
+                        YaxcTonalTextField(
                             value = refreshInterval,
                             onValueChange = {
                                 refreshInterval = it
@@ -436,8 +430,7 @@ class LinkFormFragment : DialogFragment() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("source:refresh-interval")
-                                .bringIntoViewRequester(intervalBringIntoView)
-                                .then(fieldNavigation),
+                                .bringIntoViewRequester(intervalBringIntoView),
                             label = { Text(text = refreshIntervalLabel) },
                             supportingText = {
                                 Text(
@@ -453,11 +446,11 @@ class LinkFormFragment : DialogFragment() {
                             singleLine = true,
                         )
 
-                        OutlinedTextField(
+                        YaxcTonalTextField(
                             value = userAgent,
                             onValueChange = { userAgent = it },
                             enabled = !busy,
-                            modifier = Modifier.fillMaxWidth().testTag("source:user-agent").then(fieldNavigation),
+                            modifier = Modifier.fillMaxWidth().testTag("source:user-agent"),
                             label = { Text(text = textResource(R.string.linkUserAgent)) },
                             supportingText = {
                                 Text(text = textResource(R.string.sourceUserAgentLead))
@@ -465,10 +458,10 @@ class LinkFormFragment : DialogFragment() {
                             singleLine = true,
                         )
 
-                        OutlinedTextField(
+                        YaxcTonalTextField(
                             value = xHwid,
                             onValueChange = { xHwid = it },
-                            modifier = Modifier.fillMaxWidth().testTag("source:x-hwid").then(fieldNavigation),
+                            modifier = Modifier.fillMaxWidth().testTag("source:x-hwid"),
                             enabled = !busy,
                             label = { Text(text = textResource(R.string.linkXHwid)) },
                             supportingText = {
@@ -477,11 +470,11 @@ class LinkFormFragment : DialogFragment() {
                             singleLine = true,
                         )
 
-                        OutlinedTextField(
+                        YaxcTonalTextField(
                             value = customHeaders,
                             onValueChange = { customHeaders = it },
                             enabled = !busy,
-                            modifier = Modifier.fillMaxWidth().testTag("source:custom-headers").then(fieldNavigation),
+                            modifier = Modifier.fillMaxWidth().testTag("source:custom-headers"),
                             label = { Text(text = textResource(R.string.linkCustomHeaders)) },
                             supportingText = {
                                 Text(text = textResource(R.string.sourceHeadersLead))
@@ -582,30 +575,33 @@ class LinkFormFragment : DialogFragment() {
             }
         }
         pendingHttpDraft?.let { draft ->
-            AlertDialog(
+            YaxcDialog(
                 onDismissRequest = { pendingHttpDraft = null },
-                title = { Text(textResource(R.string.subscriptionHttpWarningTitle)) },
-                text = { Text(textResource(R.string.subscriptionHttpWarningMessage)) },
+                title = textResource(R.string.subscriptionHttpWarningTitle),
                 confirmButton = {
-                    TextButton(
+                    YaxcDialogConfirmButton(
+                        text = textResource(R.string.subscriptionHttpConfirm),
                         modifier = Modifier.yaxcDialogAction(),
                         onClick = {
                             pendingHttpDraft = null
                             onConfirm(draft)
                         },
-                    ) {
-                        Text(textResource(R.string.subscriptionHttpConfirm))
-                    }
+                    )
                 },
                 dismissButton = {
-                    TextButton(
+                    YaxcDialogDismissButton(
+                        text = textResource(R.string.cancel),
                         onClick = { pendingHttpDraft = null },
                         modifier = Modifier.yaxcDialogAction(initialFocus = true),
-                    ) {
-                        Text(textResource(R.string.cancel))
-                    }
+                    )
                 },
-            )
+            ) {
+                Text(
+                    text = textResource(R.string.subscriptionHttpWarningMessage),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 

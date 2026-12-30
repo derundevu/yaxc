@@ -6,10 +6,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.viewModels
+import androidx.lifecycle.ViewModelProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.BorderStroke
@@ -136,6 +140,39 @@ class DeviceTransferActivity : AppCompatActivity() {
 }
 
 @Composable
+internal fun DeviceTransferEditor(
+    host: ComponentActivity,
+    onBack: () -> Unit = {},
+    embedded: Boolean = false,
+) {
+    val model = remember(host) { ViewModelProvider(host)[DeviceTransferViewModel::class.java] }
+    val state by model.state.collectAsStateWithLifecycle()
+    val canScan = remember(host) { host.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA) }
+    val scanner = rememberLauncherForActivityResult(StartActivityForResult()) { result ->
+        if (result.resultCode == AppCompatActivity.RESULT_OK) {
+            result.data?.getStringExtra("link")?.let(model::scanned)
+        }
+    }
+    DisposableEffect(model, embedded) {
+        onDispose { if (embedded) model.stopShowingCode() }
+    }
+    val backAction = if (state == DeviceTransferState.Home) onBack else model::reset
+    BackHandler(enabled = state != DeviceTransferState.Home, onBack = backAction)
+    DeviceTransferScreen(
+        state = state,
+        canScan = canScan,
+        onBack = backAction,
+        onReceive = model::receive,
+        onScan = { scanner.launch(ScannerActivity.deviceTransferIntent(host)) },
+        onSelectGroup = model::selectGroup,
+        onSelectSettings = model::selectSettings,
+        onSelectRouting = model::selectRouting,
+        onSend = model::send,
+        embedded = embedded,
+    )
+}
+
+@Composable
 internal fun DeviceTransferScreen(
     state: DeviceTransferState,
     canScan: Boolean,
@@ -146,33 +183,27 @@ internal fun DeviceTransferScreen(
     onSelectSettings: (Boolean) -> Unit,
     onSelectRouting: (Boolean) -> Unit,
     onSend: () -> Unit,
+    embedded: Boolean = false,
 ) {
     val isTv = isYaxcTv()
     val entryFocus = remember(state::class) { FocusRequester() }
     val listState = key(state::class) { rememberLazyListState() }
     val entryModifier = if (isTv) Modifier.focusRequester(entryFocus) else Modifier
-    val focusingState = state == DeviceTransferState.Home || state is DeviceTransferState.Receive ||
-        state is DeviceTransferState.Select || state is DeviceTransferState.Complete || state is DeviceTransferState.Failed
+    val focusingState = (!embedded && state == DeviceTransferState.Home) ||
+        state is DeviceTransferState.Receive ||
+        state is DeviceTransferState.Select ||
+        state is DeviceTransferState.Complete ||
+        state is DeviceTransferState.Failed
     if (isTv && focusingState) LaunchedEffect(entryFocus) { entryFocus.requestFocus() }
 
-    val horizontalPadding = if (isTv) 48.dp else 20.dp
-    val verticalPadding = if (isTv) 28.dp else 20.dp
+    val horizontalPadding = if (embedded) 16.dp else if (isTv) 48.dp else 20.dp
+    val verticalPadding = if (embedded) 8.dp else if (isTv) 28.dp else 20.dp
 
-    YaxcTvTypographyScope(enabled = isTv) {
-        YaxcScaffold(
-            contentColor = MaterialTheme.colorScheme.onBackground,
-            topBar = {
-                if (!isTv) YaxcTopAppBar(
-                    title = stringResource(R.string.deviceTransferTitle),
-                    onBack = onBack,
-                    backEnabled = state != DeviceTransferState.Applying,
-                )
-            },
-        ) { insets ->
-            Column(
-                modifier = Modifier.fillMaxSize().padding(insets).navigationBarsPadding(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+    val body: @Composable (Modifier) -> Unit = { containerModifier ->
+        Column(
+            modifier = containerModifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     val selection = state as? DeviceTransferState.Select
                     val wide = selection != null && maxWidth >= 840.dp && maxHeight >= 420.dp
@@ -248,11 +279,10 @@ internal fun DeviceTransferScreen(
                                 }
                                 is DeviceTransferState.Select -> {
                                     item {
-                                        YaxcGlassPanel(
-                                            shadowElevation = 8.dp,
-                                            contentPadding = PaddingValues(20.dp),
+                                        YaxcCard(
+                                            contentPadding = PaddingValues(18.dp),
                                         ) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 TransferHeading(R.string.deviceTransferSelectionTitle)
                                                 TransferDescription(R.string.deviceTransferSelectionHelp)
                                             }
@@ -282,14 +312,11 @@ internal fun DeviceTransferScreen(
                                 }
                                 is DeviceTransferState.Failed -> {
                                     item {
-                                        YaxcGlassPanel(
-                                            shadowElevation = 10.dp,
-                                            contentPadding = PaddingValues(24.dp),
-                                            accentColor = MaterialTheme.colorScheme.error,
-                                            accentAlpha = 0.14f,
-                                            borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.42f),
+                                        YaxcCard(
+                                            contentPadding = PaddingValues(20.dp),
+                                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.40f)),
                                         ) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -327,6 +354,24 @@ internal fun DeviceTransferScreen(
                         modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 12.dp),
                     )
                 }
+            }
+        }
+
+    if (embedded) {
+        body(Modifier.fillMaxSize())
+    } else {
+        YaxcTvTypographyScope(enabled = isTv) {
+            YaxcScaffold(
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                topBar = {
+                    if (!isTv) YaxcTopAppBar(
+                        title = stringResource(R.string.deviceTransferTitle),
+                        onBack = onBack,
+                        backEnabled = state != DeviceTransferState.Applying,
+                    )
+                },
+            ) { insets ->
+                body(Modifier.fillMaxSize().padding(insets).navigationBarsPadding())
             }
         }
     }
@@ -522,13 +567,9 @@ private fun TransferProgress(@StringRes text: Int) {
 
 @Composable
 private fun TransferReceipt(sent: Boolean, summary: TransferSummary) {
-    YaxcGlassPanel(
-        shape = MaterialTheme.shapes.large,
-        contentPadding = PaddingValues(24.dp),
-        shadowElevation = 10.dp,
-        accentColor = YaxcTheme.extendedColors.success,
-        accentAlpha = 0.14f,
-        borderColor = YaxcTheme.extendedColors.success.copy(alpha = 0.40f),
+    YaxcCard(
+        contentPadding = PaddingValues(20.dp),
+        border = BorderStroke(0.5.dp, YaxcTheme.extendedColors.success.copy(alpha = 0.40f)),
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(

@@ -1,6 +1,10 @@
 package io.github.derundevu.yaxc.presentation.main
 
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -18,10 +22,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -29,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.AltRoute
@@ -58,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -76,15 +84,29 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import io.github.derundevu.yaxc.R
+import io.github.derundevu.yaxc.activity.AppsRoutingEditor
+import io.github.derundevu.yaxc.activity.AppsRoutingEditorViewModel
+import io.github.derundevu.yaxc.activity.AssetsEditor
+import io.github.derundevu.yaxc.activity.CoreRoutingEditor
+import io.github.derundevu.yaxc.activity.DeviceTransferEditor
+import io.github.derundevu.yaxc.activity.LinksEditor
+import io.github.derundevu.yaxc.activity.LiveRoutingEditor
+import io.github.derundevu.yaxc.activity.LogsEditor
 import io.github.derundevu.yaxc.dto.SubscriptionMetadata
 import io.github.derundevu.yaxc.helper.AppUpdateUiState
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcShapeDefaults
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTvTypographyScope
+import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKind
+import io.github.derundevu.yaxc.presentation.designsystem.components.LocalYaxcFeedback
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvHorizontalMargin
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTvVerticalMargin
@@ -92,6 +114,9 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcSoftOnSurface
 import io.github.derundevu.yaxc.presentation.root.AppVersionsPanel
+import io.github.derundevu.yaxc.presentation.settings.SettingsEditor
+import io.github.derundevu.yaxc.viewmodel.CoreRoutingEditorViewModel
+import io.github.derundevu.yaxc.viewmodel.LiveRoutingViewModel
 
 @Composable
 internal fun TvMainShell(
@@ -157,10 +182,14 @@ private fun TvTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        MainBrandPill()
-
         Box(
             modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            MainBrandPill()
+        }
+
+        Box(
             contentAlignment = Alignment.Center,
         ) {
             MainFloatingSurface(
@@ -247,17 +276,22 @@ private fun TvTopBar(
             }
         }
 
-        MainAddActionButton(
-            isTv = true,
-            showDeviceTransfer = true,
-            onAction = onAction,
-            modifier = Modifier
-                .testTag("main:adaptive:add")
-                .focusRequester(focus.add)
-                .focusProperties {
-                    down = if (tab == MainRootTab.Connect) focus.connect else focus.content
-                },
-        )
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            if (tab == MainRootTab.Connect) {
+                MainAddActionButton(
+                    isTv = true,
+                    showDeviceTransfer = true,
+                    onAction = onAction,
+                    modifier = Modifier
+                        .testTag("main:adaptive:add")
+                        .focusRequester(focus.add)
+                        .focusProperties { down = focus.connect },
+                )
+            }
+        }
     }
 }
 
@@ -516,11 +550,10 @@ private fun TvQuickActionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    YaxcGlassPanel(
+    YaxcCard(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-        shadowElevation = 8.dp,
         onClick = onClick,
     ) {
         Row(
@@ -565,27 +598,60 @@ internal fun TvRoutingPane(
     onOpenCoreRouting: () -> Unit,
     onOpenLiveRouting: () -> Unit,
 ) {
+    val host = LocalActivity.current as? ComponentActivity
+    val viewModels = remember(host) { host?.let { ViewModelProvider(it) } }
+    val feedback = LocalYaxcFeedback.current
     val entries = listOf(
         TvSectionEntry(
             key = "live-routing",
             icon = Icons.AutoMirrored.Outlined.AltRoute,
             title = stringResource(R.string.liveRouting),
             description = stringResource(R.string.liveRoutingEntryLead),
-            onClick = onOpenLiveRouting,
+            onClick = if (host == null) onOpenLiveRouting else null,
+            detailContent = if (host != null && viewModels != null) {
+                {
+                    LiveRoutingEditor(
+                        draft = viewModels["routing:tv:live", LiveRoutingViewModel::class.java],
+                        onBack = {},
+                        onOpenConnection = {},
+                        embedded = true,
+                    )
+                }
+            } else null,
         ),
         TvSectionEntry(
             key = "apps-routing",
             icon = Icons.AutoMirrored.Outlined.AltRoute,
             title = stringResource(R.string.appsRouting),
             description = stringResource(R.string.appsRoutingLead),
-            onClick = onOpenAppsRouting,
+            onClick = if (host == null) onOpenAppsRouting else null,
+            detailContent = if (host != null && viewModels != null) {
+                {
+                    AppsRoutingEditor(
+                        draft = viewModels["routing:tv:apps", AppsRoutingEditorViewModel::class.java],
+                        onBack = {},
+                        onSaved = { feedback.show(host.getString(R.string.routingSaved), FeedbackKind.Success) },
+                        embedded = true,
+                    )
+                }
+            } else null,
         ),
         TvSectionEntry(
             key = "core-routing",
             icon = Icons.AutoMirrored.Outlined.Subject,
             title = stringResource(R.string.coreRouting),
             description = stringResource(R.string.coreRoutingLead),
-            onClick = onOpenCoreRouting,
+            onClick = if (host == null) onOpenCoreRouting else null,
+            detailContent = if (host != null && viewModels != null) {
+                {
+                    CoreRoutingEditor(
+                        host = host,
+                        draft = viewModels["routing:tv:core", CoreRoutingEditorViewModel::class.java],
+                        onBack = {},
+                        embedded = true,
+                    )
+                }
+            } else null,
         ),
     )
 
@@ -611,41 +677,57 @@ internal fun TvSettingsPane(
     onOpenSettings: () -> Unit,
     onOpenLogs: () -> Unit,
 ) {
+    val host = LocalActivity.current as? ComponentActivity
     val entries = listOf(
         TvSectionEntry(
             key = "device-transfer",
             icon = Icons.Outlined.QrCodeScanner,
             title = stringResource(R.string.deviceTransferTitle),
             description = stringResource(R.string.deviceTransferIntro),
-            onClick = onOpenDeviceTransfer,
+            onClick = if (host == null) onOpenDeviceTransfer else null,
+            detailContent = if (host != null) {
+                { DeviceTransferEditor(host = host, embedded = true) }
+            } else null,
         ),
         TvSectionEntry(
             key = "assets",
             icon = Icons.Outlined.FolderOpen,
             title = stringResource(R.string.assets),
             description = stringResource(R.string.assetsScreenLead),
-            onClick = onOpenAssets,
+            onClick = if (host == null) onOpenAssets else null,
+            detailContent = if (host != null) {
+                { AssetsEditor(host = host, onBack = {}, embedded = true) }
+            } else null,
         ),
         TvSectionEntry(
             key = "links",
             icon = Icons.Outlined.Link,
             title = stringResource(R.string.links),
             description = stringResource(R.string.linksScreenLead),
-            onClick = onOpenLinks,
+            onClick = if (host == null) onOpenLinks else null,
+            detailContent = if (host != null) {
+                { LinksEditor(host = host, onBack = {}, embedded = true) }
+            } else null,
         ),
         TvSectionEntry(
             key = "preferences",
             icon = Icons.Outlined.Settings,
             title = stringResource(R.string.preferences),
             description = stringResource(R.string.settingsScreenLead),
-            onClick = onOpenSettings,
+            onClick = if (host == null) onOpenSettings else null,
+            detailContent = if (host != null) {
+                { SettingsEditor() }
+            } else null,
         ),
         TvSectionEntry(
             key = "logs",
             icon = Icons.Outlined.Terminal,
             title = stringResource(R.string.logs),
             description = stringResource(R.string.logsScreenLead),
-            onClick = onOpenLogs,
+            onClick = if (host == null) onOpenLogs else null,
+            detailContent = if (host != null) {
+                { LogsEditor(host = host, onBack = {}, embedded = true) }
+            } else null,
         ),
         TvSectionEntry(
             key = "about",
@@ -653,15 +735,22 @@ internal fun TvSettingsPane(
             title = stringResource(R.string.tvSettingsAbout),
             testTag = "main:tv:settings:about",
             detailContent = {
-                AppVersionsPanel(
-                    appVersion = appVersion,
-                    xrayVersion = xrayVersion,
-                    tun2socksVersion = tun2socksVersion,
-                    updateState = appUpdateState,
-                    onCheckUpdate = onCheckAppUpdate,
-                    onDownloadUpdate = onDownloadAppUpdate,
-                    onInstallUpdate = onInstallAppUpdate,
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 36.dp),
+                ) {
+                    AppVersionsPanel(
+                        appVersion = appVersion,
+                        xrayVersion = xrayVersion,
+                        tun2socksVersion = tun2socksVersion,
+                        updateState = appUpdateState,
+                        onCheckUpdate = onCheckAppUpdate,
+                        onDownloadUpdate = onDownloadAppUpdate,
+                        onInstallUpdate = onInstallAppUpdate,
+                    )
+                }
             },
         ),
     )
@@ -681,124 +770,162 @@ private fun TvMasterDetailPane(
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     val activeEntry = entries[selectedIndex.coerceIn(0, entries.lastIndex)]
     val detailFocus = remember { FocusRequester() }
+    val detailState = rememberSaveableStateHolder()
 
     Row(
         modifier = Modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        LazyColumn(
+        val isLight = yaxcIsLightTheme()
+        val rowShape = RoundedCornerShape(14.dp)
+        Column(
             modifier = Modifier
                 .weight(0.44f)
                 .fillMaxHeight()
-                .focusGroup()
-                .focusRestorer(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 28.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 28.dp),
         ) {
-            itemsIndexed(entries, key = { _, entry -> entry.key }) { index, entry ->
-                val isActive = index == selectedIndex
-                val handleClick: () -> Unit = {
-                    selectedIndex = index
-                    entry.onClick?.invoke() ?: detailFocus.requestFocus()
-                }
-                YaxcGlassPanel(
-                    onClick = handleClick,
-                    shape = MaterialTheme.shapes.large,
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 13.dp),
-                    accentAlpha = if (isActive) 0.18f else 0.06f,
-                    borderColor = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.44f) else Color.Unspecified,
-                    shadowElevation = if (isActive) 12.dp else 6.dp,
-                    modifier = Modifier
-                        .heightIn(min = 56.dp)
-                        .then(if (entry.testTag != null) Modifier.testTag(entry.testTag) else Modifier)
-                        .then(if (index == 0) Modifier.focusRequester(focus.content) else Modifier)
-                        .then(if (index == 0) Modifier.focusProperties { up = focus.rail } else Modifier)
-                        .focusProperties { right = detailFocus }
-                        .onFocusChanged { if (it.isFocused) selectedIndex = index },
-                ) {
+            YaxcCard(
+                modifier = Modifier
+                    .selectableGroup()
+                    .focusGroup()
+                    .focusRestorer(),
+                contentPadding = PaddingValues(vertical = 6.dp),
+            ) {
+                entries.forEachIndexed { index, entry ->
+                    if (index > 0) {
+                        YaxcDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    }
+                    val isActive = index == selectedIndex
+                    val handleClick: () -> Unit = {
+                        selectedIndex = index
+                        entry.onClick?.invoke() ?: detailFocus.requestFocus()
+                    }
+                    val rowBg = when {
+                        isActive && isLight -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.56f)
+                        isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        else -> Color.Transparent
+                    }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .then(if (entry.testTag != null) Modifier.testTag(entry.testTag) else Modifier)
+                            .then(if (index == 0) Modifier.focusRequester(focus.content) else Modifier)
+                            .then(if (index == 0) Modifier.focusProperties { up = focus.rail } else Modifier)
+                            .focusProperties { right = detailFocus }
+                            .onFocusChanged { if (it.isFocused) selectedIndex = index }
+                            .yaxcTvFocus(rowShape)
+                            .clip(rowShape)
+                            .background(rowBg)
+                            .selectable(selected = isActive, role = Role.Tab, onClick = handleClick)
+                            .heightIn(min = 52.dp)
+                            .padding(horizontal = 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(22.dp)
+                                .clip(CircleShape)
+                                .background(if (isActive) MaterialTheme.colorScheme.primary else Color.Transparent),
+                        )
                         Icon(
                             imageVector = entry.icon,
                             contentDescription = null,
-                            tint = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp),
+                            tint = if (isActive) MaterialTheme.colorScheme.primary else yaxcSoftOnSurface(darkAlpha = 0.72f, lightAlpha = 0.70f),
+                            modifier = Modifier.size(22.dp),
                         )
                         Text(
                             text = entry.title,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
             }
         }
 
-        Column(
+        Box(
             modifier = Modifier
                 .weight(0.56f)
                 .fillMaxHeight()
                 .focusGroup()
                 .focusRestorer()
                 .focusRequester(detailFocus)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(start = 8.dp, end = 8.dp, top = 8.dp),
         ) {
-            val inlineDetail = activeEntry.detailContent
-            if (inlineDetail != null) {
-                inlineDetail()
-            } else {
-                YaxcGlassPanel(
-                    shadowElevation = 12.dp,
-                    contentPadding = PaddingValues(24.dp),
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            Crossfade(
+                targetState = activeEntry.key,
+                animationSpec = tween(120),
+                label = "tv_master_detail",
+                modifier = Modifier.fillMaxSize(),
+            ) { key ->
+                val current = entries.firstOrNull { it.key == key } ?: activeEntry
+                detailState.SaveableStateProvider(current.key) {
+                    val inlineDetail = current.detailContent
+                    if (inlineDetail != null) {
+                        inlineDetail()
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 36.dp),
                         ) {
-                            Icon(
-                                imageVector = activeEntry.icon,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(32.dp),
-                            )
-                            Text(
-                                text = activeEntry.title,
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        Text(
-                            text = activeEntry.description,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        activeEntry.onClick?.let { openSection ->
-                            Button(
-                                onClick = openSection,
-                                shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                ),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
-                                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .yaxcTvFocus(CircleShape),
+                            YaxcCard(
+                                contentPadding = PaddingValues(24.dp),
                             ) {
-                                Text(
-                                    text = stringResource(R.string.tvOpenSection),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = current.icon,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(32.dp),
+                                        )
+                                        Text(
+                                            text = current.title,
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                    Text(
+                                        text = current.description,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    current.onClick?.let { openSection ->
+                                        Button(
+                                            onClick = openSection,
+                                            shape = CircleShape,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            ),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
+                                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .yaxcTvFocus(CircleShape),
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.tvOpenSection),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

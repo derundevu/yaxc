@@ -15,14 +15,11 @@ import androidx.activity.result.contract.ActivityResultContracts.StartActivityFo
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -45,8 +42,12 @@ import io.github.derundevu.yaxc.presentation.main.MainEffect
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcAppTheme
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.FeedbackKind
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogConfirmButton
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogDismissButton
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcFeedbackState
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTonalTextField
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.main.MainScreen
 import io.github.derundevu.yaxc.presentation.links.SubscriptionRefreshDialog
@@ -181,8 +182,8 @@ class MainActivity : AppCompatActivity() {
                     batchPingCompleted = uiState.batchPingCompleted,
                     batchPingTotal = uiState.batchPingTotal,
                     appVersion = BuildConfig.VERSION_NAME,
-                    xrayVersion = XrayCore.version(),
-                    tun2socksVersion = getString(R.string.tun2socksVersion),
+                    xrayVersion = remember { XrayCore.version() },
+                    tun2socksVersion = remember { getString(R.string.tun2socksVersion) },
                     appUpdateState = appUpdateManager.uiState,
                     onCheckAppUpdate = ::checkAppUpdate,
                     onDownloadAppUpdate = ::downloadAppUpdate,
@@ -569,37 +570,36 @@ class MainActivity : AppCompatActivity() {
             )
             is MainDialog.RenameSource -> {
                 var name by rememberSaveable(dialog.source.id) { mutableStateOf(dialog.source.name) }
-                AlertDialog(
+                YaxcDialog(
                     onDismissRequest = { pendingDialog = null },
-                    shape = YaxcTheme.shapes.extraLarge,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    title = { Text(getString(R.string.renameSource)) },
-                    text = {
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { name = it },
-                            label = { Text(getString(R.string.profileName)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    },
+                    title = getString(R.string.renameSource),
                     confirmButton = {
-                        TextButton(
-                            modifier = Modifier.yaxcDialogAction(),
+                        YaxcDialogConfirmButton(
+                            text = getString(R.string.save),
                             enabled = name.isNotBlank(),
+                            modifier = Modifier.yaxcDialogAction(),
                             onClick = {
                                 pendingDialog = null
                                 mainViewModel.onAction(MainAction.ConfirmRenameSource(dialog.source.id, name))
                             },
-                        ) { Text(getString(R.string.save)) }
+                        )
                     },
                     dismissButton = {
-                        TextButton(
+                        YaxcDialogDismissButton(
+                            text = getString(R.string.cancel),
                             onClick = { pendingDialog = null },
                             modifier = Modifier.yaxcDialogAction(initialFocus = true),
-                        ) { Text(getString(R.string.cancel)) }
+                        )
                     },
-                )
+                ) {
+                    YaxcTonalTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(getString(R.string.profileName)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
             null -> Unit
         }

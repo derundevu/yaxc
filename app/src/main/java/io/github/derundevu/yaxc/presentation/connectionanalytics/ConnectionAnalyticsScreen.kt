@@ -40,7 +40,6 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
@@ -54,7 +53,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -95,12 +93,19 @@ import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcCard
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogConfirmButton
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDivider
-import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcGlassPanel
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcLiquidDropdownMenu
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcScaffold
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSearchField
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSheetSection
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcSheetSectionShape
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTonalTextField
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopAppBar
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcNavigationBarBottomPadding
 import io.github.derundevu.yaxc.presentation.designsystem.components.isYaxcTv
+import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcBottomSheetContainerColor
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcClickable
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcTvFocus
@@ -340,7 +345,7 @@ private fun AnalyticsList(
     val spacing = YaxcTheme.spacing
     LazyColumn(
         state = listState,
-        modifier = modifier.fillMaxSize().navigationBarsPadding().then(
+        modifier = modifier.fillMaxSize().then(
             if (active) Modifier.testTag(if (masterWithSelection) "analytics:groups" else "analytics:list")
             else Modifier.clearAndSetSemantics { hideFromAccessibility() },
         ),
@@ -350,13 +355,12 @@ private fun AnalyticsList(
             start = spacing.md,
             end = spacing.md,
             top = spacing.sm,
-            bottom = spacing.xl,
+            bottom = spacing.xl + yaxcNavigationBarBottomPadding(),
         ),
     ) {
         item(key = "controls", contentType = "controls") {
-            YaxcGlassPanel(
+            YaxcCard(
                 contentPadding = YaxcTheme.paddings.section,
-                shadowElevation = 8.dp,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     if (isRoot) {
@@ -385,11 +389,10 @@ private fun AnalyticsList(
                             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            OutlinedTextField(
+                            YaxcSearchField(
                                 value = query.search,
                                 onValueChange = { onQuery(query.copy(search = it)) },
-                                label = { Text(stringResource(R.string.ca_search)) },
-                                singleLine = true,
+                                placeholder = stringResource(R.string.ca_search),
                                 modifier = Modifier.weight(1f).testTag("analytics:search"),
                             )
                             FilterButton(query, onShowFilters)
@@ -567,6 +570,8 @@ private fun DetailFilters(state: ConnectionAnalyticsState, onQuery: (ConnectionA
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = yaxcBottomSheetContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.testTag("analytics:filters-sheet"),
     ) {
         Column(
@@ -683,9 +688,9 @@ private fun <T> Choice(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        YaxcCard(
+        YaxcSheetSection(
             modifier = Modifier
-                .yaxcClickable(shape = MaterialTheme.shapes.large) { open = true }
+                .yaxcClickable(shape = YaxcSheetSectionShape) { open = true }
                 .semantics(mergeDescendants = true) {}
                 .testTag("analytics:choice:$tag"),
             contentPadding = YaxcTheme.paddings.card,
@@ -761,7 +766,7 @@ private fun SummaryRow(summary: ConnectionSummary, cache: ConnectionIconCache, i
                     summary.totals.upload,
                     summary.totals.download,
                 ),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -798,7 +803,7 @@ private fun FlowRow(
             )
             Text(
                 "${flow.started} · ↑ ${flow.upload} · ↓ ${flow.download}",
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -842,7 +847,7 @@ private fun AnalyticsRecordCard(
 private fun Totals(totals: ConnectionTotals) {
     Text(
         stringResource(R.string.connectionAnalyticsTotals, totals.count, totals.upload, totals.download),
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.onSurface,
     )
     if (!totals.liveBytesExact) {
@@ -863,90 +868,91 @@ private fun HistoryDialog(
     onDismiss: () -> Unit,
 ) {
     val spacing = YaxcTheme.spacing
-    AlertDialog(
+    YaxcDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.ca_history)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()).testTag("analytics:history-details"),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
-            ) {
-                YaxcCard(contentPadding = YaxcTheme.paddings.section) {
-                    HistorySwitchRow(
-                        title = stringResource(R.string.ca_capture),
-                        subtitle = stringResource(R.string.ca_capture_hint),
-                        checked = state.captureEnabled,
-                        onCheckedChange = onCaptureEnabled,
-                        modifier = Modifier.testTag("analytics:capture"),
+        title = stringResource(R.string.ca_history),
+        confirmButton = {
+            YaxcDialogConfirmButton(
+                text = stringResource(R.string.ca_done),
+                onClick = onDismiss,
+                modifier = Modifier.yaxcDialogAction(initialFocus = true),
+            )
+        },
+    ) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()).testTag("analytics:history-details"),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
+        ) {
+            YaxcSheetSection(contentPadding = YaxcTheme.paddings.section) {
+                HistorySwitchRow(
+                    title = stringResource(R.string.ca_capture),
+                    subtitle = stringResource(R.string.ca_capture_hint),
+                    checked = state.captureEnabled,
+                    onCheckedChange = onCaptureEnabled,
+                    modifier = Modifier.testTag("analytics:capture"),
+                )
+                YaxcDivider(modifier = Modifier.padding(vertical = spacing.xs))
+                HistorySwitchRow(
+                    title = stringResource(R.string.connectionAnalyticsPersistence),
+                    subtitle = stringResource(R.string.connectionAnalyticsPrivacy),
+                    checked = state.persistOnDisk,
+                    onCheckedChange = onPersistence,
+                    modifier = Modifier.testTag("analytics:persistence"),
+                )
+            }
+            YaxcSheetSection(contentPadding = YaxcTheme.paddings.section) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Text(
+                        stringResource(R.string.ca_retention),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = YaxcTheme.extendedColors.textMuted,
                     )
                     YaxcDivider(modifier = Modifier.padding(vertical = spacing.xs))
-                    HistorySwitchRow(
-                        title = stringResource(R.string.connectionAnalyticsPersistence),
-                        subtitle = stringResource(R.string.connectionAnalyticsPrivacy),
-                        checked = state.persistOnDisk,
-                        onCheckedChange = onPersistence,
-                        modifier = Modifier.testTag("analytics:persistence"),
+                    val counters = state.counters
+                    Text(stringResource(R.string.ca_native_evicted, counters.nativeEvicted), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        stringResource(R.string.ca_native_uncertainty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = YaxcTheme.extendedColors.textMuted,
+                    )
+                    Text(stringResource(R.string.ca_history_evicted, counters.historyEvicted), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        stringResource(R.string.ca_rejected, counters.nativeRejected, counters.historyRejected),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (counters.nativeRejected > 0 || counters.historyRejected > 0) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            YaxcTheme.extendedColors.textMuted
+                        },
+                    )
+                    if (counters.unclassified > 0) {
+                        Text(stringResource(R.string.ca_legacy_events, counters.unclassified), style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (state.error != null) {
+                        Text(
+                            stringResource(R.string.connectionAnalyticsError),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+            YaxcSheetSection(contentPadding = YaxcTheme.paddings.section) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    TextButton(
+                        onClick = onClear,
+                        enabled = state.hasClosedHistory || state.counters != io.github.derundevu.yaxc.repository.ConnectionHistoryCounters(),
+                        modifier = Modifier.testTag("analytics:clear").yaxcDialogAction(),
+                    ) { Text(stringResource(R.string.connectionAnalyticsClear)) }
+                    Text(
+                        stringResource(R.string.ca_clear_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = YaxcTheme.extendedColors.textMuted,
                     )
                 }
-                YaxcCard(contentPadding = YaxcTheme.paddings.section) {
-                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                        Text(
-                            stringResource(R.string.ca_retention),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = YaxcTheme.extendedColors.textMuted,
-                        )
-                        YaxcDivider(modifier = Modifier.padding(vertical = spacing.xs))
-                        val counters = state.counters
-                        Text(stringResource(R.string.ca_native_evicted, counters.nativeEvicted), style = MaterialTheme.typography.bodySmall)
-                        Text(
-                            stringResource(R.string.ca_native_uncertainty),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = YaxcTheme.extendedColors.textMuted,
-                        )
-                        Text(stringResource(R.string.ca_history_evicted, counters.historyEvicted), style = MaterialTheme.typography.bodySmall)
-                        Text(
-                            stringResource(R.string.ca_rejected, counters.nativeRejected, counters.historyRejected),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (counters.nativeRejected > 0 || counters.historyRejected > 0) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                YaxcTheme.extendedColors.textMuted
-                            },
-                        )
-                        if (counters.unclassified > 0) {
-                            Text(stringResource(R.string.ca_legacy_events, counters.unclassified), style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (state.error != null) {
-                            Text(
-                                stringResource(R.string.connectionAnalyticsError),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                    }
-                }
-                YaxcCard(contentPadding = YaxcTheme.paddings.section) {
-                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                        TextButton(
-                            onClick = onClear,
-                            enabled = state.hasClosedHistory || state.counters != io.github.derundevu.yaxc.repository.ConnectionHistoryCounters(),
-                            modifier = Modifier.testTag("analytics:clear").yaxcDialogAction(),
-                        ) { Text(stringResource(R.string.connectionAnalyticsClear)) }
-                        Text(
-                            stringResource(R.string.ca_clear_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = YaxcTheme.extendedColors.textMuted,
-                        )
-                    }
-                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.yaxcDialogAction(initialFocus = true)) {
-                Text(stringResource(R.string.ca_done))
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -1133,18 +1139,21 @@ private fun FlowDetail(flow: ConnectionFlow, wide: Boolean, onDismiss: () -> Uni
         }
     }
     if (wide) {
-        AlertDialog(
+        YaxcDialog(
             onDismissRequest = onDismiss,
-            modifier = Modifier.widthIn(max = 560.dp).testTag("analytics:detail-dialog"),
-            title = { Text(stringResource(R.string.ca_detail)) },
-            text = { content(Modifier.heightIn(max = 460.dp)) },
+            title = stringResource(R.string.ca_detail),
+            modifier = Modifier.testTag("analytics:detail-dialog"),
             dismissButton = copyButton,
             confirmButton = {
-                TextButton(onClick = onDismiss, modifier = Modifier.testTag("analytics:detail-done")) {
-                    Text(stringResource(R.string.ca_done))
-                }
+                YaxcDialogConfirmButton(
+                    text = stringResource(R.string.ca_done),
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("analytics:detail-done"),
+                )
             },
-        )
+        ) {
+            content(Modifier.heightIn(max = 460.dp))
+        }
         return
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -1152,6 +1161,8 @@ private fun FlowDetail(flow: ConnectionFlow, wide: Boolean, onDismiss: () -> Uni
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = yaxcBottomSheetContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.testTag("analytics:detail-sheet"),
     ) {
         Column(
@@ -1187,7 +1198,7 @@ private fun FlowDetail(flow: ConnectionFlow, wide: Boolean, onDismiss: () -> Uni
 
 @Composable
 private fun FlowDetailCard(entries: List<FlowDetailEntry>) {
-    YaxcCard(contentPadding = YaxcTheme.paddings.section) {
+    YaxcSheetSection(contentPadding = YaxcTheme.paddings.section) {
         entries.forEachIndexed { index, entry ->
             if (index > 0) {
                 YaxcDivider()
