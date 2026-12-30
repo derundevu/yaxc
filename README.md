@@ -70,7 +70,7 @@ The standard Android VPN mode does **not** require root.
 
 ## Screenshots
 
-Captured from the **1.6.3 development build** on isolated Android emulators. All profile names, endpoints and subscription
+Captured from the **1.7.2 preview build** on isolated Android emulators. All profile names, endpoints and subscription
 usage are fictional demo data. These are real app screens, not mockups; the VPN is not connected.
 
 <table>
@@ -162,6 +162,29 @@ Choose **Settings → Preferences → Basic → App Theme**, then save. Each pre
   </table>
 </details>
 
+### Tablet
+
+Adaptive landscape layout with a centered navigation rail, independently scrolling profile list, two-pane **Routing** and **Settings** workspaces, and a split visual profile editor.
+
+<table>
+  <tr>
+    <th>Connect</th>
+    <th>Core Routing</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/tablet/connect.png"><img src="docs/screenshots/tablet/connect.png" width="380" alt="Tablet Connect screen in Mint Graphite with left navigation rail, demo profiles and Hero connection card"></a></td>
+    <td><a href="docs/screenshots/tablet/routing.png"><img src="docs/screenshots/tablet/routing.png" width="380" alt="Tablet two-pane Core Routing editor with controls on the left and ordered rules on the right"></a></td>
+  </tr>
+  <tr>
+    <th>Settings</th>
+    <th>Profile editor</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/tablet/settings.png"><img src="docs/screenshots/tablet/settings.png" width="380" alt="Tablet two-pane Settings screen with inline Preferences"></a></td>
+    <td><a href="docs/screenshots/tablet/profile-editor.png"><img src="docs/screenshots/tablet/profile-editor.png" width="380" alt="Tablet split-pane visual profile editor with outbound list and server settings"></a></td>
+  </tr>
+</table>
+
 ### Android TV
 
 Dedicated 10-foot layout with top tab navigation, D-pad focus highlights, explicit reorder controls and side-by-side **Routing** / **Settings** panels.
@@ -172,16 +195,16 @@ Dedicated 10-foot layout with top tab navigation, D-pad focus highlights, explic
     <th>Routing</th>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/tv/connect.png"><img src="docs/screenshots/tv/connect.png" width="380" alt="Android TV Connect screen in Mint Graphite with top pill tabs, START button, 2x2 quick actions and demo profiles"></a></td>
-    <td><a href="docs/screenshots/tv/routing.png"><img src="docs/screenshots/tv/routing.png" width="380" alt="Android TV two-pane Routing screen with Live Routing, Apps Routing and Core Routing"></a></td>
+    <td><a href="docs/screenshots/tv/connect.png"><img src="docs/screenshots/tv/connect.png" width="380" alt="Android TV Connect screen in Mint Graphite with top pill tabs, Hero connection card, START button and demo profiles"></a></td>
+    <td><a href="docs/screenshots/tv/routing.png"><img src="docs/screenshots/tv/routing.png" width="380" alt="Android TV two-pane Routing screen with inline Core Routing editor"></a></td>
   </tr>
   <tr>
     <th>Settings</th>
     <th>Device transfer</th>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/tv/settings.png"><img src="docs/screenshots/tv/settings.png" width="380" alt="Android TV two-pane Settings screen with Device transfer selected"></a></td>
-    <td><a href="docs/screenshots/tv/device-transfer.png"><img src="docs/screenshots/tv/device-transfer.png" width="380" alt="Android TV Device transfer screen styled with glass panels and remote focus ring"></a></td>
+    <td><a href="docs/screenshots/tv/settings.png"><img src="docs/screenshots/tv/settings.png" width="380" alt="Android TV two-pane Settings screen with inline Preferences"></a></td>
+    <td><a href="docs/screenshots/tv/device-transfer.png"><img src="docs/screenshots/tv/device-transfer.png" width="380" alt="Android TV Settings screen with inline Device transfer panel and remote focus ring"></a></td>
   </tr>
 </table>
 
