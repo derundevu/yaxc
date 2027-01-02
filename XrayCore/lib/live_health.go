@@ -25,6 +25,10 @@ import (
 )
 
 const liveHealthMetadata = "_yaxcLiveHealth"
+const liveHealthBackgroundInterval = 120 * time.Second
+
+// Changes are serialized by lifecycleMu; false defaults interactive probing on.
+var liveHealthBackground atomic.Bool
 
 type liveHealthOptions struct {
 	interval          time.Duration
@@ -84,6 +88,7 @@ type healthRecord struct {
 	fallbackFailure     healthProbeFailure
 	next                time.Time
 	lastStarted         time.Time
+	wakeGraceUntil      time.Time
 	inFlight            bool
 	cancel              context.CancelFunc
 }
@@ -136,6 +141,7 @@ type liveHealth struct {
 	workers    sync.WaitGroup
 	failed     bool
 	started    bool
+	background bool
 }
 
 type healthProbeDispatcher struct{ routing.Dispatcher }
@@ -276,7 +282,7 @@ func prepareLiveHealth(server *core.Instance, document map[string]any, entries m
 			return nil, nil, errors.New("managed availability requires the core dispatcher")
 		}
 		ctx, cancel := context.WithCancel(server.Context())
-		monitor = &liveHealth{ctx: ctx, cancel: cancel, dispatcher: healthProbeDispatcher{dispatcher}, options: liveHealthDefaults, changed: make(chan struct{})}
+		monitor = &liveHealth{ctx: ctx, cancel: cancel, dispatcher: healthProbeDispatcher{dispatcher}, options: liveHealthDefaults, changed: make(chan struct{}), background: liveHealthBackground.Load()}
 	}
 	monitor.mu.Lock()
 	defer monitor.mu.Unlock()
@@ -346,6 +352,85 @@ func (h *liveHealth) signalLocked() {
 	h.changed = make(chan struct{})
 }
 
+func (h *liveHealth) effectiveIntervalLocked(options liveHealthOptions) time.Duration {
+	if h.background && options.interval < liveHealthBackgroundInterval {
+		return liveHealthBackgroundInterval
+	}
+	return options.interval
+}
+
+func (h *liveHealth) effectiveStaleAfterLocked(options liveHealthOptions) time.Duration {
+	if !h.background || options.interval >= liveHealthBackgroundInterval {
+		return options.staleAfter
+	}
+	return 3*liveHealthBackgroundInterval + options.timeout
+}
+
+func (h *liveHealth) recordStaleDeadlineLocked(plan *healthPlan, record *healthRecord) time.Time {
+	if record.checkedAt.IsZero() {
+		return time.Time{}
+	}
+	deadline := record.checkedAt.Add(h.effectiveStaleAfterLocked(plan.options))
+	if !h.background && record.wakeGraceUntil.After(deadline) {
+		return record.wakeGraceUntil
+	}
+	return deadline
+}
+
+// SetScreenInteractive adjusts live health probe cadence for screen-off / Doze
+// without restarting the core or failing closed on active healthy routes.
+func SetScreenInteractive(interactive bool) {
+	lifecycleMu.Lock()
+	defer lifecycleMu.Unlock()
+	background := !interactive
+	liveHealthBackground.Store(background)
+	if routingState != nil && routingState.health != nil {
+		routingState.health.setBackground(background)
+	}
+}
+
+func (h *liveHealth) setBackground(background bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.background == background {
+		return
+	}
+	prevBgStaleAfter := 3*liveHealthBackgroundInterval + h.options.timeout
+	if h.plan != nil {
+		if h.plan.options.interval >= liveHealthBackgroundInterval {
+			prevBgStaleAfter = h.plan.options.staleAfter
+		} else {
+			prevBgStaleAfter = 3*liveHealthBackgroundInterval + h.plan.options.timeout
+		}
+	}
+	h.background = background
+	if h.plan == nil || h.failed {
+		return
+	}
+	now := time.Now()
+	interval := h.effectiveIntervalLocked(h.plan.options)
+	for _, record := range h.plan.records {
+		if !record.lastStarted.IsZero() {
+			record.next = record.lastStarted.Add(interval)
+		}
+		if background {
+			record.wakeGraceUntil = time.Time{}
+		} else if record.state == "available" && !record.checkedAt.IsZero() {
+			bgDeadline := record.checkedAt.Add(prevBgStaleAfter)
+			awakeDeadline := record.checkedAt.Add(h.plan.options.staleAfter)
+			if bgDeadline.After(now) && !awakeDeadline.After(now) {
+				grace := now.Add(h.plan.options.staleAfter)
+				if bgDeadline.Before(grace) {
+					grace = bgDeadline
+				}
+				record.wakeGraceUntil = grace
+			}
+		}
+	}
+	h.publishLocked(now)
+	h.signalLocked()
+}
+
 func (h *liveHealth) replace(plan *healthPlan) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -361,10 +446,12 @@ func (h *liveHealth) replaceLocked(plan *healthPlan) {
 		}
 	}
 	if h.plan != nil && h.plan.options.interval != plan.options.interval {
+		interval := h.effectiveIntervalLocked(plan.options)
 		for _, record := range plan.records {
 			if !record.lastStarted.IsZero() {
-				record.next = record.lastStarted.Add(plan.options.interval)
+				record.next = record.lastStarted.Add(interval)
 			}
+			record.wakeGraceUntil = time.Time{}
 		}
 	}
 	h.plan = plan
@@ -382,10 +469,14 @@ func (h *liveHealth) publishPlanLocked(plan *healthPlan, now time.Time) {
 		return
 	}
 	for _, record := range plan.records {
-		if record.state == "available" && !now.Before(record.checkedAt.Add(plan.options.staleAfter)) {
-			record.state, record.recovering, record.successes = "checking", true, 0
-			record.primaryFailure = healthProbeFailure{Kind: "stale"}
-			record.fallbackFailure = healthProbeFailure{}
+		if record.state == "available" {
+			deadline := h.recordStaleDeadlineLocked(plan, record)
+			if !deadline.IsZero() && !now.Before(deadline) {
+				record.state, record.recovering, record.successes = "checking", true, 0
+				record.wakeGraceUntil = time.Time{}
+				record.primaryFailure = healthProbeFailure{Kind: "stale"}
+				record.fallbackFailure = healthProbeFailure{}
+			}
 		}
 	}
 	for _, group := range plan.groups {
@@ -407,7 +498,7 @@ func (h *liveHealth) publishPlanLocked(plan *healthPlan, now time.Time) {
 					sameTags = false
 				}
 				count++
-				deadline := record.checkedAt.Add(plan.options.staleAfter)
+				deadline := h.recordStaleDeadlineLocked(plan, record)
 				if expiry.IsZero() || deadline.Before(expiry) {
 					expiry = deadline
 				}
@@ -550,8 +641,8 @@ func (h *liveHealth) worker() {
 		if h.plan != nil && !h.failed {
 			for _, record := range h.plan.records {
 				if record.state == "available" {
-					expiry := record.checkedAt.Add(h.plan.options.staleAfter)
-					if next.IsZero() || expiry.Before(next) {
+					expiry := h.recordStaleDeadlineLocked(h.plan, record)
+					if !expiry.IsZero() && (next.IsZero() || expiry.Before(next)) {
 						next = expiry
 					}
 				}
@@ -592,7 +683,8 @@ func (h *liveHealth) worker() {
 		probeCtx, cancel := context.WithCancel(h.ctx)
 		selected.inFlight, selected.cancel = true, cancel
 		options := h.plan.options
-		selected.lastStarted, selected.next = now, now.Add(options.interval)
+		interval := h.effectiveIntervalLocked(options)
+		selected.lastStarted, selected.next = now, now.Add(interval)
 		primaryURL, fallbackURL := h.plan.url, h.plan.fallbackURL
 		h.mu.Unlock()
 		result, failed := h.probeRound(probeCtx, selected.tag, primaryURL, fallbackURL, options.timeout)
@@ -611,7 +703,11 @@ func (h *liveHealth) worker() {
 				h.mu.Unlock()
 				continue
 			}
-			selected.checkedAt = time.Now()
+			interval := h.effectiveIntervalLocked(h.plan.options)
+			selected.next = selected.lastStarted.Add(interval)
+			finishedAt := time.Now()
+			selected.checkedAt = finishedAt
+			selected.wakeGraceUntil = time.Time{}
 			selected.primaryFailure, selected.fallbackFailure = result.primary, result.fallback
 			if result.alive {
 				selected.delayMs = result.delay
@@ -627,7 +723,7 @@ func (h *liveHealth) worker() {
 					selected.state, selected.recovering = "unavailable", true
 				}
 			}
-			h.publishLocked(time.Now())
+			h.publishLocked(finishedAt)
 		}
 		h.signalLocked()
 		h.mu.Unlock()

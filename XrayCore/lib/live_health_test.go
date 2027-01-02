@@ -1728,3 +1728,47 @@ func TestLiveHealthLeastPingFailuresKeepLatencyAndBlockAllDown(t *testing.T) {
 	})
 	requireHealthTestTarget(t, address, 'A')
 }
+
+func TestLiveHealthScreenInteractiveBacksOffBackgroundProbesWithoutExpiringHealthyRoutes(t *testing.T) {
+	defer SetScreenInteractive(true)
+	a := newHealthTestNode(t, 'A', 204, false)
+	defaultNode := newHealthTestNode(t, 'D', 204, false)
+	address, port := healthTestListenAddress(t)
+	config := healthTestConfig(t, port, "http://probe.invalid/probe", "Select", []*healthTestNode{a}, []int64{1}, true, defaultNode)
+	var document map[string]any
+	if err := json.Unmarshal([]byte(config), &document); err != nil {
+		t.Fatal(err)
+	}
+	document[liveHealthMetadata].(map[string]any)["intervalSeconds"] = 5
+	encoded, err := json.Marshal(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	startHealthTestCore(t, string(encoded))
+
+	waitHealthTestGroup(t, "initial healthy group", func(group healthTestGroupStatus) bool {
+		return healthTestActive(group, 1) && group.State == "available"
+	})
+	SetScreenInteractive(false)
+	time.Sleep(150 * time.Millisecond)
+	for len(a.events) > 0 {
+		<-a.events
+	}
+	probesBefore := a.probes.Load()
+
+	// Normal 5s schedule would fire at least once in 6.5s; background backoff (120s) suppresses it.
+	time.Sleep(6500 * time.Millisecond)
+	if probesAfter := a.probes.Load(); probesAfter != probesBefore {
+		t.Fatalf("expected 0 background probes inside backoff window, got %d -> %d", probesBefore, probesAfter)
+	}
+	requireHealthTestTarget(t, address, 'A')
+
+	// Returning to interactive mode resumes normal cadence immediately without blocking active routes.
+	SetScreenInteractive(true)
+	select {
+	case <-a.events:
+	case <-time.After(2 * time.Second):
+		t.Fatal("returning to interactive mode did not resume probing promptly")
+	}
+	requireHealthTestTarget(t, address, 'A')
+}

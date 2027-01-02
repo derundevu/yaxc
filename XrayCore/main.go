@@ -33,6 +33,12 @@ func LiveRoutingStatus() string {
 	return lib.LiveRoutingStatus()
 }
 
+// SetScreenInteractive adjusts background Live Routing health probe pacing without
+// restarting the core or weakening fail-closed candidate expiration.
+func SetScreenInteractive(interactive bool) {
+	lib.SetScreenInteractive(interactive)
+}
+
 // ConnectionSnapshot returns bounded, payload-free observations of actual flows.
 func ConnectionSnapshot() string {
 	return lib.ConnectionSnapshot()
