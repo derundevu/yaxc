@@ -613,6 +613,7 @@
     <string name="settingsRefreshLinksIntervalLead">В минутах. Используется для подписок без локального интервала в форме источника. Метаданные провайдера не задают расписание. Минимум 15 минут.</string>
     <string name="settingsBypassLanLead">Оставляет локальные IPv4-сети вроде 192.168.x.x и 10.x.x.x вне VPN.</string>
     <string name="settingsSocksUdpLead">Разрешает UDP через локальный SOCKS-inbound. Нужен для QUIC, DNS и части приложений.</string>
+    <string name="settingsBlockQuicLead">Блокирует UDP на порту 443, переводя браузеры и видео на HTTPS через TCP — снижает нагрузку на CPU и батарею (особенно на Naive), не затрагивая остальной UDP.</string>
     <string name="settingsTun2socksLead">Передает трафик из TUN в локальный SOCKS-прокси. Обычно лучше держать включенным.</string>
     <string name="killSwitch">Kill switch</string>
     <string name="killSwitchBlocked">Соединение потеряно — трафик VPN заблокирован</string>
@@ -687,6 +688,7 @@
     <string name="bypassLan">Обход LAN (IPv4)</string>
     <string name="enableIpV6">Включить IPv6</string>
     <string name="socksUdp">SOCKS UDP</string>
+    <string name="blockQuic">Блокировать QUIC</string>
     <string name="tun2socks">Tun2socks</string>
     <string name="bootAutoStart">Автозапуск после загрузки</string>
     <string name="refreshLinksOnOpen">Автообновлять подписки</string>

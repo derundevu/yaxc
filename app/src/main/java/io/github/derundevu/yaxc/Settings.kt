@@ -362,6 +362,9 @@ class Settings private constructor(private val context: Context, private val ini
     var socksUdp: Boolean
         get() = sharedPreferences.getBoolean("socksUdp", true)
         set(value) = sharedPreferences.edit { putBoolean("socksUdp", value) }
+    var blockQuic: Boolean
+        get() = sharedPreferences.getBoolean("blockQuic", false)
+        set(value) = sharedPreferences.edit { putBoolean("blockQuic", value) }
     var tun2socks: Boolean
         get() = sharedPreferences.getBoolean("tun2socks", true)
         set(value) = sharedPreferences.edit { putBoolean("tun2socks", value) }

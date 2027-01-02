@@ -612,6 +612,27 @@ class LiveRoutingHelperTest : HelperSettingsTest() {
     }
 
     @Test
+    fun managedBlockQuicRulePrecedesLiveAppAndDomainRules() {
+        val base = base()
+        val blockQuic = JSONObject()
+            .put("ruleTag", ConfigHelper.BLOCK_QUIC_RULE_TAG)
+            .put("network", "udp")
+            .put("port", 443)
+            .put("outboundTag", "block")
+        val updatedRules = JSONArray().put(blockQuic)
+        val originalRules = base.getJSONObject("routing").getJSONArray("rules")
+        for (i in 0 until originalRules.length()) updatedRules.put(originalRules.get(i))
+        base.getJSONObject("routing").put("rules", updatedRules)
+
+        val g = group()
+        val result = compile(LiveRoutingPlan(listOf(g), listOf(rule(target = g.id))), mapOf(1L to profile(1)), base)
+        val rules = result.getJSONObject("routing").getJSONArray("rules").objectValues()
+        assertEquals(ConfigHelper.BLOCK_QUIC_RULE_TAG, rules.first().getString("ruleTag"))
+        assertEquals("block", rules.first().getString("outboundTag"))
+        assertEquals(1, rules.count { it.optString("ruleTag") == ConfigHelper.BLOCK_QUIC_RULE_TAG })
+    }
+
+    @Test
     fun namespaceAvoidsExistingTagsAndPrefixBalancersWithoutChangingTheirMembers() {
         val base = base()
         base.getJSONArray("outbounds").put(JSONObject().put("protocol", "freedom").put("tag", "yaxc.live.profile.1.outbound.0."))

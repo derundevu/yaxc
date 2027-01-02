@@ -143,6 +143,7 @@ data class SettingsFormState(
     val bypassLan: Boolean,
     val enableIpV6: Boolean,
     val socksUdp: Boolean,
+    val blockQuic: Boolean = false,
     val tun2socks: Boolean,
     val tunOwnerDefense: Boolean,
     val bootAutoStart: Boolean,
@@ -217,6 +218,7 @@ data class SettingsFormState(
                     it.liveRoutingHealthInterval,
                     it.killSwitch,
                     it.encryptedDns,
+                    it.blockQuic,
                 )
             },
             restore = { values ->
@@ -263,6 +265,7 @@ data class SettingsFormState(
                     liveRoutingHealthInterval = values.getOrNull(38) as? String
                         ?: Settings.DEFAULT_LIVE_ROUTING_HEALTH_INTERVAL_SECONDS.toString(),
                     killSwitch = values.getOrNull(39) as? Boolean ?: false,
+                    blockQuic = values.getOrNull(41) as? Boolean ?: false,
                 )
             },
         )
@@ -281,6 +284,7 @@ data class SettingsFormState(
             bypassLan = settings.bypassLan,
             enableIpV6 = settings.enableIpV6,
             socksUdp = settings.socksUdp,
+            blockQuic = settings.blockQuic,
             tun2socks = settings.tun2socks,
             tunOwnerDefense = settings.tunOwnerDefense,
             bootAutoStart = settings.bootAutoStart,
@@ -442,6 +446,7 @@ private class SettingsEditorActions(
         val oldPrimaryDnsV6 = settings.primaryDnsV6
         val oldSecondaryDnsV6 = settings.secondaryDnsV6
         val oldSocksUdp = settings.socksUdp
+        val oldBlockQuic = settings.blockQuic
         val oldTun2socks = settings.tun2socks
         val oldKillSwitch = settings.killSwitch
         val oldTunOwnerDefense = settings.tunOwnerDefense
@@ -520,6 +525,7 @@ private class SettingsEditorActions(
                 oldPrimaryDnsV6 != newPrimaryDnsV6 ||
                 oldSecondaryDnsV6 != newSecondaryDnsV6 ||
                 oldSocksUdp != formState.socksUdp ||
+                oldBlockQuic != formState.blockQuic ||
                 oldTun2socks != formState.tun2socks ||
                 oldKillSwitch != formState.killSwitch ||
                 oldTunOwnerDefense != formState.tunOwnerDefense ||
@@ -564,6 +570,7 @@ private class SettingsEditorActions(
             settings.bypassLan = formState.bypassLan
             settings.enableIpV6 = formState.enableIpV6
             settings.socksUdp = formState.socksUdp
+            settings.blockQuic = formState.blockQuic
             settings.tun2socks = formState.tun2socks
             settings.killSwitch = formState.killSwitch
             settings.tunOwnerDefense = formState.tunOwnerDefense
@@ -1351,6 +1358,14 @@ private fun BasicSettingsTab(
                 onCheckedChange = { onFormStateChange(formState.copy(socksUdp = it)) },
                 icon = Icons.Outlined.Sync,
                 subtitle = textResource(R.string.settingsSocksUdpLead),
+            )
+            SettingsDivider()
+            SettingsSwitch(
+                title = textResource(R.string.blockQuic),
+                checked = formState.blockQuic,
+                onCheckedChange = { onFormStateChange(formState.copy(blockQuic = it)) },
+                icon = Icons.Outlined.Tune,
+                subtitle = textResource(R.string.settingsBlockQuicLead),
             )
             SettingsDivider()
             SettingsSwitch(

@@ -619,6 +619,7 @@
     <string name="settingsRefreshLinksIntervalLead">In minutes. Used for subscriptions without a local interval in their source form. Provider metadata does not set the schedule. Minimum is 15 minutes.</string>
     <string name="settingsBypassLanLead">Keeps local IPv4 networks such as 192.168.x.x and 10.x.x.x outside the VPN.</string>
     <string name="settingsSocksUdpLead">Allows UDP through the local SOCKS inbound. Needed for QUIC, DNS and some apps.</string>
+    <string name="settingsBlockQuicLead">Blocks UDP port 443 so browsers and video apps fall back to HTTPS over TCP, reducing CPU and battery overhead (especially on Naive) while keeping other UDP intact.</string>
     <string name="settingsTun2socksLead">Forwards TUN traffic into the local SOCKS proxy. Usually should stay enabled.</string>
     <string name="killSwitch">Kill switch</string>
     <string name="killSwitchBlocked">Connection lost — VPN traffic blocked</string>
@@ -695,6 +696,7 @@
     <string name="bypassLan">Bypass LAN (IPv4)</string>
     <string name="enableIpV6">Enable IPv6</string>
     <string name="socksUdp">Socks UDP</string>
+    <string name="blockQuic">Block QUIC</string>
     <string name="tun2socks">Tun2socks</string>
     <string name="bootAutoStart">Boot Auto Start</string>
     <string name="refreshLinksOnOpen">Auto-refresh subscriptions</string>

@@ -162,6 +162,7 @@ class ConfigHelper(
         // outbound recurses (query -> proxy -> endpoint lookup -> query). Answer app DNS with the resolver
         // module, and let the resolver's own upstream sockets (DoH/fallback) leave directly.
         for (rule in naiveDnsRules(outbounds)) ordered.put(rule)
+        blockQuicRule(outbounds)?.let(ordered::put)
         for (index in 0 until rules.length()) ordered.put(rules.get(index))
 
         routing.put("rules", ordered)
@@ -228,6 +229,15 @@ class ConfigHelper(
                 put(source.get(index))
             }
         }
+    }
+
+    private fun blockQuicRule(outbounds: JSONArray): JSONObject? {
+        if (!settings.blockQuic) return null
+        return JSONObject()
+            .put("ruleTag", BLOCK_QUIC_RULE_TAG)
+            .put("network", "udp")
+            .put("port", 443)
+            .put("outboundTag", resolveRoutingOutboundTag("block", outbounds))
     }
 
     private fun antifilterProxyRule(outbounds: JSONArray): JSONObject? {
@@ -427,6 +437,8 @@ class ConfigHelper(
     }
 
     companion object {
+        internal const val BLOCK_QUIC_RULE_TAG = "yaxc-block-quic"
+
         internal fun effectiveDns(settings: Settings, profile: JSONObject, global: String, mode: Config.Mode): JSONObject {
             // Replace is an explicit user DNS list: neither managed servers nor the encrypted resolver are added.
             if (mode == Config.Mode.Replace) return JsonHelper.makeObject(global)

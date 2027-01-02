@@ -80,11 +80,26 @@ class SettingsFormStateTest {
         val form = SettingsFormState.from(Settings(application)).copy(killSwitch = true)
         val saved = with(SettingsFormState.Saver) { saverScope.save(form) }!! as List<*>
 
-        // One trailing field was added after killSwitch, so pre-killSwitch saves are two slots shorter.
-        assertEquals(true, saved[saved.size - 2])
+        // Two trailing fields were added after killSwitch, so pre-killSwitch saves are three slots shorter.
+        assertEquals(true, saved[saved.size - 3])
         assertEquals(
-            form.copy(killSwitch = false, encryptedDns = ""),
-            SettingsFormState.Saver.restore(saved.dropLast(2)),
+            form.copy(killSwitch = false, encryptedDns = "", blockQuic = false),
+            SettingsFormState.Saver.restore(saved.dropLast(3)),
         )
+    }
+
+    @Test
+    fun blockQuicDefaultsOffAndRoundTrips() {
+        val settings = Settings(application)
+        assertFalse(settings.blockQuic)
+        assertFalse(SettingsFormState.from(settings).blockQuic)
+
+        val enabled = SettingsFormState.from(settings).copy(blockQuic = true)
+        val saved = with(SettingsFormState.Saver) { saverScope.save(enabled) }!!
+        assertEquals(enabled, SettingsFormState.Saver.restore(saved))
+
+        settings.blockQuic = true
+        assertTrue(Settings(application).blockQuic)
+        assertTrue(SettingsFormState.from(Settings(application)).blockQuic)
     }
 }

@@ -395,6 +395,12 @@ object LiveRoutingHelper {
         }
         val defaultTarget = targets.getValue(checkNotNull(plan.defaultGroup).id)
         val managedRules = JSONArray()
+        for (index in 0 until baseRules.length()) {
+            val rule = baseRules.getJSONObject(index)
+            if (optionalString(rule, "ruleTag") == ConfigHelper.BLOCK_QUIC_RULE_TAG) {
+                managedRules.put(rule)
+            }
+        }
         activeRules.forEach { rule ->
             val target = targets[rule.target] ?: if (rule.target == "proxy") defaultTarget
                 else "outboundTag" to resolveBuiltIn(rule.target, baseOutbounds)
@@ -425,6 +431,7 @@ object LiveRoutingHelper {
         }?.getString("tag")
         for (index in 0 until baseRules.length()) {
             val rule = baseRules.getJSONObject(index)
+            if (optionalString(rule, "ruleTag") == ConfigHelper.BLOCK_QUIC_RULE_TAG) continue
             val tag = optionalString(rule, "outboundTag")
             // Xray gives outboundTag precedence when both destinations are present.
             // Clear both before installing a group balancer, or it would be ignored.

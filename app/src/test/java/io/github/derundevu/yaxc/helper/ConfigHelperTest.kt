@@ -626,6 +626,32 @@ class ConfigHelperTest : HelperSettingsTest() {
         }
     }
 
+    @Test
+    fun blockQuicPrependsUdp443BlockAfterNaiveDnsAndRemainsOptIn() {
+        val naiveProfile = JSONObject("""
+            {
+              "outbounds": [
+                {"tag":"naive-egress","protocol":"naive","settings":{"address":"proxy.example","port":443,"user":"u","pass":"p"}},
+                {"protocol":"blackhole","tag":"reject-egress"}
+              ]
+            }
+        """.trimIndent())
+        settings.encryptedDns = "https://1.1.1.1/dns-query"
+        settings.blockQuic = false
+        val disabledRules = generate(profile = naiveProfile).getJSONObject("routing").getJSONArray("rules").objectValues()
+        assertFalse(disabledRules.any { it.optString("ruleTag") == ConfigHelper.BLOCK_QUIC_RULE_TAG })
+
+        settings.blockQuic = true
+        val enabledRules = generate(profile = naiveProfile).getJSONObject("routing").getJSONArray("rules").objectValues()
+        val blockQuicIndex = enabledRules.indexOfFirst { it.optString("ruleTag") == ConfigHelper.BLOCK_QUIC_RULE_TAG }
+        assertTrue(blockQuicIndex > 0)
+        assertTrue(enabledRules.take(blockQuicIndex).any { it.optInt("port") == 53 })
+        val blockRule = enabledRules[blockQuicIndex]
+        assertEquals("udp", blockRule.getString("network"))
+        assertEquals(443, blockRule.getInt("port"))
+        assertEquals("reject-egress", blockRule.getString("outboundTag"))
+    }
+
     private fun generate(config: GlobalConfig = GlobalConfig(), profile: JSONObject = baseProfile()): JSONObject {
         return JSONObject(ConfigHelper(settings, config, profile.toString()).toString())
     }
