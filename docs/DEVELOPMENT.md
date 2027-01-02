@@ -422,9 +422,9 @@ Required-check branch rules must be configured separately on GitHub; CI alone do
 in `app/build.gradle.kts`. Its five-row matrix builds four signed ABI APKs and a complete universal APK;
 the universal row builds all native ABIs but stages only `app-universal-release.apk`. A GitHub Release is published
 only after all five builds succeed. Notes come from `metadata/en-US/changelogs/<versionCode>.txt`, using the shared code directly.
-The prepared candidate is **2.0.0 / versionCode 1186**, with notes in
-[`metadata/en-US/changelogs/1186.txt`](../metadata/en-US/changelogs/1186.txt) and
-[`metadata/ru-RU/changelogs/1186.txt`](../metadata/ru-RU/changelogs/1186.txt).
+The prepared candidate is **2.1.0 / versionCode 1187**, with notes in
+[`metadata/en-US/changelogs/1187.txt`](../metadata/en-US/changelogs/1187.txt) and
+[`metadata/ru-RU/changelogs/1187.txt`](../metadata/ru-RU/changelogs/1187.txt).
 Local unsigned APKs are packaging checks, not production-signed release assets; publication requires the configured
 release signing secrets.
 The release workflow does not run or wait for the CI workflow. Tag only the exact parent revision whose clean-checkout
