@@ -70,12 +70,50 @@ class AppUpdateManagerTest : HelperSettingsTest() {
             assertEquals("yaxc-arm64-v8a.apk", release.asset.name)
             assertEquals("${server.url}/yaxc-arm64-v8a.apk", release.asset.downloadUrl)
             assertEquals("${server.url}/release", release.htmlUrl)
+            assertNull(release.releaseNotes)
             assertFalse(manager.uiState.isChecking)
             assertFalse(manager.uiState.isUpToDate)
             assertNull(manager.uiState.errorMessage)
             val request = server.requests.poll(5, TimeUnit.SECONDS)!!
             assertTrue(request.any { it.equals("Accept: application/vnd.github+json", ignoreCase = true) })
             assertTrue(request.any { it.equals("User-Agent: yaxc/${BuildConfig.VERSION_NAME}", ignoreCase = true) })
+        }
+    }
+
+    @Test
+    fun refreshExtractsReleaseNotesAndStripsApkFooter() = runBlocking {
+        LoopbackHttpServer().use { server ->
+            val withFooter = JSONObject(String(release(server, "v999.1.0", "yaxc-arm64-v8a.apk")))
+                .put(
+                    "body",
+                    """
+                    ## What's new in 999.1.0
+
+                    ### Highlights
+                    - Upgraded **Xray** core (`proxide`).
+
+
+                    Not sure which APK to choose? Download yaxc-v999.1.0-universal.apk.
+
+                    Signed APKs:
+                    - yaxc-v999.1.0-arm64-v8a.apk
+
+                    All APKs share versionCode: 9991
+                    """.trimIndent(),
+                )
+            server.enqueue(withFooter.toString().toByteArray())
+            val manager = manager(server)
+            manager.refresh()
+            assertEquals(
+                "## What's new in 999.1.0\n\n### Highlights\n- Upgraded **Xray** core (`proxide`).",
+                manager.uiState.availableRelease?.releaseNotes,
+            )
+
+            val footerOnly = JSONObject(String(release(server, "v999.2.0", "yaxc-arm64-v8a.apk")))
+                .put("body", "Signed APKs:\n- yaxc-v999.2.0-arm64-v8a.apk")
+            server.enqueue(footerOnly.toString().toByteArray())
+            manager.refresh()
+            assertNull(manager.uiState.availableRelease?.releaseNotes)
         }
     }
 

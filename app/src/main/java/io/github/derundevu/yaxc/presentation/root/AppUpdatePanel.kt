@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -18,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +43,7 @@ fun AppUpdatePanel(
     onDownload: () -> Unit,
     onInstall: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenReleaseNotes: (() -> Unit)? = null,
 ) {
     val statusText = when {
         state.isReadyToInstall -> stringResource(R.string.appUpdateReadyToInstall, state.pendingVersion.orEmpty())
@@ -73,6 +78,21 @@ fun AppUpdatePanel(
                 onClick = onDownload,
                 modifier = Modifier.fillMaxWidth().yaxcTvFocus(CircleShape).testTag("updates:download"),
             ) { Text(stringResource(R.string.appUpdateDownload)) }
+        }
+        val availableRelease = state.availableRelease
+        if (onOpenReleaseNotes != null && availableRelease != null && !availableRelease.releaseNotes.isNullOrBlank()) {
+            TextButton(
+                onClick = onOpenReleaseNotes,
+                modifier = Modifier.fillMaxWidth().yaxcTvFocus(CircleShape).testTag("updates:release-notes"),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.NewReleases,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.appWhatsNew, availableRelease.versionName))
+            }
         }
     }
 }

@@ -5,11 +5,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.derundevu.yaxc.R
+import io.github.derundevu.yaxc.helper.AppUpdateAsset
+import io.github.derundevu.yaxc.helper.AppUpdateRelease
 import io.github.derundevu.yaxc.helper.AppUpdateUiState
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.testing.RegressionApplication
@@ -86,6 +91,43 @@ class AppVersionsPanelTest {
         assertNotNull(started)
         assertEquals(Intent.ACTION_VIEW, started.action)
         assertEquals(APP_REPOSITORY_URL, started.dataString)
+    }
+
+    @Test
+    fun availableUpdateReleaseNotesOpenDialogAndRenderBoldWithoutAsterisks() {
+        val app = RuntimeEnvironment.getApplication()
+        val updateState = AppUpdateUiState(
+            isChecking = false,
+            availableRelease = AppUpdateRelease(
+                versionName = "999.1.0",
+                htmlUrl = "https://example.invalid/release",
+                asset = AppUpdateAsset("yaxc-arm64-v8a.apk", "https://example.invalid/yaxc.apk"),
+                releaseNotes = "### Core\n- Upgraded **Xray** (`proxide`).",
+            ),
+        )
+        compose.setContent {
+            YaxcTheme {
+                AppVersionsPanel(
+                    appVersion = "2.0.0",
+                    xrayVersion = "26.12.22",
+                    tun2socksVersion = "2.19.3",
+                    updateState = updateState,
+                    onCheckUpdate = {},
+                    onDownloadUpdate = {},
+                    onInstallUpdate = {},
+                )
+            }
+        }
+
+        compose.onNodeWithTag("updates:release-notes").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("changelog:dialog").assertIsDisplayed()
+        compose.onNode(
+            hasAnyAncestor(hasTestTag("changelog:dialog")) and
+                hasText(app.getString(R.string.appWhatsNew, "999.1.0")),
+        ).assertIsDisplayed()
+        compose.onNodeWithText("Upgraded Xray (proxide).").assertIsDisplayed()
+        compose.onNodeWithTag("changelog:close").performClick()
+        compose.onNodeWithTag("changelog:dialog").assertDoesNotExist()
     }
 
     private fun progress(): ProgressBarRangeInfo = compose.onNodeWithTag("updates:progress")

@@ -28,6 +28,22 @@ class ChangelogParsingTest {
     }
 
     @Test
+    fun inlineMarkdownParsesBoldAndCodeWithoutLeavingMarkersAndKeepsUnclosedLiteral() {
+        assertEquals(
+            listOf(
+                ChangelogInlineSegment(ChangelogInlineStyle.Plain, "Upgraded "),
+                ChangelogInlineSegment(ChangelogInlineStyle.Bold, "26.12.22"),
+                ChangelogInlineSegment(ChangelogInlineStyle.Plain, " ("),
+                ChangelogInlineSegment(ChangelogInlineStyle.Bold, "proxide"),
+                ChangelogInlineSegment(ChangelogInlineStyle.Plain, ") with "),
+                ChangelogInlineSegment(ChangelogInlineStyle.Code, "libXray"),
+                ChangelogInlineSegment(ChangelogInlineStyle.Plain, " and **unclosed."),
+            ),
+            parseChangelogInline("Upgraded **26.12.22** (**proxide**) with `libXray` and **unclosed."),
+        )
+    }
+
+    @Test
     fun sectionWithoutReleaseTitleIsPreservedAndNumberSignsInsideTextAreNotHeadings() {
         assertEquals(
             listOf(

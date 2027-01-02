@@ -36,18 +36,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -86,6 +93,7 @@ internal fun AppVersionsPanel(
     val context = LocalContext.current
     val feedback = LocalYaxcFeedback.current
     var showChangelog by rememberSaveable { mutableStateOf(false) }
+    var showAvailableReleaseNotes by rememberSaveable { mutableStateOf(false) }
     var showLicenses by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = modifier.fillMaxWidth().testTag("settings:versions"),
@@ -113,6 +121,11 @@ internal fun AppVersionsPanel(
             state = updateState,
             onDownload = onDownloadUpdate,
             onInstall = onInstallUpdate,
+            onOpenReleaseNotes = if (updateState.availableRelease?.releaseNotes.isNullOrBlank()) {
+                null
+            } else {
+                { showAvailableReleaseNotes = true }
+            },
             modifier = Modifier.padding(top = 12.dp),
         )
 
@@ -192,6 +205,18 @@ internal fun AppVersionsPanel(
     }
     if (showChangelog) {
         InstalledChangelogDialog(appVersion = appVersion, onDismiss = { showChangelog = false })
+    }
+    if (showAvailableReleaseNotes) {
+        val availableRelease = updateState.availableRelease
+        val notesText = availableRelease?.releaseNotes
+        if (availableRelease != null && !notesText.isNullOrBlank()) {
+            val blocks = remember(notesText) { parseChangelog(notesText) }
+            ChangelogDialog(
+                title = stringResource(R.string.appWhatsNew, availableRelease.versionName),
+                state = if (blocks.isEmpty()) ChangelogState.Failed else ChangelogState.Ready(blocks),
+                onDismiss = { showAvailableReleaseNotes = false },
+            )
+        }
     }
     if (showLicenses) {
         OpenSourceLicensesDialog(onDismiss = { showLicenses = false })
@@ -280,6 +305,23 @@ private fun InstalledChangelogDialog(appVersion: String, onDismiss: () -> Unit) 
             ChangelogState.Failed
         }
     }
+    ChangelogDialog(
+        title = stringResource(R.string.appWhatsNew, appVersion),
+        state = state,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun ChangelogDialog(
+    title: String,
+    state: ChangelogState,
+    onDismiss: () -> Unit,
+) {
+    val bodyColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val boldColor = MaterialTheme.colorScheme.onSurface
+    val codeColor = MaterialTheme.colorScheme.onSurface
+    val codeBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val listState = rememberLazyListState()
         val closeFocus = rememberYaxcDialogExitFocus()
@@ -292,12 +334,12 @@ private fun InstalledChangelogDialog(appVersion: String, onDismiss: () -> Unit) 
                 contentPadding = PaddingValues(20.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.appWhatsNew, appVersion),
+                    text = title,
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(16.dp))
-                when (val notes = state) {
+                when (state) {
                     ChangelogState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
                     ChangelogState.Failed -> Text(
                         stringResource(R.string.appChangelogUnavailable),
@@ -309,21 +351,40 @@ private fun InstalledChangelogDialog(appVersion: String, onDismiss: () -> Unit) 
                             .yaxcDialogScroll(listState, closeFocus),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(notes.blocks) { block ->
+                        items(state.blocks) { block ->
                             when (block.kind) {
                                 ChangelogBlockKind.Heading -> Text(
-                                    text = block.text,
+                                    text = formatChangelogInline(
+                                        text = block.text,
+                                        boldColor = MaterialTheme.colorScheme.primary,
+                                        codeColor = codeColor,
+                                        codeBackground = codeBackground,
+                                    ),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                                 ChangelogBlockKind.Bullet -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("•", color = MaterialTheme.colorScheme.primary)
-                                    Text(block.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        text = formatChangelogInline(
+                                            text = block.text,
+                                            boldColor = boldColor,
+                                            codeColor = codeColor,
+                                            codeBackground = codeBackground,
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = bodyColor,
+                                    )
                                 }
                                 ChangelogBlockKind.Paragraph -> Text(
-                                    text = block.text,
+                                    text = formatChangelogInline(
+                                        text = block.text,
+                                        boldColor = boldColor,
+                                        codeColor = codeColor,
+                                        codeBackground = codeBackground,
+                                    ),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = bodyColor,
                                 )
                             }
                         }
@@ -338,6 +399,25 @@ private fun InstalledChangelogDialog(appVersion: String, onDismiss: () -> Unit) 
                     Text(stringResource(R.string.close))
                 }
             }
+        }
+    }
+}
+
+private fun formatChangelogInline(
+    text: String,
+    boldColor: Color,
+    codeColor: Color,
+    codeBackground: Color,
+): AnnotatedString = buildAnnotatedString {
+    parseChangelogInline(text).forEach { segment ->
+        when (segment.style) {
+            ChangelogInlineStyle.Plain -> append(segment.text)
+            ChangelogInlineStyle.Bold -> withStyle(
+                SpanStyle(fontWeight = FontWeight.SemiBold, color = boldColor),
+            ) { append(segment.text) }
+            ChangelogInlineStyle.Code -> withStyle(
+                SpanStyle(fontFamily = FontFamily.Monospace, color = codeColor, background = codeBackground),
+            ) { append(segment.text) }
         }
     }
 }
@@ -425,6 +505,41 @@ private fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
 
 internal enum class ChangelogBlockKind { Heading, Bullet, Paragraph }
 internal data class ChangelogBlock(val kind: ChangelogBlockKind, val text: String)
+internal enum class ChangelogInlineStyle { Plain, Bold, Code }
+internal data class ChangelogInlineSegment(val style: ChangelogInlineStyle, val text: String)
+
+internal fun parseChangelogInline(text: String): List<ChangelogInlineSegment> = buildList {
+    val plain = StringBuilder()
+    fun flushPlain() {
+        if (plain.isNotEmpty()) {
+            add(ChangelogInlineSegment(ChangelogInlineStyle.Plain, plain.toString()))
+            plain.setLength(0)
+        }
+    }
+    var index = 0
+    while (index < text.length) {
+        if (text.startsWith("**", startIndex = index)) {
+            val close = text.indexOf("**", startIndex = index + 2)
+            if (close > index + 2) {
+                flushPlain()
+                add(ChangelogInlineSegment(ChangelogInlineStyle.Bold, text.substring(index + 2, close)))
+                index = close + 2
+                continue
+            }
+        } else if (text[index] == '`') {
+            val close = text.indexOf('`', startIndex = index + 1)
+            if (close > index + 1) {
+                flushPlain()
+                add(ChangelogInlineSegment(ChangelogInlineStyle.Code, text.substring(index + 1, close)))
+                index = close + 1
+                continue
+            }
+        }
+        plain.append(text[index])
+        index += 1
+    }
+    flushPlain()
+}
 
 /** Release notes use a leading #/## title, ### sections, bullets and wrapped paragraphs. */
 internal fun parseChangelog(markdown: String): List<ChangelogBlock> = buildList {
@@ -448,11 +563,11 @@ internal fun parseChangelog(markdown: String): List<ChangelogBlock> = buildList 
                 flush()
                 add(ChangelogBlock(ChangelogBlockKind.Heading, line.substringAfter(' ').trim()))
             }
-            line.startsWith("- ") -> {
+            line.startsWith("- ") || line.startsWith("* ") -> {
                 firstContent = false
                 flush()
                 kind = ChangelogBlockKind.Bullet
-                text.append(line.removePrefix("- "))
+                text.append(line.drop(2))
             }
             else -> {
                 firstContent = false

@@ -31,6 +31,7 @@ data class AppUpdateRelease(
     val versionName: String,
     val htmlUrl: String,
     val asset: AppUpdateAsset,
+    val releaseNotes: String? = null,
 )
 
 data class AppUpdateUiState(
@@ -55,6 +56,8 @@ class AppUpdateManager(
         private const val RELEASES_LATEST_URL =
             "https://api.github.com/repos/derundevu/yaxc/releases/latest"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
+        private val RELEASE_APK_FOOTER_MARKER =
+            Regex("(?m)^(?:Not sure which APK to choose\\?|Signed APKs:|All APKs share versionCode:)")
         // Both activities can own a manager for the same persisted download.
         private val downloadMutex = Mutex()
     }
@@ -255,6 +258,7 @@ class AppUpdateManager(
                 versionName = versionName,
                 htmlUrl = payload.optString("html_url"),
                 asset = asset,
+                releaseNotes = extractReleaseNotes(payload.optString("body")),
             )
         } finally {
             connection.disconnect()
@@ -281,6 +285,14 @@ class AppUpdateManager(
             assetList.firstOrNull { token.containsMatchIn(it.name) }?.let { return it }
         }
         return null
+    }
+
+    private fun extractReleaseNotes(rawBody: String): String? {
+        val normalized = rawBody.replace("\r\n", "\n").trim()
+        if (normalized.isEmpty()) return null
+        val footerStart = RELEASE_APK_FOOTER_MARKER.find(normalized)?.range?.first
+        val content = if (footerStart != null) normalized.substring(0, footerStart).trim() else normalized
+        return content.takeIf { it.isNotEmpty() }
     }
 
     private fun queryDownloadState(downloadId: Long): DownloadSnapshot {
