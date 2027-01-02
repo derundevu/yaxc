@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.yaxcIsLightTheme
@@ -24,6 +25,7 @@ fun YaxcLiquidDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    shadowElevation: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val isLight = yaxcIsLightTheme()
@@ -39,7 +41,7 @@ fun YaxcLiquidDropdownMenu(
         shape = RoundedCornerShape(20.dp),
         containerColor = containerColor,
         tonalElevation = 0.dp,
-        shadowElevation = 16.dp,
+        shadowElevation = shadowElevation,
         border = BorderStroke(0.5.dp, yaxcSoftStroke(darkAlpha = 0.12f, lightAlpha = 0.85f)),
         content = content,
     )
