@@ -6,8 +6,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -15,10 +17,12 @@ import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.Process
 import android.util.Log
 import androidx.annotation.Keep
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
 import io.github.derundevu.yaxc.BuildConfig
 import io.github.derundevu.yaxc.R
@@ -139,6 +143,7 @@ class TProxyService : VpnService() {
 
     private val notificationManager by lazy { getSystemService(NotificationManager::class.java) }
     private val connectivityManager by lazy { getSystemService(ConnectivityManager::class.java) }
+    private val powerManager by lazy { getSystemService(PowerManager::class.java) }
     private val settings by lazy { Settings(applicationContext) }
     private val transparentProxyHelper by lazy { TransparentProxyHelper(this, settings) }
     private val configRepository by lazy { Yaxc::class.cast(application).configRepository }
@@ -176,6 +181,14 @@ class TProxyService : VpnService() {
     private var tunIdentityPackages: Map<Int, Set<String>> = emptyMap()
     private var connectionIdentityPackages: Map<String, Int> = emptyMap()
     private var connectionCapturedPackages: Map<String, Int> = emptyMap()
+    private var powerReceiverRegistered = false
+    @Volatile
+    private var lastReportedScreenInteractive: Boolean? = null
+    private val powerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            syncPowerState()
+        }
+    }
 
     private class RuntimeSnapshot(
         val text: String,
@@ -218,6 +231,7 @@ class TProxyService : VpnService() {
         fun transparentRunning(): Boolean
         fun enableTransparent()
         fun disableTransparent()
+        fun setScreenInteractive(interactive: Boolean) {}
     }
 
     internal var runtime: RuntimeBoundary = object : RuntimeBoundary {
@@ -228,6 +242,10 @@ class TProxyService : VpnService() {
                 Yaxc::class.cast(application).connectionRepository.unsupportedRuntime()
             } else {
                 val repository = Yaxc::class.cast(application).connectionRepository
+                val interactive = currentScreenInteractive()
+                lastReportedScreenInteractive = interactive
+                XrayCore.setScreenInteractive(interactive)
+                repository.setScreenInteractive(interactive)
                 repository.startNativeRuntime(XrayCore::setConnectionAnalyticsEnabled) {
                     val diagnostic = XrayCore.start(config.dir, config.file)
                     check(diagnostic.isEmpty()) { diagnostic }
@@ -285,6 +303,10 @@ class TProxyService : VpnService() {
             transparentProxyHelper.monitorNetwork()
         }
         override fun disableTransparent() = transparentProxyHelper.disableProxy()
+        override fun setScreenInteractive(interactive: Boolean) {
+            XrayCore.setScreenInteractive(interactive)
+            Yaxc::class.cast(application).connectionRepository.setScreenInteractive(interactive)
+        }
     }
 
     private external fun TProxyStartService(configPath: String, fd: Int): Boolean
@@ -292,7 +314,31 @@ class TProxyService : VpnService() {
     private external fun TProxyIsRunning(): Boolean
     private external fun TProxyGetStats(): LongArray
 
+    private fun currentScreenInteractive(): Boolean {
+        val manager = powerManager ?: return true
+        return manager.isInteractive && !manager.isDeviceIdleMode
+    }
+
+    private fun syncPowerState() {
+        val interactive = currentScreenInteractive()
+        if (lastReportedScreenInteractive == interactive) return
+        lastReportedScreenInteractive = interactive
+        scope.launch { runtime.setScreenInteractive(interactive) }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
+        }
+        ContextCompat.registerReceiver(this, powerReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        powerReceiverRegistered = true
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        syncPowerState()
         latestStartId = startId
         val systemStart = intent == null || intent.action == SERVICE_INTERFACE
         val action = if (systemStart) START_VPN_SERVICE_ACTION_NAME else intent?.action
@@ -370,6 +416,10 @@ class TProxyService : VpnService() {
     override fun onDestroy() {
         serviceDestroyed = true
         stopPending = false
+        if (powerReceiverRegistered) {
+            runCatching { unregisterReceiver(powerReceiver) }
+            powerReceiverRegistered = false
+        }
         scope.cancel()
         if (!stopVpnInternal()) widgetRuntimeState.value = VpnWidgetRuntime.Unknown
         cellularCallback?.let { connectivityManager.unregisterNetworkCallback(it) }

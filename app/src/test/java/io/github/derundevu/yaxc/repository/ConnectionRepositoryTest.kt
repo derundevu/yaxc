@@ -544,7 +544,7 @@ class ConnectionRepositoryTest {
         assertTrue(repo.state.value.connections.single { it.id == "new-shared-flow" }.apps.isEmpty())
     }
 
-    private fun TestScope.repository(file: File): ConnectionRepository = ConnectionRepository(
+    private fun TestScope.repository(file: File, demandDrivenPolling: Boolean = false): ConnectionRepository = ConnectionRepository(
         app,
         settings,
         dispatcher = StandardTestDispatcher(testScheduler),
@@ -552,6 +552,7 @@ class ConnectionRepositoryTest {
         packageLabel = { "label:$it" },
         historyFile = file,
         parentScope = backgroundScope,
+        demandDrivenPolling = demandDrivenPolling,
     ).also(repositories::add)
 
     private fun row(
@@ -1291,6 +1292,71 @@ class ConnectionRepositoryTest {
         assertEquals(ConnectionCaptureStatus.Disabled, repo.state.value.status)
         assertEquals(0, observationsAfterCompletedOff)
         assertTrue(repo.state.value.connections.isEmpty())
+    }
+
+    @Test
+    fun demandDrivenPollingSkipsTimerReadsWhenUnobservedOrScreenOffAndSyncsOnObserve() = runTest {
+        var reads = 0
+        var upload = 10L
+        val native = CaptureRuntime({
+            reads++
+            snapshot("process", row("flow-1", upload = upload))
+        })
+        val repo = repository(File(temporary.root, "demand-driven.json"), demandDrivenPolling = true)
+        repo.setScreenInteractive(false)
+        repo.startRuntime(emptyMap(), native::read, {}, native::setCapture)
+        runCurrent()
+        assertEquals(0, reads)
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals("Unobserved non-persistent idle should perform zero snapshot polls", 0, reads)
+
+        // Turning persistence on backs up at a coarse 60s cadence rather than 1s polling.
+        repo.setPersistence(true)
+        runCurrent()
+        assertEquals(1, reads)
+        assertEquals(10L, repo.state.value.connections.single().upload)
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(1, reads)
+        upload = 20L
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(2, reads)
+        assertEquals(20L, repo.state.value.connections.single().upload)
+
+        // Disabling persistence stops the coarse background pump while screen is off.
+        repo.setPersistence(false)
+        runCurrent()
+        advanceTimeBy(120_000)
+        runCurrent()
+        assertEquals(2, reads)
+
+        // Waking screen with an active UI observer immediately polls and resumes 1s updates.
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            repo.state.collect {}
+        }
+        runCurrent()
+        assertEquals("Screen off keeps collector unobserved from 1s polling", 2, reads)
+
+        upload = 30L
+        repo.setScreenInteractive(true)
+        runCurrent()
+        assertEquals(3, reads)
+        assertEquals(30L, repo.state.value.connections.single().upload)
+
+        upload = 40L
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(4, reads)
+        assertEquals(40L, repo.state.value.connections.single().upload)
+
+        // Closing the observer stops 1s polling again without stopping native capture.
+        collector.cancel()
+        runCurrent()
+        advanceTimeBy(10_000)
+        runCurrent()
+        assertEquals(4, reads)
     }
 
     private fun snapshot(epoch: String, vararg rows: JSONObject, generation: Long = 0): String = JSONObject().apply {

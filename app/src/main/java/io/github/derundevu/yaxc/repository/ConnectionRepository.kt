@@ -19,6 +19,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -39,7 +41,12 @@ class ConnectionRepository(
     packageLabel: ((String) -> String)? = null,
     historyFile: File? = null,
     parentScope: CoroutineScope? = null,
+    private val demandDrivenPolling: Boolean = false,
 ) {
+    private companion object {
+        const val ACTIVE_POLL_INTERVAL_MS = 1_000L
+        const val BACKGROUND_PERSIST_POLL_MS = 60_000L
+    }
     private sealed interface Command {
         data class Start(
             val token: Long,
@@ -65,6 +72,8 @@ class ConnectionRepository(
         data object Flush : Command
         data class Maintenance(val expiry: Long) : Command
         data class TailFinished(val token: Long) : Command
+        data class Observed(val active: Boolean) : Command
+        data class ScreenInteractive(val interactive: Boolean) : Command
     }
 
     private class Runtime(
@@ -83,6 +92,7 @@ class ConnectionRepository(
         var captureGeneration: Long? = null
         var followUpdates = false
         var pump: Job? = null
+        var pumpIntervalMs: Long? = null
     }
 
     private val appContext = context.applicationContext
@@ -131,6 +141,8 @@ class ConnectionRepository(
     private var scheduledFlush: Job? = null
     private var scheduledRetention: Job? = null
     private var scheduledExpiry: Long? = null
+    private var hasObservers = !demandDrivenPolling
+    private var screenInteractive = true
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == null || key == "connectionHistoryOnDisk") {
             enqueue(Command.Persistence(settings.connectionHistoryOnDisk, updateSetting = false))
@@ -142,6 +154,14 @@ class ConnectionRepository(
 
     init {
         settings.registerChangeListener(listener)
+        if (demandDrivenPolling) {
+            scope.launch {
+                mutableState.subscriptionCount
+                    .map { it > 0 }
+                    .distinctUntilChanged()
+                    .collect { observed -> commands.send(Command.Observed(observed)) }
+            }
+        }
         scope.launch {
             initialize()
             for (command in commands) {
@@ -205,6 +225,8 @@ class ConnectionRepository(
     fun setPersistence(enabled: Boolean) = enqueue(Command.Persistence(enabled, updateSetting = true))
 
     fun setCaptureEnabled(enabled: Boolean) = enqueue(Command.Capture(enabled, updateSetting = true))
+
+    fun setScreenInteractive(interactive: Boolean) = enqueue(Command.ScreenInteractive(interactive))
 
     private fun enqueue(command: Command) {
         synchronized(enqueueLock) { commands.trySend(command) }
@@ -279,6 +301,16 @@ class ConnectionRepository(
                 flush(force = false)
                 publish()
             }
+            is Command.Observed -> if (hasObservers != command.active) {
+                val becameActive = command.active && screenInteractive
+                hasObservers = command.active
+                runtime?.let { syncPump(it, immediate = becameActive) }
+            }
+            is Command.ScreenInteractive -> if (screenInteractive != command.interactive) {
+                val becameActive = command.interactive && hasObservers
+                screenInteractive = command.interactive
+                runtime?.let { syncPump(it, immediate = becameActive) }
+            }
         }
     }
 
@@ -316,7 +348,7 @@ class ConnectionRepository(
 
     private fun start(command: Command.Start) {
         val followUpdates = runtime?.followUpdates == true || tailRuntime?.followUpdates == true
-        runtime?.pump?.cancel()
+        runtime?.let(::cancelPump)
         stopTail()
         nativeClear = command.clear
         history.beginRuntime(clock())
@@ -330,22 +362,50 @@ class ConnectionRepository(
         dirty = true
         flush(force = false)
         publish()
-        if (shouldPoll(active)) startPump(active)
+        syncPump(active, immediate = true)
     }
 
     private fun shouldPoll(active: Runtime): Boolean =
         active.captureEnabled != null && (captureEnabled ||
             (active.followUpdates && (active.lastSnapshot == null || history.hasPendingUpdates)))
 
-    private fun startPump(active: Runtime, immediate: Boolean = true) {
+    private fun pollIntervalMs(active: Runtime): Long? {
+        if (!shouldPoll(active)) return null
+        if (!demandDrivenPolling) return ACTIVE_POLL_INTERVAL_MS
+        return when {
+            hasObservers && screenInteractive -> ACTIVE_POLL_INTERVAL_MS
+            persistence -> BACKGROUND_PERSIST_POLL_MS
+            else -> null
+        }
+    }
+
+    private fun cancelPump(active: Runtime) {
+        active.pump?.cancel()
+        active.pump = null
+        active.pumpIntervalMs = null
+    }
+
+    private fun syncPump(active: Runtime, immediate: Boolean = false) {
+        val intervalMs = pollIntervalMs(active)
+        if (intervalMs == null) {
+            cancelPump(active)
+            return
+        }
+        if (active.pump?.isActive == true && active.pumpIntervalMs == intervalMs && !immediate) return
+        cancelPump(active)
+        startPump(active, immediate = immediate || active.lastSnapshot == null, intervalMs = intervalMs)
+    }
+
+    private fun startPump(active: Runtime, immediate: Boolean = true, intervalMs: Long = ACTIVE_POLL_INTERVAL_MS) {
+        active.pumpIntervalMs = intervalMs
         active.pump = scope.launch {
-            if (!immediate) delay(1_000)
+            if (!immediate) delay(intervalMs)
             while (isActive) {
                 val result = read(active, tail = false)
                 currentCoroutineContext().ensureActive()
                 commands.send(result)
                 result.consumed.await() // At most one pending snapshot per runtime, even on slow storage.
-                delay(1_000)
+                delay(intervalMs)
             }
         }
     }
@@ -387,7 +447,7 @@ class ConnectionRepository(
         }
         flush(force = command.tail && tailRuntime == null)
         publish()
-        if (!command.tail && !shouldPoll(active)) active.pump?.cancel()
+        if (!command.tail && pollIntervalMs(active) == null) cancelPump(active)
     }
 
     private fun ingest(raw: String, active: Runtime, fromReader: Boolean = false) {
@@ -420,7 +480,7 @@ class ConnectionRepository(
     private fun stop(finalSnapshot: String?, stoppedStatus: ConnectionCaptureStatus) {
         val active = runtime
         stopTail()
-        active?.pump?.cancel()
+        active?.let(::cancelPump)
         runtime = null // Late polls from this reader cannot overwrite this or a subsequent start.
         idleStatus = stoppedStatus
         if (finalSnapshot != null && active != null) ingest(finalSnapshot, active)
@@ -547,7 +607,7 @@ class ConnectionRepository(
         val needsToggle = captureEnabled != command.enabled || active?.captureEnabled?.let { it != command.enabled } == true ||
             (active != null && active.captureEnabled == null)
         if (needsToggle) {
-            active?.pump?.cancel()
+            active?.let(::cancelPump)
             stopTail()
             val succeeded = if (active == null) {
                 synchronizeCapture(null, command.enabled)
@@ -563,17 +623,17 @@ class ConnectionRepository(
                         captureSettingError = "Connection analytics preference could not be saved."
                     }
                 }
-                if (active != null && shouldPoll(active)) {
-                    if (runtime === active) startPump(active)
-                    else if (wasTail) startTail(active)
+                if (active != null) {
+                    if (runtime === active) syncPump(active, immediate = true)
+                    else if (wasTail && shouldPoll(active)) startTail(active)
                 }
                 publish()
                 return
             }
             if (!captureEnabled) flush(force = true)
-            if (active != null && shouldPoll(active)) {
-                if (runtime === active) startPump(active, immediate = captureEnabled)
-                else if (wasTail && history.hasIncompleteTerminal) startTail(active)
+            if (active != null) {
+                if (runtime === active) syncPump(active, immediate = captureEnabled)
+                else if (wasTail && history.hasIncompleteTerminal && shouldPoll(active)) startTail(active)
             }
         }
         if (command.updateSetting || settings.connectionAnalyticsEnabled != captureEnabled) {
@@ -603,6 +663,7 @@ class ConnectionRepository(
         } else {
             deleteFile()
         }
+        runtime?.let { syncPump(it, immediate = persistence && shouldPoll(it) && it.pump?.isActive != true) }
         publish()
     }
 

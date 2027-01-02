@@ -21,7 +21,7 @@ open class Yaxc : Application() {
     val configRepository by lazy { ConfigRepository(yaxcDatabase.configDao(), Settings(this)) }
     val linkRepository by lazy { LinkRepository(yaxcDatabase.linkDao()) }
     val profileRepository by lazy { ProfileRepository(yaxcDatabase.profileDao()) }
-    val connectionRepository by lazy { ConnectionRepository(this, Settings(this)) }
+    val connectionRepository by lazy { ConnectionRepository(this, Settings(this), demandDrivenPolling = true) }
     internal val vpnWidgets by lazy { VpnWidgets(this) }
 
     private var widgetUpdatesEnabled = false
