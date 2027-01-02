@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.VpnService
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.database.Config as StoredConfig
 import io.github.derundevu.yaxc.database.Link
@@ -262,7 +263,7 @@ class TProxyServiceLifecycleTest : RoomTestSupport() {
         assertEquals(applied, TProxyService.widgetRuntime.value)
 
         boundary.coreRunning = false
-        scheduler.advanceTimeBy(1_000)
+        scheduler.advanceTimeBy(5_000)
         scheduler.runCurrent()
         assertEquals(VpnWidgetRuntime.Blocked, TProxyService.widgetRuntime.value)
 
@@ -275,7 +276,7 @@ class TProxyServiceLifecycleTest : RoomTestSupport() {
         startProtected()
         val device = boundary.devices.single()
         boundary.coreRunning = false
-        scheduler.advanceTimeBy(1_000)
+        scheduler.advanceTimeBy(5_000)
         scheduler.runCurrent()
         assertBlocked(device)
         assertNotNull(ConnectionFailureState.failure.value)
@@ -290,7 +291,7 @@ class TProxyServiceLifecycleTest : RoomTestSupport() {
         startProtected()
         val device = boundary.devices.single()
         boundary.workerRunning = false
-        scheduler.advanceTimeBy(1_000)
+        scheduler.advanceTimeBy(5_000)
         scheduler.runCurrent()
         assertBlocked(device)
         command(TProxyService.STOP_VPN_SERVICE_ACTION_NAME)
@@ -301,6 +302,30 @@ class TProxyServiceLifecycleTest : RoomTestSupport() {
         scheduler.runCurrent()
         assertEquals(stops, boundary.coreStops)
         assertFalse(TProxyService.isBlocking.value)
+    }
+
+    @Test
+    fun protectedMonitorBacksOffWhileScreenOffAndChecksImmediatelyOnScreenOn() {
+        val powerManager = app.getSystemService(PowerManager::class.java)
+        startProtected()
+        val device = boundary.devices.single()
+
+        shadowOf(powerManager).setIsInteractive(false)
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        shadowOf(Looper.getMainLooper()).idle()
+        scheduler.runCurrent()
+
+        boundary.coreRunning = false
+        scheduler.advanceTimeBy(10_000)
+        scheduler.runCurrent()
+        assertFalse("Screen-off backoff should suppress 5s polling", TProxyService.isBlocking.value)
+
+        // Turning screen on checks liveness immediately instead of waiting for the full 30s background interval.
+        shadowOf(powerManager).setIsInteractive(true)
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
+        shadowOf(Looper.getMainLooper()).idle()
+        scheduler.runCurrent()
+        assertBlocked(device)
     }
 
     @Test

@@ -49,14 +49,17 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.InetAddress
 import org.json.JSONObject
 import java.net.InetSocketAddress
@@ -100,6 +103,8 @@ class TProxyService : VpnService() {
         private const val VPN_SERVICE_NOTIFICATION_ID = 1
         private const val OPEN_MAIN_ACTIVITY_ACTION_ID = 2
         private const val STOP_VPN_SERVICE_ACTION_ID = 3
+        private const val PROTECTED_MONITOR_ACTIVE_INTERVAL_MS = 5_000L
+        private const val PROTECTED_MONITOR_BACKGROUND_INTERVAL_MS = 30_000L
         @Volatile
         private var serviceRunning: Boolean = false
         private val blockingState = MutableStateFlow(false)
@@ -184,6 +189,7 @@ class TProxyService : VpnService() {
     private var powerReceiverRegistered = false
     @Volatile
     private var lastReportedScreenInteractive: Boolean? = null
+    private val powerWake = Channel<Unit>(Channel.CONFLATED)
     private val powerReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             syncPowerState()
@@ -269,7 +275,7 @@ class TProxyService : VpnService() {
                 repository.endRuntime(if (repository.state.value.captureEnabled) XrayCore.connectionSnapshot() else null)
             }
         }
-        override fun coreRunning(): Boolean = JSONObject(XrayCore.liveRoutingStatus()).optBoolean("running", false)
+        override fun coreRunning(): Boolean = XrayCore.isCoreRunning()
         override fun applyRouting(config: String): String {
             val changedPackages = connectionCapturedPackages != connectionIdentityPackages
             val preceding = if (changedPackages && Yaxc::class.cast(application).connectionRepository.state.value.captureEnabled) {
@@ -323,6 +329,7 @@ class TProxyService : VpnService() {
         val interactive = currentScreenInteractive()
         if (lastReportedScreenInteractive == interactive) return
         lastReportedScreenInteractive = interactive
+        powerWake.trySend(Unit)
         scope.launch { runtime.setScreenInteractive(interactive) }
     }
 
@@ -837,9 +844,21 @@ class TProxyService : VpnService() {
         healthJob?.cancel()
         healthJob = null
         if (!hasProtection()) return
+        while (powerWake.tryReceive().isSuccess) Unit
         healthJob = scope.launch {
-            while (true) {
-                delay(1_000)
+            while (isActive) {
+                val interactive = lastReportedScreenInteractive ?: currentScreenInteractive()
+                val intervalMs = if (interactive) {
+                    PROTECTED_MONITOR_ACTIVE_INTERVAL_MS
+                } else {
+                    PROTECTED_MONITOR_BACKGROUND_INTERVAL_MS
+                }
+                val woken = withTimeoutOrNull(intervalMs) {
+                    powerWake.receive()
+                    true
+                } == true
+                val stillInteractive = lastReportedScreenInteractive ?: currentScreenInteractive()
+                if (woken && !stillInteractive) continue
                 synchronized(runtimeLock) {
                     if (!hasProtection() || !isRunning) return@launch
                     val healthy = runCatching { runtime.coreRunning() && runtime.tunnelRunning() }
