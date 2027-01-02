@@ -50,6 +50,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private data class SelectionState(
         val selectedTabId: Long,
         val selectedProfileId: Long,
+        val globalRefreshIntervalMinutes: Int,
     )
 
     private data class ProfilePresentation(
@@ -98,10 +99,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val profilePresentations = allProfiles.map { profiles ->
         profiles.map(::presentProfile)
     }.flowOn(Dispatchers.Default)
-    private val selection = combine(selectedTabId, selectedProfileId) { selectedTabId, selectedProfileId ->
+    private val refreshLinksInterval = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == "refreshLinksInterval") trySend(settings.refreshLinksIntervalMinutes)
+        }
+        settings.registerChangeListener(listener)
+        trySend(settings.refreshLinksIntervalMinutes)
+        awaitClose { settings.unregisterChangeListener(listener) }
+    }.conflate()
+    private val selection = combine(
+        selectedTabId,
+        selectedProfileId,
+        refreshLinksInterval,
+    ) { selectedTabId, selectedProfileId, globalRefreshIntervalMinutes ->
         SelectionState(
             selectedTabId = selectedTabId,
             selectedProfileId = selectedProfileId,
+            globalRefreshIntervalMinutes = globalRefreshIntervalMinutes,
         )
     }
     private val liveRouting = callbackFlow {
@@ -146,6 +160,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val selectedSourceLastRefreshedAt = selectedSource
             ?.lastRefreshedAt
             ?.takeIf { it > 0L }
+        val selectedSourceAutoUpdateMinutes = if (
+            !liveRoutingSelected &&
+            selectedSource != null &&
+            selectedSource.address.isNotBlank()
+        ) {
+            SubscriptionRefreshHelper.resolveRefreshIntervalMinutes(
+                manualIntervalMinutes = selectedSource.refreshIntervalMinutes,
+                providerIntervalMinutes = selectedSourceMetadata?.updateIntervalMinutes,
+                globalIntervalMinutes = selection.globalRefreshIntervalMinutes,
+            )
+        } else {
+            null
+        }
         val filteredProfiles = profiles
             .filter { resolvedTabId == 0L || it.profile.link == resolvedTabId }
             .map { presentation ->
@@ -176,6 +203,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             selectedSourceName = selectedSourceName,
             selectedSourceMetadata = selectedSourceMetadata,
             selectedSourceLastRefreshedAt = selectedSourceLastRefreshedAt,
+            selectedSourceAutoUpdateMinutes = selectedSourceAutoUpdateMinutes,
             filteredProfiles = filteredProfiles,
             selectedProfileId = selection.selectedProfileId,
             selectedProfileName = selectedProfileName,

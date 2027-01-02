@@ -16,6 +16,7 @@ class ConnectionInfoActivity : AppCompatActivity() {
         private const val EXTRA_SELECTED_SOURCE_NAME = "selectedSourceName"
         private const val EXTRA_SELECTED_PROFILE_NAME = "selectedProfileName"
         private const val EXTRA_SELECTED_SOURCE_METADATA = "selectedSourceMetadata"
+        private const val EXTRA_SELECTED_SOURCE_AUTO_UPDATE_MINUTES = "selectedSourceAutoUpdateMinutes"
         private const val EXTRA_SELECTED_SERVER_LABEL = "selectedServerLabel"
         private const val EXTRA_SOCKS_ADDRESS = "socksAddress"
         private const val EXTRA_SOCKS_PORT = "socksPort"
@@ -28,6 +29,7 @@ class ConnectionInfoActivity : AppCompatActivity() {
             selectedSourceName: String,
             selectedProfileName: String,
             selectedSourceMetadataJson: String?,
+            selectedSourceAutoUpdateMinutes: Int? = null,
             selectedServerLabel: String,
             socksAddress: String,
             socksPort: String,
@@ -39,6 +41,9 @@ class ConnectionInfoActivity : AppCompatActivity() {
                 putExtra(EXTRA_SELECTED_SOURCE_NAME, selectedSourceName)
                 putExtra(EXTRA_SELECTED_PROFILE_NAME, selectedProfileName)
                 putExtra(EXTRA_SELECTED_SOURCE_METADATA, selectedSourceMetadataJson)
+                if (selectedSourceAutoUpdateMinutes != null) {
+                    putExtra(EXTRA_SELECTED_SOURCE_AUTO_UPDATE_MINUTES, selectedSourceAutoUpdateMinutes)
+                }
                 putExtra(EXTRA_SELECTED_SERVER_LABEL, selectedServerLabel)
                 putExtra(EXTRA_SOCKS_ADDRESS, socksAddress)
                 putExtra(EXTRA_SOCKS_PORT, socksPort)
@@ -59,6 +64,10 @@ class ConnectionInfoActivity : AppCompatActivity() {
             selectedSourceMetadata = SubscriptionMetadata.fromJsonString(
                 intent.getStringExtra(EXTRA_SELECTED_SOURCE_METADATA)
             ),
+            selectedSourceAutoUpdateMinutes = intent
+                .takeIf { it.hasExtra(EXTRA_SELECTED_SOURCE_AUTO_UPDATE_MINUTES) }
+                ?.getIntExtra(EXTRA_SELECTED_SOURCE_AUTO_UPDATE_MINUTES, 0)
+                ?.takeIf { it > 0 },
             selectedServerLabel = intent.getStringExtra(EXTRA_SELECTED_SERVER_LABEL).orEmpty(),
             socksAddress = intent.getStringExtra(EXTRA_SOCKS_ADDRESS).orEmpty(),
             socksPort = intent.getStringExtra(EXTRA_SOCKS_PORT).orEmpty(),

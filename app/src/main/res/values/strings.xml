@@ -407,7 +407,7 @@
     <string name="sourceAddressManualLead">Leave empty to create a manual group that holds profiles locally.</string>
     <string name="sourceAddressRemoteLead">Use an HTTPS source for secure automatic refreshes. HTTP requires confirmation.</string>
     <string name="sourceRefreshInterval">Refresh interval (minutes)</string>
-    <string name="sourceRefreshIntervalLead">Optional. Leave blank to use the global interval from Settings (%1$d minutes). Minimum: %2$d minutes.</string>
+    <string name="sourceRefreshIntervalLead">Optional. Leave blank to use the provider interval or the global interval from Settings (%1$d minutes). Minimum: %2$d minutes.</string>
     <string name="sourceRefreshIntervalMinimum">Enter an interval of at least %1$d minutes.</string>
     <string name="sourceUserAgentLead">Optional. Sent only when this source refreshes from a remote address.</string>
     <string name="sourceXHwidLead">Optional override. Leave empty to use the default x-hwid from settings.</string>
@@ -558,7 +558,7 @@
     <string name="mainSubscriptionTrafficLimit">Traffic Limit</string>
     <string name="mainSubscriptionDaysLeft">Days Left</string>
     <string name="mainSubscriptionExpiresAt">Expires At</string>
-    <string name="mainSubscriptionAutoUpdate">Provider interval (metadata)</string>
+    <string name="mainSubscriptionAutoUpdate">Auto-update</string>
     <string name="mainSubscriptionSupportUrl">Support URL</string>
     <string name="mainSubscriptionWebPage">Service Page</string>
     <string name="mainSubscriptionUnlimited">Unlimited</string>
@@ -570,9 +570,10 @@
     <string name="mainSubscriptionGigabytes">%1$s GB</string>
     <string name="mainSubscriptionDaysShort">%1$s d left</string>
     <string name="mainSubscriptionDaysFull">%1$d days</string>
-    <string name="mainSubscriptionAutoUpdateShort">Provider: %1$d min</string>
-    <string name="mainSubscriptionAutoUpdateHoursShort">Provider: %1$d h</string>
-    <string name="mainSubscriptionAutoUpdateFull">Provider suggests every %1$d min (metadata only)</string>
+    <string name="mainSubscriptionAutoUpdateShort">Auto-update: %1$d min</string>
+    <string name="mainSubscriptionAutoUpdateHoursShort">Auto-update: %1$d h</string>
+    <string name="mainSubscriptionAutoUpdateFull">Every %1$d min</string>
+    <string name="mainSubscriptionAutoUpdateHoursFull">Every %1$d h</string>
     <string name="mainSubscriptionLastRefreshShort">%1$s</string>
     <string name="mainConnectionPasswordHidden">Hidden</string>
     <string name="mainConnectionResolveFailed">Unable to resolve</string>
@@ -616,7 +617,7 @@
     <string name="settingsPingPresetLead">Choose a popular check address or enter your own below.</string>
     <string name="settingsPingTypeLead">Choose how the app checks whether the route is alive.</string>
     <string name="settingsPingTimeoutLead">In seconds. Maximum wait time for a ping result before it is treated as failed.</string>
-    <string name="settingsRefreshLinksIntervalLead">In minutes. Used for subscriptions without a local interval in their source form. Provider metadata does not set the schedule. Minimum is 15 minutes.</string>
+    <string name="settingsRefreshLinksIntervalLead">In minutes. Used for subscriptions when neither a local source interval nor a provider header interval is set. Minimum is 15 minutes.</string>
     <string name="settingsBypassLanLead">Keeps local IPv4 networks such as 192.168.x.x and 10.x.x.x outside the VPN.</string>
     <string name="settingsSocksUdpLead">Allows UDP through the local SOCKS inbound. Needed for QUIC, DNS and some apps.</string>
     <string name="settingsBlockQuicLead">Blocks UDP port 443 so browsers and video apps fall back to HTTPS over TCP, reducing CPU and battery overhead (especially on Naive) while keeping other UDP intact.</string>

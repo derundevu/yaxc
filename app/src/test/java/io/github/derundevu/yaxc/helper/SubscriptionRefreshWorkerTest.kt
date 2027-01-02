@@ -75,7 +75,7 @@ class SubscriptionRefreshWorkerTest : RoomTestSupport() {
     }
 
     @Test
-    fun workerUsesEachLocalOverrideOrGlobalIntervalWithoutFollowingServerMetadata() = runBlocking {
+    fun workerUsesLocalThenProviderThenGlobalInterval() = runBlocking {
         SubscriptionHttpServer().use { server ->
             settings.refreshLinksOnOpen = true
             settings.refreshLinksIntervalMinutes = 60
@@ -84,32 +84,36 @@ class SubscriptionRefreshWorkerTest : RoomTestSupport() {
                 Link(address = server.url, name = "local-due", refreshIntervalMinutes = 15,
                     lastRefreshedAt = now - 30 * 60_000L,
                     subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 120).toJsonString()),
-                Link(address = server.url, name = "global-not-due",
+                Link(address = server.url, name = "provider-fast-due",
                     lastRefreshedAt = now - 30 * 60_000L,
                     subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 15).toJsonString()),
-                Link(address = server.url, name = "global-due",
+                Link(address = server.url, name = "provider-slow-not-due",
                     lastRefreshedAt = now - 90 * 60_000L,
                     subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 120).toJsonString()),
                 Link(address = server.url, name = "local-not-due", refreshIntervalMinutes = 120,
                     lastRefreshedAt = now - 90 * 60_000L,
                     subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 15).toJsonString()),
+                Link(address = server.url, name = "global-not-due",
+                    lastRefreshedAt = now - 30 * 60_000L),
+                Link(address = server.url, name = "global-due",
+                    lastRefreshedAt = now - 90 * 60_000L),
             )
             sources.forEach { it.id = database.linkDao().insertAtEnd(it) }
-            repeat(2) {
+            repeat(3) {
                 server.enqueue("""{"remarks":"worker-$it","outbounds":[{"protocol":"freedom"}]}""")
             }
             assertEquals(ListenableWorker.Result.success(), worker().doWork())
-            for (index in listOf(0, 2)) {
+            for (index in listOf(0, 1, 5)) {
                 assertTrue(database.linkDao().find(sources[index].id)!!.lastRefreshedAt >= now)
                 assertEquals(sources[index].refreshIntervalMinutes,
                     database.linkDao().find(sources[index].id)!!.refreshIntervalMinutes)
                 assertEquals(1, database.profileDao().linkProfiles(sources[index].id).size)
             }
-            for (index in listOf(1, 3)) {
+            for (index in listOf(2, 3, 4)) {
                 assertEquals(sources[index], database.linkDao().find(sources[index].id))
                 assertTrue(database.profileDao().linkProfiles(sources[index].id).isEmpty())
             }
-            assertEquals(2, server.requestCount.get())
+            assertEquals(3, server.requestCount.get())
         }
     }
 

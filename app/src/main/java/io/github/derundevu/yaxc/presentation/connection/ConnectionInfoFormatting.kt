@@ -48,7 +48,11 @@ fun formatAutoUpdateShort(minutes: Int): String {
 
 @Composable
 fun formatAutoUpdateFull(minutes: Int): String {
-    return stringResource(R.string.mainSubscriptionAutoUpdateFull, minutes)
+    return if (minutes % 60 == 0) {
+        stringResource(R.string.mainSubscriptionAutoUpdateHoursFull, minutes / 60)
+    } else {
+        stringResource(R.string.mainSubscriptionAutoUpdateFull, minutes)
+    }
 }
 
 fun formatExpiryDateTime(expireAtEpochSeconds: Long): String {

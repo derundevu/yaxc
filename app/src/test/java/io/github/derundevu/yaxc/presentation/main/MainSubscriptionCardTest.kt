@@ -5,9 +5,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.database.Link
 import io.github.derundevu.yaxc.dto.SubscriptionMetadata
+import io.github.derundevu.yaxc.helper.SubscriptionRefreshHelper
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcThemeStyle
 import io.github.derundevu.yaxc.testing.RegressionApplication
@@ -17,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -145,6 +149,60 @@ class MainSubscriptionCardTest {
         compose.runOnIdle { blocked.value = false }
         warning.assertDoesNotExist()
         assertEquals(nextTop, followingTop(), 0f)
+    }
+
+    @Test
+    fun subscriptionSummaryDisplaysResolvedAutoUpdateIntervalWithAutoUpdateLabel() {
+        val app = RuntimeEnvironment.getApplication()
+        val resolvedMinutes = mutableStateOf<Int?>(
+            SubscriptionRefreshHelper.resolveRefreshIntervalMinutes(
+                manualIntervalMinutes = 15,
+                providerIntervalMinutes = 60,
+                globalIntervalMinutes = 180,
+            ),
+        )
+        compose.setContent {
+            YaxcTheme {
+                MainScreenTestContent(
+                    MainUiState(
+                        selectedSourceName = "Subscription",
+                        selectedSourceAutoUpdateMinutes = resolvedMinutes.value,
+                    ),
+                    {},
+                )
+            }
+        }
+        compose.onNodeWithText(
+            app.getString(R.string.mainSubscriptionAutoUpdateShort, 15),
+            substring = true,
+            useUnmergedTree = true,
+        ).assertIsDisplayed()
+
+        compose.runOnIdle {
+            resolvedMinutes.value = SubscriptionRefreshHelper.resolveRefreshIntervalMinutes(
+                manualIntervalMinutes = null,
+                providerIntervalMinutes = 60,
+                globalIntervalMinutes = 180,
+            )
+        }
+        compose.onNodeWithText(
+            app.getString(R.string.mainSubscriptionAutoUpdateHoursShort, 1),
+            substring = true,
+            useUnmergedTree = true,
+        ).assertIsDisplayed()
+
+        compose.runOnIdle {
+            resolvedMinutes.value = SubscriptionRefreshHelper.resolveRefreshIntervalMinutes(
+                manualIntervalMinutes = null,
+                providerIntervalMinutes = null,
+                globalIntervalMinutes = 180,
+            )
+        }
+        compose.onNodeWithText(
+            app.getString(R.string.mainSubscriptionAutoUpdateHoursShort, 3),
+            substring = true,
+            useUnmergedTree = true,
+        ).assertIsDisplayed()
     }
 
     private fun cardHeight(): Float = compose.onNodeWithTag("main:connection-analytics")

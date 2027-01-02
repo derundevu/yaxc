@@ -466,7 +466,7 @@ class SubscriptionRefreshHelperTest : RoomTestSupport() {
     }
 
     @Test
-    fun dueBoundariesUseLocalThenGlobalAndIgnoreServerMetadata() = runBlocking {
+    fun dueBoundariesUseLocalThenProviderThenGlobal() = runBlocking {
         SubscriptionHttpServer().use { server ->
             settings.refreshLinksIntervalMinutes = 60
             val now = 200_000_000_000_000L
@@ -479,17 +479,26 @@ class SubscriptionRefreshHelperTest : RoomTestSupport() {
                 Link(name = "after", lastRefreshedAt = now - globalInterval - 1),
                 Link(name = "never", lastRefreshedAt = 0),
                 Link(name = "future", lastRefreshedAt = now + globalInterval),
-                Link(name = "server-slow", lastRefreshedAt = now - globalInterval,
+                Link(name = "server-slow-before", lastRefreshedAt = now - globalInterval,
                     subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 120).toJsonString()),
-                Link(name = "server-fast", lastRefreshedAt = now - globalInterval + 1,
+                Link(name = "server-slow-exact", lastRefreshedAt = now - 2 * globalInterval,
+                    subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 120).toJsonString()),
+                Link(name = "server-fast-before", lastRefreshedAt = now - minimumInterval + 1,
                     subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 15).toJsonString()),
+                Link(name = "server-fast-exact", lastRefreshedAt = now - minimumInterval,
+                    subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 15).toJsonString()),
+                Link(name = "server-clamped-before", lastRefreshedAt = now - minimumInterval + 1,
+                    subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 5).toJsonString()),
+                Link(name = "server-clamped-exact", lastRefreshedAt = now - minimumInterval,
+                    subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 5).toJsonString()),
                 Link(name = "minimum-before", lastRefreshedAt = now - minimumInterval + 1,
                     refreshIntervalMinutes = Settings.MIN_REFRESH_LINKS_INTERVAL_MINUTES),
                 Link(name = "minimum-exact", lastRefreshedAt = now - minimumInterval,
                     refreshIntervalMinutes = Settings.MIN_REFRESH_LINKS_INTERVAL_MINUTES,
                     subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 120).toJsonString()),
-                Link(name = "local-before", lastRefreshedAt = now - 2 * globalInterval + 1,
-                    refreshIntervalMinutes = 120),
+                Link(name = "local-before", lastRefreshedAt = now - 90 * 60_000L,
+                    refreshIntervalMinutes = 120,
+                    subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 15).toJsonString()),
                 Link(name = "local-exact", lastRefreshedAt = now - 2 * globalInterval,
                     refreshIntervalMinutes = 120,
                     subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 15).toJsonString()),
@@ -504,8 +513,17 @@ class SubscriptionRefreshHelperTest : RoomTestSupport() {
                 if (link.name != "blank") link.address = server.url
                 link.id = links.insertAtEnd(link)
             }
-            val dueNames = setOf("exact", "after", "never", "server-slow", "minimum-exact",
-                "local-exact", "maximum-exact")
+            val dueNames = setOf(
+                "exact",
+                "after",
+                "never",
+                "server-slow-exact",
+                "server-fast-exact",
+                "server-clamped-exact",
+                "minimum-exact",
+                "local-exact",
+                "maximum-exact",
+            )
             repeat(dueNames.size) { server.enqueue(body("due-$it")) }
             assertEquals(SubscriptionRefreshHelper.RefreshResult(dueNames.size, dueNames.size, 0),
                 helper().refreshDueLinks(now))
@@ -527,48 +545,64 @@ class SubscriptionRefreshHelperTest : RoomTestSupport() {
     }
 
     @Test
-    fun independentSubscriptionsKeepTheirSchedulesAndClearingOverrideTracksGlobalChanges() = runBlocking {
+    fun independentSubscriptionsKeepTheirSchedulesAndClearingOverrideFallsBackToProviderThenGlobal() = runBlocking {
         SubscriptionHttpServer().use { localServer ->
             SubscriptionHttpServer().use { globalServer ->
-                val start = 10_000_000L
-                settings.refreshLinksIntervalMinutes = 60
-                val local = source(localServer.url, "local").copy(
-                    refreshIntervalMinutes = 15,
-                    lastRefreshedAt = start,
-                )
-                val global = source(globalServer.url, "global").copy(
-                    lastRefreshedAt = start,
-                    subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 120).toJsonString(),
-                )
-                links.update(local)
-                links.update(global)
-                localServer.enqueue(body("local-15"), headers = mapOf("Profile-Update-Interval" to "4"))
-                assertEquals(SubscriptionRefreshHelper.RefreshResult(1, 1, 0),
-                    helper().refreshDueLinks(start + 15 * 60_000L))
-                assertEquals(15, links.find(local.id)!!.refreshIntervalMinutes)
-                assertEquals(global, links.find(global.id))
-                assertEquals(0, globalServer.requestCount.get())
+                SubscriptionHttpServer().use { providerServer ->
+                    val start = 10_000_000L
+                    settings.refreshLinksIntervalMinutes = 60
+                    val local = source(localServer.url, "local").copy(
+                        refreshIntervalMinutes = 15,
+                        lastRefreshedAt = start,
+                    )
+                    val global = source(globalServer.url, "global").copy(
+                        lastRefreshedAt = start,
+                    )
+                    val provider = source(providerServer.url, "provider").copy(
+                        lastRefreshedAt = start,
+                        subscriptionMetadata = SubscriptionMetadata(updateIntervalMinutes = 120).toJsonString(),
+                    )
+                    links.update(local)
+                    links.update(global)
+                    links.update(provider)
 
-                settings.refreshLinksIntervalMinutes = 30
-                localServer.enqueue(body("local-30"))
-                globalServer.enqueue(body("global-30"))
-                assertEquals(SubscriptionRefreshHelper.RefreshResult(2, 2, 0),
-                    helper().refreshDueLinks(start + 30 * 60_000L))
-                links.update(links.find(local.id)!!.copy(refreshIntervalMinutes = null))
-                settings.refreshLinksIntervalMinutes = 60
-                assertEquals(SubscriptionRefreshHelper.RefreshResult(0, 0, 0),
-                    helper().refreshDueLinks(start + 45 * 60_000L))
+                    localServer.enqueue(body("local-15"), headers = mapOf("Profile-Update-Interval" to "4"))
+                    assertEquals(SubscriptionRefreshHelper.RefreshResult(1, 1, 0),
+                        helper().refreshDueLinks(start + 15 * 60_000L))
+                    assertEquals(15, links.find(local.id)!!.refreshIntervalMinutes)
+                    assertEquals(global, links.find(global.id))
+                    assertEquals(provider, links.find(provider.id))
+                    assertEquals(0, globalServer.requestCount.get())
+                    assertEquals(0, providerServer.requestCount.get())
 
-                settings.refreshLinksIntervalMinutes = 15
-                localServer.enqueue(body("cleared-follows-global"))
-                globalServer.enqueue(body("global-15"))
-                assertEquals(SubscriptionRefreshHelper.RefreshResult(2, 2, 0),
-                    helper().refreshDueLinks(start + 45 * 60_000L))
-                assertNull(links.find(local.id)!!.refreshIntervalMinutes)
-                assertNull(links.find(global.id)!!.refreshIntervalMinutes)
-                assertEquals(listOf(local.id, global.id), links.orderedIds())
-                assertEquals(3, localServer.requestCount.get())
-                assertEquals(2, globalServer.requestCount.get())
+                    // Clearing local override now falls back to provider metadata (240 min) rather than global.
+                    links.update(links.find(local.id)!!.copy(refreshIntervalMinutes = null))
+                    settings.refreshLinksIntervalMinutes = 30
+                    globalServer.enqueue(body("global-30"))
+                    assertEquals(SubscriptionRefreshHelper.RefreshResult(1, 1, 0),
+                        helper().refreshDueLinks(start + 30 * 60_000L))
+                    assertEquals(1, localServer.requestCount.get())
+                    assertEquals(1, globalServer.requestCount.get())
+                    assertEquals(0, providerServer.requestCount.get())
+
+                    // Once provider metadata is cleared too, clearing local override tracks global settings.
+                    links.update(links.find(local.id)!!.copy(subscriptionMetadata = null))
+                    settings.refreshLinksIntervalMinutes = 60
+                    assertEquals(SubscriptionRefreshHelper.RefreshResult(0, 0, 0),
+                        helper().refreshDueLinks(start + 45 * 60_000L))
+
+                    settings.refreshLinksIntervalMinutes = 15
+                    localServer.enqueue(body("cleared-follows-global"))
+                    globalServer.enqueue(body("global-15"))
+                    assertEquals(SubscriptionRefreshHelper.RefreshResult(2, 2, 0),
+                        helper().refreshDueLinks(start + 45 * 60_000L))
+                    assertNull(links.find(local.id)!!.refreshIntervalMinutes)
+                    assertNull(links.find(global.id)!!.refreshIntervalMinutes)
+                    assertEquals(listOf(local.id, global.id, provider.id), links.orderedIds())
+                    assertEquals(2, localServer.requestCount.get())
+                    assertEquals(2, globalServer.requestCount.get())
+                    assertEquals(0, providerServer.requestCount.get())
+                }
             }
         }
     }

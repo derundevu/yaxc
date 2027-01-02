@@ -27,6 +27,7 @@ data class MainUiState(
     val selectedSourceName: String = "",
     val selectedSourceMetadata: SubscriptionMetadata? = null,
     val selectedSourceLastRefreshedAt: Long? = null,
+    val selectedSourceAutoUpdateMinutes: Int? = null,
     val filteredProfiles: List<MainProfileItem> = emptyList(),
     val selectedProfileId: Long = 0L,
     val selectedProfileName: String = "",

@@ -314,6 +314,7 @@ internal fun TvConnectControlPane(
     selectedSourceName: String,
     selectedSourceMetadata: SubscriptionMetadata?,
     selectedSourceLastRefreshedAt: Long?,
+    selectedSourceAutoUpdateMinutes: Int? = null,
     selectedProfileName: String,
     pingState: MainPingState,
     focus: MainTvFocus,
@@ -340,6 +341,7 @@ internal fun TvConnectControlPane(
     val subscriptionSummary = subscriptionCardSummary(
         metadata = selectedSourceMetadata,
         lastRefreshedAt = selectedSourceLastRefreshedAt,
+        autoUpdateMinutes = selectedSourceAutoUpdateMinutes ?: selectedSourceMetadata?.updateIntervalMinutes,
     )
     val ctaShape = YaxcTheme.shapes.large
     val isLight = yaxcIsLightTheme()

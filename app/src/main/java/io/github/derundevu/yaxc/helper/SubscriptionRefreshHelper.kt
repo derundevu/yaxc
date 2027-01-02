@@ -65,6 +65,17 @@ class SubscriptionRefreshHelper(
     companion object {
         // Shared across helpers, but not across databases or deleted test/application instances.
         private val requests = WeakHashMap<YaxcDatabase, MutableMap<Long, Any>>()
+
+        fun resolveRefreshIntervalMinutes(
+            manualIntervalMinutes: Int?,
+            providerIntervalMinutes: Int?,
+            globalIntervalMinutes: Int,
+        ): Int {
+            val minimum = Settings.MIN_REFRESH_LINKS_INTERVAL_MINUTES
+            return manualIntervalMinutes?.takeIf { it > 0 }?.coerceAtLeast(minimum)
+                ?: providerIntervalMinutes?.takeIf { it > 0 }?.coerceAtLeast(minimum)
+                ?: globalIntervalMinutes.coerceAtLeast(minimum)
+        }
     }
 
     private val database = YaxcDatabase.ref(context.applicationContext)
@@ -383,9 +394,14 @@ class SubscriptionRefreshHelper(
     }
 
     private fun effectiveRefreshIntervalMinutes(link: Link): Int {
-        return link.refreshIntervalMinutes
-            ?.coerceAtLeast(Settings.MIN_REFRESH_LINKS_INTERVAL_MINUTES)
-            ?: settings.refreshLinksIntervalMinutes
+        val providerIntervalMinutes = SubscriptionMetadata
+            .fromJsonString(link.subscriptionMetadata)
+            ?.updateIntervalMinutes
+        return resolveRefreshIntervalMinutes(
+            manualIntervalMinutes = link.refreshIntervalMinutes,
+            providerIntervalMinutes = providerIntervalMinutes,
+            globalIntervalMinutes = settings.refreshLinksIntervalMinutes,
+        )
     }
 
     private fun normalizeBody(value: String): String = value.trim().removePrefix("\uFEFF").trim()

@@ -56,6 +56,7 @@ data class ConnectionInfoScreenState(
     val selectedSourceName: String,
     val selectedProfileName: String,
     val selectedSourceMetadata: SubscriptionMetadata?,
+    val selectedSourceAutoUpdateMinutes: Int? = null,
     val selectedServerLabel: String,
     val socksAddress: String,
     val socksPort: String,
@@ -153,8 +154,9 @@ internal fun ConnectionInfoScreen(
         ?.takeIf { it > 0L }
         ?.let { formatDaysLeftFull(it) }
         ?: noValue
-    val autoUpdateValue = state.selectedSourceMetadata
-        ?.updateIntervalMinutes
+    val autoUpdateMinutes = state.selectedSourceAutoUpdateMinutes
+        ?: state.selectedSourceMetadata?.updateIntervalMinutes
+    val autoUpdateValue = autoUpdateMinutes
         ?.let { formatAutoUpdateFull(it) }
         ?: noValue
 
@@ -254,44 +256,45 @@ internal fun ConnectionInfoScreen(
         ),
     )
 
-    val subscriptionItems = state.selectedSourceMetadata?.let { metadata ->
-        buildList {
+    val subscriptionItems = if (state.selectedSourceMetadata != null || autoUpdateMinutes != null) {
+        val metadata = state.selectedSourceMetadata
+        buildList<ConnectionInfoItem> {
             add(
                 ConnectionInfoItem(
                     label = textResource(R.string.mainSubscriptionTrafficUsed),
                     value = trafficUsedValue,
-                    valueColor = if (metadata.usedBytes == null) mutedColor else null,
+                    valueColor = if (metadata?.usedBytes == null) mutedColor else null,
                 ),
             )
             add(
                 ConnectionInfoItem(
                     label = textResource(R.string.mainSubscriptionTrafficLimit),
                     value = trafficLimitValue,
-                    valueColor = if (metadata.totalBytes == null) mutedColor else null,
+                    valueColor = if (metadata?.totalBytes == null) mutedColor else null,
                 ),
             )
             add(
                 ConnectionInfoItem(
                     label = textResource(R.string.mainSubscriptionDaysLeft),
                     value = daysLeftValue,
-                    valueColor = if (metadata.expireAtEpochSeconds?.takeIf { it > 0L } == null) mutedColor else null,
+                    valueColor = if (metadata?.expireAtEpochSeconds?.takeIf { it > 0L } == null) mutedColor else null,
                 ),
             )
             add(
                 ConnectionInfoItem(
                     label = textResource(R.string.mainSubscriptionExpiresAt),
                     value = expiresAtValue,
-                    valueColor = if (metadata.expireAtEpochSeconds?.takeIf { it > 0L } == null) mutedColor else null,
+                    valueColor = if (metadata?.expireAtEpochSeconds?.takeIf { it > 0L } == null) mutedColor else null,
                 ),
             )
             add(
                 ConnectionInfoItem(
                     label = textResource(R.string.mainSubscriptionAutoUpdate),
                     value = autoUpdateValue,
-                    valueColor = if (metadata.updateIntervalMinutes == null) mutedColor else null,
+                    valueColor = if (autoUpdateMinutes == null) mutedColor else null,
                 ),
             )
-            metadata.supportUrl?.takeIf { it.isNotBlank() }?.let { supportUrl ->
+            metadata?.supportUrl?.takeIf { it.isNotBlank() }?.let { supportUrl ->
                 add(
                     ConnectionInfoItem(
                         label = textResource(R.string.mainSubscriptionSupportUrl),
@@ -299,7 +302,7 @@ internal fun ConnectionInfoScreen(
                     ),
                 )
             }
-            metadata.profileWebPageUrl?.takeIf { it.isNotBlank() }?.let { webPageUrl ->
+            metadata?.profileWebPageUrl?.takeIf { it.isNotBlank() }?.let { webPageUrl ->
                 add(
                     ConnectionInfoItem(
                         label = textResource(R.string.mainSubscriptionWebPage),
@@ -308,6 +311,8 @@ internal fun ConnectionInfoScreen(
                 )
             }
         }
+    } else {
+        null
     }
 
     val hasPassword = state.socksPassword.isNotBlank()

@@ -246,6 +246,7 @@ fun MainScreen(
     selectedSourceName: String,
     selectedSourceMetadata: SubscriptionMetadata?,
     selectedSourceLastRefreshedAt: Long?,
+    selectedSourceAutoUpdateMinutes: Int? = null,
     selectedProfileName: String,
     selectedServerLabel: String,
     socksAddress: String,
@@ -327,6 +328,7 @@ fun MainScreen(
                 selectedSourceName = selectedSourceName,
                 selectedSourceMetadata = selectedSourceMetadata,
                 selectedSourceLastRefreshedAt = selectedSourceLastRefreshedAt,
+                selectedSourceAutoUpdateMinutes = selectedSourceAutoUpdateMinutes,
                 selectedProfileName = selectedProfileName,
                 pingState = pingState,
                 collapseProgress = collapse,
@@ -464,6 +466,7 @@ fun MainScreen(
                                 selectedSourceName = selectedSourceName,
                                 selectedSourceMetadata = selectedSourceMetadata,
                                 selectedSourceLastRefreshedAt = selectedSourceLastRefreshedAt,
+                                selectedSourceAutoUpdateMinutes = selectedSourceAutoUpdateMinutes,
                                 selectedProfileName = selectedProfileName,
                                 pingState = pingState,
                                 focus = focus,
@@ -1586,6 +1589,7 @@ private fun ConnectionTopCard(
     selectedSourceName: String,
     selectedSourceMetadata: SubscriptionMetadata?,
     selectedSourceLastRefreshedAt: Long?,
+    selectedSourceAutoUpdateMinutes: Int? = null,
     selectedProfileName: String,
     pingState: MainPingState,
     collapseProgress: () -> Float,
@@ -1613,6 +1617,7 @@ private fun ConnectionTopCard(
     val subscriptionSummary = subscriptionCardSummary(
         metadata = selectedSourceMetadata,
         lastRefreshedAt = selectedSourceLastRefreshedAt,
+        autoUpdateMinutes = selectedSourceAutoUpdateMinutes ?: selectedSourceMetadata?.updateIntervalMinutes,
     )
 
     val heroAccent = when {
@@ -1880,16 +1885,19 @@ private fun formatTrafficGigabytes(bytes: Long): String {
 internal fun subscriptionCardSummary(
     metadata: SubscriptionMetadata?,
     lastRefreshedAt: Long?,
+    autoUpdateMinutes: Int? = metadata?.updateIntervalMinutes,
 ): String? {
-    if (metadata == null && lastRefreshedAt == null) return null
+    if (metadata == null && lastRefreshedAt == null && autoUpdateMinutes == null) return null
     val parts = buildList {
         metadata?.let { value ->
             formatDaysLeftShort(value.expireAtEpochSeconds)?.let(::add)
-            value.updateIntervalMinutes?.let { interval ->
-                add(formatAutoUpdateShort(interval))
-            }
         }
-        add(formatLastRefreshShort(lastRefreshedAt))
+        autoUpdateMinutes?.let { interval ->
+            add(formatAutoUpdateShort(interval))
+        }
+        if (metadata != null || lastRefreshedAt != null) {
+            add(formatLastRefreshShort(lastRefreshedAt))
+        }
     }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" • ")
 }

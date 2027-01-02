@@ -401,7 +401,7 @@
     <string name="sourceAddressManualLead">Оставьте пустым, чтобы создать ручную группу с локальными профилями.</string>
     <string name="sourceAddressRemoteLead">Для безопасного автообновления используйте HTTPS-источник. HTTP требует подтверждения.</string>
     <string name="sourceRefreshInterval">Интервал обновления (минуты)</string>
-    <string name="sourceRefreshIntervalLead">Необязательно. Оставьте пустым, чтобы использовать общий интервал из настроек (%1$d мин.). Минимум: %2$d мин.</string>
+    <string name="sourceRefreshIntervalLead">Необязательно. Оставьте пустым, чтобы использовать интервал от провайдера или общий из настроек (%1$d мин.). Минимум: %2$d мин.</string>
     <string name="sourceRefreshIntervalMinimum">Укажите интервал не менее %1$d мин.</string>
     <string name="sourceUserAgentLead">Необязательно. Используется только при обновлении этого источника по сети.</string>
     <string name="sourceXHwidLead">Необязательный override. Оставьте пустым, чтобы использовать x-hwid по умолчанию из настроек.</string>
@@ -552,7 +552,7 @@
     <string name="mainSubscriptionTrafficLimit">Лимит трафика</string>
     <string name="mainSubscriptionDaysLeft">Дней до окончания</string>
     <string name="mainSubscriptionExpiresAt">Истекает</string>
-    <string name="mainSubscriptionAutoUpdate">Интервал провайдера (метаданные)</string>
+    <string name="mainSubscriptionAutoUpdate">Автообновление</string>
     <string name="mainSubscriptionSupportUrl">Ссылка на поддержку</string>
     <string name="mainSubscriptionWebPage">Страница сервиса</string>
     <string name="mainSubscriptionUnlimited">Без лимита</string>
@@ -564,9 +564,10 @@
     <string name="mainSubscriptionGigabytes">%1$s ГБ</string>
     <string name="mainSubscriptionDaysShort">осталось %1$s дн.</string>
     <string name="mainSubscriptionDaysFull">%1$d дн.</string>
-    <string name="mainSubscriptionAutoUpdateShort">Провайдер: %1$d мин.</string>
-    <string name="mainSubscriptionAutoUpdateHoursShort">Провайдер: %1$d ч.</string>
-    <string name="mainSubscriptionAutoUpdateFull">Рекомендация провайдера: каждые %1$d мин. (только метаданные)</string>
+    <string name="mainSubscriptionAutoUpdateShort">Автообновление: %1$d мин.</string>
+    <string name="mainSubscriptionAutoUpdateHoursShort">Автообновление: %1$d ч.</string>
+    <string name="mainSubscriptionAutoUpdateFull">Каждые %1$d мин.</string>
+    <string name="mainSubscriptionAutoUpdateHoursFull">Каждые %1$d ч.</string>
     <string name="mainSubscriptionLastRefreshShort">%1$s</string>
     <string name="mainConnectionPasswordHidden">Скрыт</string>
     <string name="mainConnectionResolveFailed">Не удалось резолвить</string>
@@ -610,7 +611,7 @@
     <string name="settingsPingPresetLead">Выберите популярный адрес проверки или введите свой ниже.</string>
     <string name="settingsPingTypeLead">Выберите способ, которым приложение проверяет жив ли маршрут.</string>
     <string name="settingsPingTimeoutLead">В секундах. Максимальное время ожидания результата пинга, после которого он считается неудачным.</string>
-    <string name="settingsRefreshLinksIntervalLead">В минутах. Используется для подписок без локального интервала в форме источника. Метаданные провайдера не задают расписание. Минимум 15 минут.</string>
+    <string name="settingsRefreshLinksIntervalLead">В минутах. Используется для подписок, если не заданы локальный интервал в форме источника и интервал от провайдера. Минимум 15 минут.</string>
     <string name="settingsBypassLanLead">Оставляет локальные IPv4-сети вроде 192.168.x.x и 10.x.x.x вне VPN.</string>
     <string name="settingsSocksUdpLead">Разрешает UDP через локальный SOCKS-inbound. Нужен для QUIC, DNS и части приложений.</string>
     <string name="settingsBlockQuicLead">Блокирует UDP на порту 443, переводя браузеры и видео на HTTPS через TCP — снижает нагрузку на CPU и батарею (особенно на Naive), не затрагивая остальной UDP.</string>

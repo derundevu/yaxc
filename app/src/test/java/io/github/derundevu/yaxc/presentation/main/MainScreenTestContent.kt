@@ -26,6 +26,7 @@ internal fun MainScreenTestContent(
         selectedSourceName = state.selectedSourceName,
         selectedSourceMetadata = state.selectedSourceMetadata,
         selectedSourceLastRefreshedAt = state.selectedSourceLastRefreshedAt,
+        selectedSourceAutoUpdateMinutes = state.selectedSourceAutoUpdateMinutes,
         selectedProfileName = state.selectedProfileName,
         selectedServerLabel = state.selectedServerLabel,
         socksAddress = state.socksAddress,
