@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.derundevu.yaxc.R
 import io.github.derundevu.yaxc.database.Link
+import io.github.derundevu.yaxc.dto.ProfileList
 import io.github.derundevu.yaxc.dto.SubscriptionMetadata
 import io.github.derundevu.yaxc.helper.SubscriptionRefreshHelper
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
@@ -203,6 +204,51 @@ class MainSubscriptionCardTest {
             substring = true,
             useUnmergedTree = true,
         ).assertIsDisplayed()
+    }
+
+    @Test
+    fun selectingDifferentProfilesKeepsRowHeightsAndAdjacentPositionsUnchanged() {
+        val selectedId = mutableStateOf(1L)
+        val source = Link(id = 10L, name = "Profiles")
+        val items = listOf(
+            MainProfileItem(ProfileList(id = 1L, index = 0, name = "Сервер 1 Alpha", link = 10L), "vless"),
+            MainProfileItem(ProfileList(id = 2L, index = 1, name = "Сервер 2 Beta", link = 10L), "vless"),
+            MainProfileItem(ProfileList(id = 3L, index = 2, name = "Сервер 3 Gamma", link = 10L), "vless"),
+        )
+        compose.setContent {
+            YaxcTheme {
+                MainScreenTestContent(
+                    MainUiState(
+                        tabs = listOf(source),
+                        selectedTabId = 10L,
+                        selectedSourceId = 10L,
+                        selectedSourceName = "Profiles",
+                        selectedProfileId = selectedId.value,
+                        selectedProfileName = items.first { it.profile.id == selectedId.value }.profile.name,
+                        filteredProfiles = items,
+                    ),
+                    {},
+                )
+            }
+        }
+        fun rowBounds(id: Long) = compose.onNodeWithTag("profile:$id", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+
+        val initial1 = rowBounds(1L)
+        val initial2 = rowBounds(2L)
+        val initial3 = rowBounds(3L)
+
+        compose.runOnIdle { selectedId.value = 2L }
+        compose.waitForIdle()
+        assertEquals(initial1, rowBounds(1L))
+        assertEquals(initial2, rowBounds(2L))
+        assertEquals(initial3, rowBounds(3L))
+
+        compose.runOnIdle { selectedId.value = 3L }
+        compose.waitForIdle()
+        assertEquals(initial1, rowBounds(1L))
+        assertEquals(initial2, rowBounds(2L))
+        assertEquals(initial3, rowBounds(3L))
     }
 
     private fun cardHeight(): Float = compose.onNodeWithTag("main:connection-analytics")

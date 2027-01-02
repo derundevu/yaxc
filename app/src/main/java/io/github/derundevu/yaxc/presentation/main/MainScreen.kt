@@ -125,7 +125,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -1329,8 +1331,12 @@ private fun ConnectContent(
                                 onEdit = { onAction(MainAction.EditProfile(profile.profile)) },
                                 onDelete = { onAction(MainAction.RequestDeleteProfile(profile.profile)) },
                             )
-                            if (tvFocus == null && profileIndex < profiles.lastIndex && !isSelectedProfile && !nextSelected) {
-                                YaxcDivider(modifier = Modifier.padding(start = 23.dp, end = 10.dp))
+                            if (tvFocus == null && profileIndex < profiles.lastIndex) {
+                                YaxcDivider(
+                                    modifier = Modifier
+                                        .padding(start = 23.dp, end = 10.dp)
+                                        .alpha(if (!isSelectedProfile && !nextSelected) 1f else 0f),
+                                )
                             }
                         }
                     }
@@ -2873,6 +2879,7 @@ private fun ProfileCard(
                         Text(
                             text = profile.profile.name,
                             style = MaterialTheme.typography.titleSmall.copy(
+                                lineHeight = 20.sp,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
@@ -2930,6 +2937,7 @@ private fun ProfileCard(
                     text = profile.profile.name,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontSize = 15.sp,
+                        lineHeight = 20.sp,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
