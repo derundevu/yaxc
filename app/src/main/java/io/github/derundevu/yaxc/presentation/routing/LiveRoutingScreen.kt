@@ -242,9 +242,7 @@ fun LiveRoutingScreen(
             }
             item(key = "groups-title") {
                 SectionHeading(R.string.liveRoutingGroups, R.string.liveRoutingAddGroup, editable) {
-                    val previousSize = draft.plan.groups.size
                     draft.addGroup()
-                    if (draft.plan.groups.size > previousSize) expandedGroupId = draft.plan.groups.last().id
                 }
             }
             if (draft.plan.groups.isEmpty()) item(key = "groups-empty") {
@@ -302,9 +300,7 @@ fun LiveRoutingScreen(
             }
             item(key = "rules-title") {
                 SectionHeading(R.string.liveRoutingRules, R.string.routingAddRule, editable) {
-                    val previousSize = draft.plan.rules.size
                     draft.addRule()
-                    if (draft.plan.rules.size > previousSize) expandedRuleId = draft.plan.rules.last().id
                 }
             }
             if (draft.plan.rules.isEmpty()) item(key = "rules-empty") {

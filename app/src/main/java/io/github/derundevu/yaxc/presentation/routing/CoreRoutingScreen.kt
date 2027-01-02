@@ -153,7 +153,6 @@ fun CoreRoutingScreen(
     val reservedBottomInset = if (embedded || gestureNavigation) 0.dp else with(density) { navigationBarBottom.toDp() }
     var expandedRuleId by rememberSaveable { mutableStateOf<String?>(null) }
     var seenSavedRevision by rememberSaveable { mutableIntStateOf(savedRevision) }
-    var previousRulesCount by remember { mutableIntStateOf(rules.size) }
     var actionsExpanded by remember { mutableStateOf(false) }
     var helpVisible by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -172,13 +171,10 @@ fun CoreRoutingScreen(
         seenSavedRevision = savedRevision
     }
 
-    LaunchedEffect(rules.size) {
-        if (rules.size > previousRulesCount && rules.isNotEmpty()) {
-            expandedRuleId = rules.last().id
-        } else if (expandedRuleId != null && rules.none { it.id == expandedRuleId }) {
+    LaunchedEffect(ruleKeys) {
+        if (expandedRuleId != null && ruleKeys.none { it == expandedRuleId }) {
             expandedRuleId = null
         }
-        previousRulesCount = rules.size
     }
 
     reorder.synchronize(listOf(ruleKeys), !isLoading && !isBusy && editorMode == CoreRoutingEditorMode.Visual)

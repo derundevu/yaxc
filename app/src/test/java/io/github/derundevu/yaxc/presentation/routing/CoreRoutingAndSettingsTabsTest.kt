@@ -258,4 +258,68 @@ class CoreRoutingAndSettingsTabsTest {
         compose.onNodeWithText(app.getString(R.string.save)).assertIsDisplayed().performClick()
         assertEquals(1, coreSaved)
     }
+
+    @Test
+    fun coreRoutingKeepsRulesCollapsedOnInitialLoadAndWhenAdded() {
+        val app = RuntimeEnvironment.getApplication()
+        var rules by mutableStateOf(emptyList<CoreRoutingRule>())
+        val first = CoreRoutingRule(
+            id = "rule-1",
+            name = "Direct LAN",
+            domainsText = "geosite:private",
+            network = CoreRoutingTransport.Any,
+            outboundTag = "direct",
+            enabled = true,
+        )
+        val second = CoreRoutingRule(
+            id = "rule-2",
+            name = "Proxy Web",
+            domainsText = "example.com",
+            network = CoreRoutingTransport.Any,
+            outboundTag = "proxy",
+            enabled = true,
+        )
+
+        compose.setContent {
+            YaxcTheme(YaxcThemeStyle.LightSlate) {
+                CoreRoutingScreen(
+                    editorMode = CoreRoutingEditorMode.Visual,
+                    domainStrategy = "IPIfNonMatch",
+                    rules = rules,
+                    unsupportedRuleCount = 0,
+                    isLoading = false,
+                    isBusy = false,
+                    savedRevision = 0,
+                    editorState = JsonEditorState(),
+                    antifilterEnabled = false,
+                    antifilterInstalled = false,
+                    antifilterRouteCount = 0,
+                    onBack = {},
+                    onSave = {},
+                    onAntifilterEnabledChange = {},
+                    onImportFromClipboard = {},
+                    onExportJson = {},
+                    onEditorModeChange = {},
+                    onDomainStrategyChange = {},
+                    onRuleChange = {},
+                    onAddRule = { rules = rules + second },
+                    onMoveRule = { _, _ -> },
+                    onDeleteRule = {},
+                    routingMode = Config.Mode.Merge,
+                    onRoutingModeChange = {},
+                    onImportFromProfile = {},
+                )
+            }
+        }
+
+        compose.runOnIdle { rules = listOf(first) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("core-routing:rule:rule-1").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(app.getString(R.string.routingTransportTcp)).assertDoesNotExist()
+
+        compose.onNodeWithText(app.getString(R.string.routingAddRule)).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("core-routing:rule:rule-2").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(app.getString(R.string.routingTransportTcp)).assertDoesNotExist()
+    }
 }
