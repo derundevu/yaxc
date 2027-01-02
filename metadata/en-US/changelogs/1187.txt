@@ -1,0 +1,13 @@
+## What's new in 2.1.0
+
+### Battery and performance
+- Added **Block QUIC** (`UDP:443`) in Basic Settings to let browsers and video apps fall back to HTTPS over TCP, reducing CPU and battery overhead (especially with **Naive**).
+- Made **Live Routing** health probes, **Kill Switch** liveness checks, and **Connection Analytics** polling screen- and visibility-aware so background/screen-off idle overhead drops sharply without sacrificing route availability.
+
+### Subscriptions and updates
+- Updated subscription auto-update scheduling priority to **per-source manual interval** → **provider header** (`profile-update-interval`) → **global setting**, and replaced the `Provider` label in connection cards with **Auto-update**.
+- Replaced the immediate startup modal for skipped subscription entries with a swipeable, auto-dismissing top banner with an **Open** action.
+- Added inline **bold** and `code` markdown rendering in changelog dialogs and previewing release notes of available updates before downloading.
+
+### Interface fixes
+- Removed the default drop shadow on liquid dropdown menus, kept **Live Routing** and **Core Routing** groups/rules collapsed on load and creation, and eliminated adjacent row shifting when switching the selected profile.
