@@ -12,6 +12,8 @@
     <string name="subscriptionRefreshWithSkipped">Supported profiles were processed, but some entries were skipped.</string>
     <string name="subscriptionSkippedExplanation">These entries were not imported because their protocol or settings are unsupported:</string>
     <string name="subscriptionSkippedEntry">%1$s · %2$s</string>
+    <string name="subscriptionUpdateWarningsBanner">Subscription update errors</string>
+    <string name="subscriptionUpdateWarningsOpen">Open</string>
     <string name="profileImportTitle">Profile import</string>
     <string name="profileImportFailed">Could not import usable profiles. Existing profiles have not been changed.</string>
     <string name="subscriptionAddressSchemeRequired">Use a valid HTTP or HTTPS address.</string>

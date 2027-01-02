@@ -12,6 +12,8 @@
     <string name="subscriptionRefreshWithSkipped">Поддерживаемые профили обработаны, но некоторые записи пропущены.</string>
     <string name="subscriptionSkippedExplanation">Эти записи не импортированы, поскольку их протокол или настройки не поддерживаются:</string>
     <string name="subscriptionSkippedEntry">%1$s · %2$s</string>
+    <string name="subscriptionUpdateWarningsBanner">Ошибки при обновлении подписки</string>
+    <string name="subscriptionUpdateWarningsOpen">Открыть</string>
     <string name="profileImportTitle">Импорт профилей</string>
     <string name="profileImportFailed">Не удалось импортировать пригодные профили. Существующие профили не изменены.</string>
     <string name="subscriptionAddressSchemeRequired">Укажите корректный HTTP- или HTTPS-адрес.</string>

@@ -48,6 +48,7 @@ import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcDialogD
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcFeedbackState
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTonalTextField
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopActionToast
 import io.github.derundevu.yaxc.presentation.designsystem.components.yaxcDialogAction
 import io.github.derundevu.yaxc.presentation.main.MainScreen
 import io.github.derundevu.yaxc.presentation.links.SubscriptionRefreshDialog
@@ -81,6 +82,8 @@ class MainActivity : AppCompatActivity() {
     private var linksOperationActive = false
     private var pendingDialog by mutableStateOf<MainDialog?>(null)
     private var pendingSubscriptionWarnings by mutableStateOf<List<SubscriptionRefreshHelper.SourceWarning>>(emptyList())
+    private var warningsToastVisible by mutableStateOf(false)
+    private var warningsDialogOpen by mutableStateOf(false)
 
     private sealed interface MainDialog {
         data class DeleteProfile(val profile: ProfileList) : MainDialog
@@ -198,6 +201,7 @@ class MainActivity : AppCompatActivity() {
                     onAction = mainViewModel::onAction,
                 )
                 MainDialogs()
+                SubscriptionWarningToastOverlay()
             }
         }
 
@@ -267,7 +271,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         lifecycleScope.launch {
-            pendingSubscriptionWarnings = withContext(Dispatchers.IO) { settings.pendingSubscriptionWarnings() }
+            val loaded = withContext(Dispatchers.IO) { settings.pendingSubscriptionWarnings() }
+            updatePendingSubscriptionWarnings(loaded)
             if (settings.refreshLinksOnOpen) refreshDueSubscriptions()
         }
     }
@@ -486,12 +491,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun updatePendingSubscriptionWarnings(loaded: List<SubscriptionRefreshHelper.SourceWarning>) {
+        if (loaded.isEmpty()) {
+            pendingSubscriptionWarnings = emptyList()
+            warningsToastVisible = false
+            warningsDialogOpen = false
+            return
+        }
+        val changed = loaded != pendingSubscriptionWarnings
+        pendingSubscriptionWarnings = loaded
+        if (!warningsDialogOpen && (changed || !warningsToastVisible)) {
+            warningsToastVisible = true
+        }
+    }
+
     private fun refreshDueSubscriptions() {
         if (subscriptionRefreshJob?.isActive == true) return
         subscriptionRefreshJob = lifecycleScope.launch {
             try {
                 SubscriptionRefreshHelper(applicationContext, settings).refreshDueLinks()
-                pendingSubscriptionWarnings = withContext(Dispatchers.IO) { settings.pendingSubscriptionWarnings() }
+                val loaded = withContext(Dispatchers.IO) { settings.pendingSubscriptionWarnings() }
+                updatePendingSubscriptionWarnings(loaded)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -511,6 +531,10 @@ class MainActivity : AppCompatActivity() {
                     settings.pendingSubscriptionWarnings()
                 }
                 pendingSubscriptionWarnings = remaining
+                if (remaining.isEmpty()) {
+                    warningsToastVisible = false
+                    warningsDialogOpen = false
+                }
                 onAcknowledged()
             }
         }
@@ -534,12 +558,13 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val warnings = pendingSubscriptionWarnings
-        if (pendingDialog == null && warnings.isNotEmpty()) {
+        if (warningsDialogOpen && pendingDialog == null && warnings.isNotEmpty()) {
             SubscriptionRefreshDialog(
                 result = SubscriptionRefreshHelper.RefreshResult(0, 0, 0, warnings = warnings),
                 titleRes = R.string.subscriptionSkippedTitle,
                 warningsOnly = true,
                 onClose = {
+                    warningsDialogOpen = false
                     acknowledgeWarnings(warnings)
                 },
             )
@@ -627,6 +652,26 @@ class MainActivity : AppCompatActivity() {
             return false
         }
         return true
+    }
+
+    @Composable
+    private fun SubscriptionWarningToastOverlay() {
+        val warnings = pendingSubscriptionWarnings
+        YaxcTopActionToast(
+            visible = warningsToastVisible && !warningsDialogOpen && pendingDialog == null && warnings.isNotEmpty(),
+            message = androidx.compose.ui.res.stringResource(R.string.subscriptionUpdateWarningsBanner),
+            actionLabel = androidx.compose.ui.res.stringResource(R.string.subscriptionUpdateWarningsOpen),
+            onAction = {
+                warningsToastVisible = false
+                warningsDialogOpen = true
+            },
+            onDismiss = {
+                warningsToastVisible = false
+                acknowledgeWarnings(warnings)
+            },
+            toastTag = "main:subscription-warning-toast",
+            actionTag = "main:subscription-warning-toast:open",
+        )
     }
 
     private companion object {

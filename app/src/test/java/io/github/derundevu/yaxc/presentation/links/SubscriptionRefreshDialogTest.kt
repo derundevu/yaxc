@@ -15,15 +15,21 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import io.github.derundevu.yaxc.helper.SubscriptionRefreshHelper
 import io.github.derundevu.yaxc.presentation.designsystem.YaxcTheme
 import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcMessageDialog
+import io.github.derundevu.yaxc.presentation.designsystem.components.YaxcTopActionToast
 import io.github.derundevu.yaxc.testing.RegressionApplication
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -127,5 +133,83 @@ class SubscriptionRefreshDialogTest {
         compose.onNodeWithText("Cancel").assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.onNodeWithText("Delete source").assertDoesNotExist()
         assertFalse(confirmed)
+    }
+
+    @Test
+    fun topActionToastAutoDismissesAndOpensDetailsOnAction() {
+        val visible = mutableStateOf(true)
+        var actions = 0
+        var dismissals = 0
+        compose.setContent {
+            YaxcTheme {
+                YaxcTopActionToast(
+                    visible = visible.value,
+                    message = "Subscription update errors",
+                    actionLabel = "Open",
+                    onAction = {
+                        actions += 1
+                        visible.value = false
+                    },
+                    onDismiss = {
+                        dismissals += 1
+                        visible.value = false
+                    },
+                    autoDismissMillis = 1_000L,
+                    toastTag = "toast",
+                    actionTag = "toast:action",
+                )
+            }
+        }
+
+        compose.onNodeWithTag("toast").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(1_500L)
+        compose.waitForIdle()
+        assertEquals(1, dismissals)
+        compose.onNodeWithTag("toast").assertDoesNotExist()
+
+        compose.runOnIdle { visible.value = true }
+        compose.onNodeWithTag("toast:action").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        assertEquals(1, actions)
+        assertEquals(1, dismissals)
+        compose.onNodeWithTag("toast").assertDoesNotExist()
+    }
+
+    @Test
+    fun topActionToastDismissesOnSwipeUpAndSwipeSideways() {
+        val visible = mutableStateOf(true)
+        var dismissals = 0
+        compose.setContent {
+            YaxcTheme {
+                YaxcTopActionToast(
+                    visible = visible.value,
+                    message = "Subscription update errors",
+                    actionLabel = "Open",
+                    onAction = {},
+                    onDismiss = {
+                        dismissals += 1
+                        visible.value = false
+                    },
+                    autoDismissMillis = 0L,
+                    toastTag = "toast",
+                    actionTag = "toast:action",
+                )
+            }
+        }
+
+        compose.onNodeWithTag("toast").assertIsDisplayed().performTouchInput {
+            swipeUp(startY = centerY, endY = centerY - height * 0.8f, durationMillis = 120L)
+        }
+        compose.waitForIdle()
+        assertEquals(1, dismissals)
+        compose.onNodeWithTag("toast").assertDoesNotExist()
+
+        compose.runOnIdle { visible.value = true }
+        compose.onNodeWithTag("toast").assertIsDisplayed().performTouchInput {
+            swipeRight(startX = left + width * 0.1f, endX = right + width * 0.6f, durationMillis = 120L)
+        }
+        compose.waitForIdle()
+        assertEquals(2, dismissals)
+        compose.onNodeWithTag("toast").assertDoesNotExist()
     }
 }
