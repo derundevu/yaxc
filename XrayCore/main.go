@@ -33,6 +33,11 @@ func LiveRoutingStatus() string {
 	return lib.LiveRoutingStatus()
 }
 
+// IsCoreRunning reports whether the native Xray instance is currently running without JSON marshaling.
+func IsCoreRunning() bool {
+	return lib.IsCoreRunning()
+}
+
 // SetScreenInteractive adjusts background Live Routing health probe pacing without
 // restarting the core or weakening fail-closed candidate expiration.
 func SetScreenInteractive(interactive bool) {

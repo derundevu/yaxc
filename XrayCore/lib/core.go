@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"sync"
+	"sync/atomic"
 
 	"github.com/xtls/xray-core/common/cmdarg"
 	"github.com/xtls/xray-core/core"
@@ -13,7 +14,12 @@ import (
 var (
 	lifecycleMu sync.Mutex
 	coreServer  *core.Instance
+	coreRunning atomic.Bool
 )
+
+func IsCoreRunning() bool {
+	return coreRunning.Load()
+}
 
 func loadConfig(config string) (*core.Config, error) {
 	return core.LoadConfig("json", cmdarg.Arg{config})
@@ -83,6 +89,7 @@ func Start(dir string, config string) error {
 		return errors.Join(err, closeErr)
 	}
 	coreServer = server
+	coreRunning.Store(true)
 	routingState = state
 	state.health = health
 	connections.started()
@@ -106,6 +113,7 @@ func Stop() error {
 			routingState.connections.stop()
 		}
 		coreServer = nil
+		coreRunning.Store(false)
 		routingState = nil
 		if err != nil {
 			return err
